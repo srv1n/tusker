@@ -450,15 +450,17 @@ func discoverVault(startDir string) (string, error) {
 		return "", err
 	}
 	for {
-		if isVaultDir(dir) {
-			return dir, nil
-		}
+		// The repo's own .tusker wins over the directory itself: a skill
+		// repo keeps a SKILL.md at its root without being a vault.
 		if configured := configuredVaultPathFromRepo(dir); configured != "" {
 			return configured, nil
 		}
 		child := filepath.Join(dir, defaultRepoVaultDir)
 		if isVaultDir(child) || (fileExists(managedTuskerConfigPath(child)) && dirExists(child)) {
 			return child, nil
+		}
+		if isVaultDir(dir) {
+			return dir, nil
 		}
 		// Existing visible vaults remain discoverable, but the canonical
 		// repository-local location above always wins when both exist.
