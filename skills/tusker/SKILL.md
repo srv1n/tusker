@@ -36,8 +36,8 @@ Before reporting status, run `tusker list docs --unbuilt`. A decision marked
 | Create, update, or close tracked work | `references/TRACK.md` |
 | Answer from or write repo knowledge | `references/KNOWLEDGE.md` |
 | Read or update documentation/spec contracts | `references/SPECS.md` |
-| Run a task, resolve gates, watch runs | `references/RUN.md` |
-| Tracker diagnosis or stuck task state | `references/OPERATE.md` |
+| Run a task, resolve gates, verify the outcome | `references/RUN.md` |
+| Tracker diagnosis, refusals, or stuck task state | `references/OPERATE.md` |
 | Existing-repo onboarding | `references/REPO_ONBOARDING.md` |
 | Specs or docs outside `docs/system/`, migrating a repo | `references/MIGRATION.md` |
 

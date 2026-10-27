@@ -45,19 +45,19 @@
     {
       "id": "run",
       "prompt": "Run this ready task once and watch it finish.",
-      "route": "Run a task, resolve gates, watch runs",
+      "route": "Run a task, resolve gates, verify the outcome",
       "guide": "references/RUN.md",
       "loaded_words": 1045,
       "max_loaded_words": 1091,
       "required": [
-        "deliberate human authority",
-        "tusker show <TASK-ID> --run"
+        "Satisfy or waive a human gate only",
+        "tusker done <TASK-ID>"
       ]
     },
     {
       "id": "operate",
       "prompt": "Diagnose why this task is stuck without changing tracker state.",
-      "route": "Tracker diagnosis or stuck task state",
+      "route": "Tracker diagnosis, refusals, or stuck task state",
       "guide": "references/OPERATE.md",
       "loaded_words": 1008,
       "max_loaded_words": 1077,

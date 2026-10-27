@@ -96,9 +96,8 @@ func TestRecoveryProjectsStaleReviewSnapshotAsRetryableFailure(t *testing.T) {
 
 func TestRecoveryProofIdentity(t *testing.T) {
 	task := Note{Data: map[string]any{"id": "APP-T-0001", "work_revision": 2, "source_sha": "source-1"}, Body: "# Task\n\n## Acceptance\n\n| ID | Outcome |\n| --- | --- |\n| A1 | Works. |\n\n## Verification\n\n| Covers | Check | Result | Notes |\n| --- | --- | --- | --- |\n| A1 | command: true | pass | |\n"}
-	task.Data["contract_fingerprint"] = directWaveTaskContractFingerprint(task.Data, task.Body)
 	row := parseV7VerificationRows(task.Body)[0]
-	row.Notes = v7VerificationReceiptSchema + " contract=" + task.Data["contract_fingerprint"].(string) + " work_revision=2 source=source-1 material=material-1 row=" + v7VerificationRowFingerprint(row)
+	row.Notes = v7VerificationReceiptSchema + " contract=" + directWaveTaskContractFingerprint(task.Data, task.Body) + " work_revision=2 source=source-1 material=material-1 row=" + v7VerificationRowFingerprint(row)
 	if cause := v7VerificationReceiptInvalidationForMaterial(task, row, "material-1", nil); cause != nil {
 		t.Fatalf("unchanged receipt invalidated: %#v", cause)
 	}

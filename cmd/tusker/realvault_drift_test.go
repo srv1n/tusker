@@ -24,12 +24,10 @@ func TestRealVaultContractDrift(t *testing.T) {
 			continue
 		}
 		note := Note{AbsolutePath: path, Data: data, Body: body}
-		if reason := directWaveTaskContractStaleReason(note); reason != "" {
+		if reason := directWaveTaskStateRevStaleReason(note); reason != "" {
 			drifted++
-			stored := stringField(data, "contract_fingerprint")
-			recomputed := directWaveTaskContractFingerprint(data, body)
-			t.Logf("%s: %s\n  stored=%s recomputed=%s status=%s wave=%s",
-				filepath.Base(path), reason, stored, recomputed,
+			t.Logf("%s: %s\n  status=%s wave=%s",
+				filepath.Base(path), reason,
 				stringField(data, "status"), stringField(data, "wave"))
 		}
 	}

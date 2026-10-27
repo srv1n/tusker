@@ -139,8 +139,8 @@ func TestDirectWaveAutonomousServePauseResume(t *testing.T) {
 	}
 }
 
-// writeTaskFileOutOfBand rewrites a task record without refreshing its stored
-// contract_fingerprint or state_rev — the direct file mutation an admission
+// writeTaskFileOutOfBand rewrites a task record without refreshing its
+// state_rev — the direct file mutation an admission
 // guard must catch.
 func writeTaskFileOutOfBand(t *testing.T, vault, id string, mutate func(data map[string]any, body string) (map[string]any, string)) {
 	t.Helper()
@@ -194,7 +194,7 @@ func TestDirectWaveAutonomousLedgerWritesDoNotStaleContract(t *testing.T) {
 		t.Fatal(err)
 	}
 	task := idx.Tasks["APP-T-0001"]
-	if reason := directWaveTaskContractStaleReason(task); reason != "" {
+	if reason := directWaveTaskStateRevStaleReason(task); reason != "" {
 		t.Fatalf("sanctioned ledger writes staled the contract: %q", reason)
 	}
 	if !runDirectiveMatchesTaskAuthority(vault, task, directive, time.Now().UTC()) {
@@ -208,7 +208,7 @@ func TestDirectWaveAutonomousLedgerWritesDoNotStaleContract(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if reason := directWaveTaskContractStaleReason(idx.Tasks["APP-T-0001"]); !strings.Contains(reason, "state_rev") {
+	if reason := directWaveTaskStateRevStaleReason(idx.Tasks["APP-T-0001"]); !strings.Contains(reason, "state_rev") {
 		t.Fatalf("unrefreshed state_rev was not caught: %q", reason)
 	}
 }

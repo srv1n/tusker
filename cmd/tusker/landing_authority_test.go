@@ -250,34 +250,6 @@ func TestV7LandingAuthorityCandidateBindsWaveSubsetWithoutWideningSources(t *tes
 	}
 }
 
-func TestV7FullGateRefusesMissingLifecycleProvider(t *testing.T) {
-	repo, vault := newLandTestRepo(t, 1, "true")
-	mainBefore := gitRevisionForTest(t, repo, "main")
-	stateRoot := filepath.Join(t.TempDir(), "state")
-	t.Setenv("TUSKER_STATE_ROOT", stateRoot)
-	sentinel := filepath.Join(stateRoot, "control-secret")
-	if err := os.MkdirAll(stateRoot, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(sentinel, []byte("unchanged\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	execution := runV7GateTierOnRefContext(
-		context.Background(), vault, repo, "main", "app",
-		GateTierPolicy{Profile: "full", HarvestCommands: []string{"printf unrestricted > must-not-exist"}},
-		nil,
-	)
-	if execution.Err == nil || !strings.Contains(execution.Err.Error(), "provider") {
-		t.Fatalf("full gate without a lifecycle provider did not fail closed: %#v", execution)
-	}
-	if got := gitRevisionForTest(t, repo, "main"); got != mainBefore {
-		t.Fatalf("unsupported full gate moved main: before=%s after=%s", mainBefore, got)
-	}
-	if got, err := os.ReadFile(sentinel); err != nil || string(got) != "unchanged\n" {
-		t.Fatalf("unsupported full gate changed daemon state: got=%q err=%v", got, err)
-	}
-}
-
 func TestV7FullGateSandboxCandidateIsReadOnly(t *testing.T) {
 	if runtime.GOOS != "darwin" {
 		t.Skip("Darwin sandbox-exec contract")
@@ -305,7 +277,7 @@ func TestV7FullGateSandboxCandidateIsReadOnly(t *testing.T) {
 	}
 }
 
-func TestV7FullGateLedgerBindsLifecycleProviderContract(t *testing.T) {
+func TestV7FullGateLedgerBindsHostContract(t *testing.T) {
 	repo, vault := newLandTestRepo(t, 1, "true")
 	store, err := OpenRuntimeStore(t.TempDir())
 	if err != nil {
@@ -318,9 +290,9 @@ func TestV7FullGateLedgerBindsLifecycleProviderContract(t *testing.T) {
 		t.Fatal(err)
 	}
 	legacyToolchain := scheduledPromotionToolchainFingerprint(repo, commands)
-	isolatedToolchain := scheduledPromotionFullGateToolchainFingerprint(repo, commands, "test-fixture", DefaultStateRoot())
-	if legacyToolchain == "" || isolatedToolchain == "" || legacyToolchain == isolatedToolchain {
-		t.Fatalf("provider ledger fixture lacks distinct identities: legacy=%q isolated=%q", legacyToolchain, isolatedToolchain)
+	hostToolchain := scheduledPromotionFullGateToolchainFingerprint(repo, commands, "", DefaultStateRoot())
+	if legacyToolchain == "" || hostToolchain == "" || legacyToolchain == hostToolchain {
+		t.Fatalf("host ledger fixture lacks distinct identities: legacy=%q host=%q", legacyToolchain, hostToolchain)
 	}
 	if err := store.RecordGateLedger(GateLedgerEntry{
 		ID: "legacy-unrestricted", ProjectID: "app", TreeHash: treeHash,
@@ -328,19 +300,19 @@ func TestV7FullGateLedgerBindsLifecycleProviderContract(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	policy := GateTierPolicy{Profile: "full", HarvestCommands: commands, IsolationProvider: "test-fixture"}
-	gateCtx := withV7FullGateDeparture(context.Background(), "departure-ledger-contract")
+	policy := GateTierPolicy{Profile: "full", HarvestCommands: commands}
+	gateCtx := context.Background()
 	first := runV7GateTierOnRefContext(gateCtx, vault, repo, "main", "app", policy, store)
 	if first.Err != nil || first.Result.Outcome != gateOutcomePassed ||
 		!sameDepartureStrings(first.Result.Ran, commands) || len(first.Result.LedgerHits) != 0 ||
-		first.Result.Toolchain != isolatedToolchain {
-		t.Fatalf("legacy unrestricted row bypassed lifecycle-provider execution: %#v", first)
+		first.Result.Toolchain != hostToolchain {
+		t.Fatalf("legacy unrestricted row bypassed host execution: %#v", first)
 	}
 	second := runV7GateTierOnRefContext(gateCtx, vault, repo, "main", "app", policy, store)
 	if second.Err != nil || second.Result.Outcome != gateOutcomeLedgerHit ||
 		len(second.Result.Ran) != 0 || !sameDepartureStrings(second.Result.LedgerHits, commands) ||
-		second.Result.Toolchain != isolatedToolchain {
-		t.Fatalf("versioned isolated pass was not replayable: %#v", second)
+		second.Result.Toolchain != hostToolchain {
+		t.Fatalf("versioned host pass was not replayable: %#v", second)
 	}
 }
 

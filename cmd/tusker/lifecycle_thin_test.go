@@ -12,10 +12,9 @@ import (
 // paths refuse, a dependency closes before its dependent whatever the order,
 // and changes_requested reopens the task with a next action check accepts.
 func TestThinLifecycle(t *testing.T) {
-	state := t.TempDir()
-	if err := os.Chmod(state, 0o700); err != nil {
-		t.Fatal(err)
-	}
+	// The state root does not exist and must stay that way: the interactive
+	// path needs no machine-global runtime state.
+	state := filepath.Join(t.TempDir(), "state")
 	t.Setenv("TUSKER_STATE_ROOT", state)
 	repo, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
@@ -27,7 +26,7 @@ func TestThinLifecycle(t *testing.T) {
 	runGitDir(t, repo, "commit", "-q", "--allow-empty", "-m", "init")
 	t.Chdir(repo)
 	captureStdout(t, func() {
-		if err := initCmd(Args{"yes": "true", "no-register": "true"}); err != nil {
+		if err := initCmd(Args{"yes": "true"}); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -120,5 +119,8 @@ func TestThinLifecycle(t *testing.T) {
 	out := captureStdout(t, func() { _, err = validateCmd(Args{"vault": vault}) })
 	if err != nil {
 		t.Fatalf("check after the lifecycle: %v\n%s", err, out)
+	}
+	if _, err := os.Lstat(state); !os.IsNotExist(err) {
+		t.Fatalf("the lifecycle touched the machine state root: %v", err)
 	}
 }

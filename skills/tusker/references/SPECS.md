@@ -19,9 +19,8 @@ expected results, and failure paths. Missing optional skills do not block this
 local procedure or authorize an installation.
 
 When task conversion is requested, use `TRACK.md` and its handoff guidance.
-Settle shared interfaces, ownership, proof scenarios, and architect/origin
-contacts before handing off. A documentation edit alone needs no task batch,
-runner selection, or design interview.
+Settle shared interfaces, ownership and proof scenarios before handing off.
+A documentation edit alone needs no task or design interview.
 
 Create through `tusker new doc <subject> --kind doc|proposal|decision`
 (`--kind spec` stays accepted as the spelling for proposal). Its template is
@@ -34,14 +33,16 @@ without `--domain` defaults to the system root; `--domain <name>` targets
 Declare kind-specific lifecycle (`current|superseded` for docs,
 `proposed|accepted|implemented|superseded` for proposals,
 `proposed|accepted|superseded` for decisions) separately from
-`code_conformance` (`unverified|matches|drift|not_applicable`); `matches`
-needs a `last_verified` date, commit, and stated scope, and partial coverage
-is `drift` with the gap named in prose. Mark verification dates only after
+`code_conformance` (`unverified|matches|partial|drift|not_applicable`);
+`matches` needs a `last_verified` date, commit, and stated scope
+(`tusker docs verify` stamps it). A `partial` or `drift` decision names the gap
+in prose and must be owned by an open task whose `spec_refs` names it, or
+`tusker check` fails. Mark verification dates only after
 checking behavior. Keep metadata out of the reading prose. Use a domain
 `00-index.md` for purpose, reading order and links to children; preserve
-normal file/folder navigation. Reviewed migration instructions live with
-`tusker docs adopt --migration`: preview first, then apply an approved,
-fingerprinted table; originals stay recoverable until completion.
+normal file/folder navigation. Migration follows `MIGRATION.md`: preview
+`tusker docs adopt --migration`, edit the table, apply it; originals stay until
+you retire them.
 
 Keep executable details near their owning subject. Specs identify `updates:`
 targets; changed behavior lands with its documentation or an explicit follow-up
@@ -50,6 +51,4 @@ task. Preserve decision links instead of copying their contents.
 Check changed docs with `tusker check --only docs`. Refresh
 `tusker check --fix` when graph metadata, paths, or links change; generated maps
 are outputs. Run `tusker check --only validate` for project-canon or task-contract changes.
-Use `tusker docs adopt` for requested brownfield adoption: review the proposal
-and preserve its approval boundary. Supersede explicitly so old links resolve
-forward. Raw logs belong in scratch under configured retention.
+Supersede explicitly so old links resolve forward. Raw logs belong in scratch under configured retention.

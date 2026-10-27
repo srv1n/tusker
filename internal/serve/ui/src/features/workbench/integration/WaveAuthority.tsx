@@ -58,7 +58,7 @@ export function summarizeIssues(blockers: DirectStartBlocker[], members: WaveRev
     let summary: Omit<IssueGroup, "blockers">;
     if (setupBlocker(blocker)) summary = { key: "setup", title: "Execution setup needs attention", explanation: "Tusker cannot currently reach the configured execution service or route.", next: "Restore the service or route configuration, then try again." };
     else if (blocker.code.startsWith("STRICT_PROOF_")) summary = verificationIssue(blocker);
-    else if (blocker.code === "CONTRACT_FINGERPRINT_STALE" || blocker.code === "DEPENDENCY_CONTRACT_INVALID") summary = { key: "records", title: "Work records need reconciling", explanation: "Recorded work no longer matches the current task or prerequisite.", next: "An agent needs to reconcile the records and run any required checks." };
+    else if (blocker.code === "STATE_REV_STALE" || blocker.code === "DEPENDENCY_CONTRACT_INVALID") summary = { key: "records", title: "Work records need reconciling", explanation: "Recorded work no longer matches the current task or prerequisite.", next: "An agent needs to reconcile the records and run any required checks." };
     else if (blocker.code === "ACTIVE_OWNER") summary = { key: "owner", title: "Another agent owns this work", explanation: "This task is assigned outside this wave’s current execution scope.", next: "Wait for that attempt to finish or release the task." };
     else summary = specificIssue(blocker, memberById.get(blocker.taskId ?? ""));
     const existing = groups.get(summary.key);
@@ -90,7 +90,7 @@ export function canRetryWave(review: WaveReview): boolean {
   if (waveReviewStage(review) !== "failed" || review.authorization !== "authorized") return false;
   if (review.members.some((member) => member.phase === "executing" || member.phase === "reviewing" || member.state?.state === "working")) return false;
   if (!review.members.some((member) => member.recovery?.action === "retry_task" && member.recovery.enabled)) return false;
-  return !review.blockers.some((blocker) => !blocker.taskId || ["WAVE_TERMINAL", "ROUTE_INVALID", "DEPENDENCY_CONTRACT_INVALID", "CONTRACT_FINGERPRINT_STALE", "ACTIVE_OWNER", "OUTCOME_UNKNOWN"].includes(blocker.code));
+  return !review.blockers.some((blocker) => !blocker.taskId || ["WAVE_TERMINAL", "ROUTE_INVALID", "DEPENDENCY_CONTRACT_INVALID", "STATE_REV_STALE", "ACTIVE_OWNER", "OUTCOME_UNKNOWN"].includes(blocker.code));
 }
 
 /** One short line, only where the action’s behavior is not obvious. */

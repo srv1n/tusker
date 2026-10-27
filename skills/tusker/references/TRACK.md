@@ -6,7 +6,8 @@ the source and documentation it needs.
 ## Author tasks
 
 One bounded outcome is one task. Set `work_level` (`light`, `standard`,
-`demanding`) by how much judgment the work still needs.
+`demanding`) by how much judgment the work still needs. For a task another
+agent will implement cold, read `HANDOFF.md` first.
 
 ```sh
 tusker new task --title <title> --work-level <level> --body-file <path|-> [--owned-paths <csv>] [--generated-outputs <csv>] [--dependencies <ID>:hard,...] [--spec-refs <path>]

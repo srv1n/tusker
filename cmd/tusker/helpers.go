@@ -254,6 +254,8 @@ func pathWithinRoot(root, target string) bool {
 // discoverRegisteredProjectVault bridges linked worktrees to the one vault
 // registered for their project. A worktree has its own files, but Git's common
 // directory and the project_id in .tusker/config.yaml are shared identity anchors.
+// The registry is optional: an absent, unreadable or stale one means "not
+// registered", so interactive commands never depend on machine state.
 func discoverRegisteredProjectVault(startDir string) (RegisteredProject, bool, error) {
 	repoRoot, err := gitFactOutput(startDir, "rev-parse", "--show-toplevel")
 	if err != nil || strings.TrimSpace(repoRoot) == "" {
@@ -272,12 +274,8 @@ func discoverRegisteredProjectVault(startDir string) (RegisteredProject, bool, e
 	if projectID == "" {
 		return RegisteredProject{}, false, nil
 	}
-	stateRoot := DefaultStateRoot()
-	store, missing, err := openRuntimeStoreReadOnly(stateRoot)
-	if err != nil {
-		return RegisteredProject{}, false, registeredProjectVaultLookupUnavailableError(startDir, projectID, stateRoot, err)
-	}
-	if missing {
+	store, missing, err := openRuntimeStoreReadOnly(DefaultStateRoot())
+	if err != nil || missing {
 		return RegisteredProject{}, false, nil
 	}
 	defer store.Close()
@@ -286,11 +284,10 @@ func discoverRegisteredProjectVault(startDir string) (RegisteredProject, bool, e
 		LoadDisabled: true,
 	})
 	if err != nil {
-		return RegisteredProject{}, false, registeredProjectVaultLookupUnavailableError(startDir, projectID, stateRoot, err)
+		return RegisteredProject{}, false, nil
 	}
 	// ponytail: linear scan and one Git probe per registration; index by common
 	// directory only if registry size makes discovery measurably slow.
-	var identityMatches []RegisteredProject
 	var matches []RegisteredProject
 	for _, loadedProject := range loadedProjects {
 		candidate := loadedProject.Project
@@ -300,7 +297,6 @@ func discoverRegisteredProjectVault(startDir string) (RegisteredProject, bool, e
 		candidate.RepoRoot = canonicalProjectPath(candidate.RepoRoot)
 		candidate.VaultRoot = canonicalProjectPath(candidate.VaultRoot)
 		candidate.WorkflowPath = workflowPath(candidate.VaultRoot)
-		identityMatches = append(identityMatches, candidate)
 		candidateCommon, commonErr := gitCommonDirectory(candidate.RepoRoot)
 		if commonErr == nil && candidateCommon == commonDir && dirExists(candidate.VaultRoot) {
 			matches = append(matches, candidate)
@@ -320,9 +316,6 @@ func discoverRegisteredProjectVault(startDir string) (RegisteredProject, bool, e
 	}
 	if len(matches) == 1 {
 		return matches[0], true, nil
-	}
-	if len(identityMatches) > 0 {
-		return RegisteredProject{}, false, staleRegisteredProjectVaultError(startDir, projectID, commonDir, identityMatches)
 	}
 	return RegisteredProject{}, false, nil
 }
@@ -382,20 +375,6 @@ func registeredProjectConfigInvalidError(startDir, repoRoot string, cause error)
 			"cwd":       startDir,
 			"repo_root": repoRoot,
 			"config":    managedTuskerConfigPath(filepath.Join(repoRoot, defaultRepoVaultDir)),
-		}),
-	)
-}
-
-func registeredProjectVaultLookupUnavailableError(startDir, projectID, stateRoot string, cause error) error {
-	return tuskerError(
-		errorConfigInvalid,
-		fmt.Sprintf("cannot inspect the Tusker project registry for project %s: %v", projectID, cause),
-		withHint("repair the runtime registry, or explicitly pass `tusker init --isolated-vault` to create an intentionally separate graph"),
-		withContext(map[string]any{
-			"cwd":            startDir,
-			"project_id":     projectID,
-			"state_root":     stateRoot,
-			"isolated_vault": "--isolated-vault",
 		}),
 	)
 }
@@ -460,25 +439,6 @@ func duplicateProjectVaultInitError(startDir, target string, project RegisteredP
 			"canonical_repo_root": project.RepoRoot,
 			"canonical_vault":     project.VaultRoot,
 			"requested_vault":     target,
-			"isolated_vault":      "--isolated-vault",
-		}),
-	)
-}
-
-func staleRegisteredProjectVaultError(startDir, projectID, commonDir string, projects []RegisteredProject) error {
-	paths := make([]string, 0, len(projects))
-	for _, project := range projects {
-		paths = append(paths, firstNonEmpty(project.VaultRoot, project.RepoRoot))
-	}
-	return tuskerError(
-		errorConfigInvalid,
-		fmt.Sprintf("registered Tusker project identity %s has no usable canonical vault for this Git worktree", projectID),
-		withHint("repair the matching registration with `tusker projects add --rebind` or `tusker projects remove --missing`; Tusker will not initialize a second vault implicitly"),
-		withContext(map[string]any{
-			"cwd":                 startDir,
-			"project_id":          projectID,
-			"git_common_dir":      commonDir,
-			"matching_registries": paths,
 			"isolated_vault":      "--isolated-vault",
 		}),
 	)

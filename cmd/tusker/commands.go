@@ -31,10 +31,10 @@ var cliGroups = []cliGroup{
 	{"setup", "install Tusker, create the repo vault, check and repair the machine"},
 	{"find", "read, search, and diagnose tasks, waves, and the vault"},
 	{"author", "create and edit task contracts, proof rows, gates, and waves"},
-	{"start", "authorize and queue work for background agents"},
-	{"work", "your own session on a task: claim, progress, submit, review"},
-	{"runs", "inspect and steer background runs, executions, and messages"},
-	{"deliver", "close, accept, land, and hand work back to a human"},
+	{"start", "background runs (disabled until the daemon is rebuilt)"},
+	{"work", "do a task yourself: start, done (checks close it), review, stop"},
+	{"runs", "inspect background runs, executions, and messages"},
+	{"deliver", "land branches and write closeouts"},
 	{"docs", "project documentation, specs, and skills"},
 	{"models", "runner harnesses, model profiles, and tier routing"},
 	{"daemon", "the resident daemon, registered projects, and automation"},
@@ -285,7 +285,7 @@ func editDistance(a, b string) int {
 }
 
 func printHelp(all bool) {
-	fmt.Println(`Tusker - repo-local work tracking: task contracts, proof, review, and background agent runs.
+	fmt.Println(`Tusker - repo-local work tracking: task contracts with checks, gates for what only a person can do, and decisions.
 
 Find a command:   tusker help | grep <word>
 Search guidance:  tusker help --full | grep -B3 <word>   (every use/avoid line)

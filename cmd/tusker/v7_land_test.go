@@ -1,15 +1,12 @@
 package main
 
 import (
-	"context"
-	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 )
 
 func TestIntegrationBranchCut(t *testing.T) {
@@ -360,7 +357,6 @@ func TestLandIdempotent(t *testing.T) {
 
 func newLandTestRepo(t *testing.T, tasks int, gate string) (string, string) {
 	t.Helper()
-	installV7FullGateProviderFixture(t)
 	repo := t.TempDir()
 	runGitDir(t, repo, "init", "-b", "main")
 	runGitDir(t, repo, "config", "user.email", "test@example.com")
@@ -394,133 +390,6 @@ func newLandTestRepo(t *testing.T, tasks int, gate string) (string, string) {
 	runGitDir(t, repo, "commit", "-m", "record landing wave")
 	runGitDir(t, repo, "branch", "-f", "integration/W-0001", "main")
 	return repo, vault
-}
-
-// Existing landing fixtures model a trusted VM/container provider in-process.
-// The production resolver never has this fallback: it requires a named profile
-// in the user/daemon registry. Tests use this seam to exercise promotion state
-// transitions without starting a real container or VM.
-func installV7FullGateProviderFixture(t *testing.T) {
-	t.Helper()
-	previous := newV7FullGateProvider
-	newV7FullGateProvider = func(profile, _, _ string) (v7FullGateProvider, error) {
-		if profile == "" {
-			return &v7HostFullGateProvider{}, nil
-		}
-		if profile != "test-fixture" {
-			return nil, fmt.Errorf("fixture provider profile %q is unavailable", profile)
-		}
-		return &testV7FullGateProvider{}, nil
-	}
-	t.Cleanup(func() { newV7FullGateProvider = previous })
-}
-
-type testV7FullGateProvider struct {
-	receipt GateProviderReceipt
-}
-
-var testV7FullGateProviderReceipt = GateProviderReceipt{
-	Schema:                v7FullGateProviderSchema,
-	Outcome:               string(v7FullGateOutcomePassed),
-	ProjectID:             "app",
-	DepartureID:           "departure-fixture",
-	RequestDigest:         "sha256:1111111111111111111111111111111111111111111111111111111111111111",
-	CandidateDigest:       "sha256:2222222222222222222222222222222222222222222222222222222222222222",
-	CommandDigest:         "sha256:3333333333333333333333333333333333333333333333333333333333333333",
-	Profile:               "full",
-	ProviderProfile:       "test-fixture",
-	Toolchain:             "fixture-toolchain",
-	ProviderDigest:        "sha256:4444444444444444444444444444444444444444444444444444444444444444",
-	ProviderClosureDigest: "sha256:4545454545454545454545454545454545454545454545454545454545454545",
-	ClientDigest:          "sha256:5555555555555555555555555555555555555555555555555555555555555555",
-	LifecycleID:           "fixture:scope",
-	ReceiptDigest:         "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-	RuntimeDigest:         "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-	PolicyDigest:          "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-	AttestationDigest:     "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
-	ImageOrVMID:           "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
-	CapabilitiesDigest:    "sha256:6666666666666666666666666666666666666666666666666666666666666666",
-	ContainmentDigest:     "sha256:7777777777777777777777777777777777777777777777777777777777777777",
-	CleanupDigest:         "sha256:8888888888888888888888888888888888888888888888888888888888888888",
-	ResultDigest:          "sha256:9999999999999999999999999999999999999999999999999999999999999999",
-	OutputDigest:          "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-	CleanupCertified:      true,
-}
-
-func TestV7FullGateProviderFixtureReceiptSatisfiesLifecycleContract(t *testing.T) {
-	if !v7CertifiedGateProviderReceipt(&testV7FullGateProviderReceipt) {
-		t.Fatalf("fixture receipt is not a valid lifecycle certificate: %#v", testV7FullGateProviderReceipt)
-	}
-}
-
-func (p *testV7FullGateProvider) Run(ctx context.Context, workspace, command string) (v7FullGateProviderInvocation, error) {
-	if err := ctx.Err(); err != nil {
-		return v7FullGateProviderInvocation{Outcome: v7FullGateOutcomeCanceled}, err
-	}
-	if p.receipt.Schema == "" {
-		p.receipt = testV7FullGateProviderReceipt
-	}
-	p.receipt.CommandDigest = v7FullGateTextDigest(command)
-	p.receipt.RequestDigest = v7FullGateTextDigest(p.receipt.DepartureID + "\x00" + command + "\x00" + strings.ToLower(newRecordID()))
-	cmd := exec.CommandContext(ctx, "/bin/sh", "-lc", command)
-	cmd.Dir = workspace
-	output, err := cmd.CombinedOutput()
-	if ctx.Err() != nil {
-		p.receipt.Outcome = string(v7FullGateOutcomeCanceled)
-		return v7FullGateProviderInvocation{Output: output, Outcome: v7FullGateOutcomeCanceled, Receipt: p.receipt}, ctx.Err()
-	}
-	if err != nil {
-		p.receipt.Outcome = string(v7FullGateOutcomeFailed)
-		return v7FullGateProviderInvocation{Output: output, Outcome: v7FullGateOutcomeFailed, Receipt: p.receipt}, &v7FullGateOutcomeError{Outcome: v7FullGateOutcomeFailed, Cause: err}
-	}
-	p.receipt.Outcome = string(v7FullGateOutcomePassed)
-	return v7FullGateProviderInvocation{Output: output, Outcome: v7FullGateOutcomePassed, Receipt: p.receipt}, nil
-}
-
-func TestV7FullGateProviderFixtureCancelsBlockingCommand(t *testing.T) {
-	workspace := t.TempDir()
-	started := filepath.Join(workspace, "started")
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	done := make(chan error, 1)
-	go func() {
-		_, err := (&testV7FullGateProvider{}).Run(ctx, workspace, "touch started; exec sleep 300")
-		done <- err
-	}()
-	deadline := time.After(time.Second)
-	for !fileExists(started) {
-		select {
-		case <-deadline:
-			t.Fatal("fixture gate did not start blocking command")
-		case <-time.After(10 * time.Millisecond):
-		}
-	}
-	cancel()
-	select {
-	case err := <-done:
-		if !errors.Is(err, context.Canceled) {
-			t.Fatalf("fixture cancellation error = %v, want context cancellation", err)
-		}
-	case <-time.After(time.Second):
-		t.Fatal("fixture gate did not terminate blocking command after cancellation")
-	}
-}
-
-func (*testV7FullGateProvider) Close() error { return nil }
-
-func (p *testV7FullGateProvider) BindFullGateProvider(binding v7FullGateProviderBinding) error {
-	p.receipt = testV7FullGateProviderReceipt
-	p.receipt.ProjectID = binding.ProjectID
-	p.receipt.DepartureID = binding.DepartureID
-	p.receipt.CandidateDigest = binding.CandidateDigest
-	p.receipt.Profile = binding.GateProfile
-	p.receipt.ProviderProfile = binding.ProviderProfile
-	p.receipt.Toolchain = binding.Toolchain
-	return nil
-}
-
-func (*testV7FullGateProvider) MatchesGateProviderReceipt(receipt *GateProviderReceipt) bool {
-	return receipt != nil && v7CertifiedGateProviderReceipt(receipt) && receipt.ProviderProfile == "test-fixture"
 }
 
 func yamlQuoteForTest(value string) string {

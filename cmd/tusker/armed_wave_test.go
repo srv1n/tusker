@@ -53,7 +53,7 @@ func TestArmedWaveReconcilePersistsNewFrontierStatus(t *testing.T) {
 		t.Fatal(err)
 	}
 	projected, _ := armedWaveProjectedIndex(vault, idx, idx.Waves["W-0001"])
-	if reason := directWaveTaskContractStaleReason(projected.Tasks["APP-T-0002"]); reason != "" {
+	if reason := directWaveTaskStateRevStaleReason(projected.Tasks["APP-T-0002"]); reason != "" {
 		t.Fatalf("dependency-unlocked projection failed admission: %s", reason)
 	}
 	if _, err := reconcileV7ControlProjections(vault, []string{"APP-T-0002"}, "daemon:dispatch", "dispatch"); err != nil {

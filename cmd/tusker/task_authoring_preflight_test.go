@@ -21,14 +21,6 @@ func TestTaskAuthoringRouteGateReportsMissingReviewRoute(t *testing.T) {
 	}
 }
 
-func TestTaskAuthoringPreflightPreservesPipedVerificationCommand(t *testing.T) {
-	section := "| Covers | Check | Result |\n|---|---|---|\n| A1 | command: printf 'left\\|right' | pending |\n"
-	rows := waveMaterialTable(section, []int{0, 1})
-	if got := strings.Join(rows, "\n"); !strings.Contains(got, "left|right") {
-		t.Fatalf("escaped pipe was split: %#v", rows)
-	}
-}
-
 func TestTaskAuthoringRouteGateChecksBothLanes(t *testing.T) {
 	idx := v7Index{Tasks: map[string]Note{
 		"APP-T-0001": {Data: map[string]any{"id": "APP-T-0001"}},

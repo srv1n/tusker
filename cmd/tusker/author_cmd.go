@@ -42,7 +42,7 @@ func newCmd(args Args) error {
 // taskUpdateFlags are the contract fields `tusker edit` passes to task update.
 var taskUpdateFlags = []string{
 	"body-file", "title", "work-level", "review-level", "review-reason", "spec-refs", "dependencies",
-	"rebind-contract", "rebind-dependency-contracts", "owned-paths", "weight", "generated-outputs",
+	"rebind-dependency-contracts", "owned-paths", "weight", "generated-outputs",
 	"execute-profile", "clear-execute-profile", "review-profile", "clear-review-profile",
 }
 

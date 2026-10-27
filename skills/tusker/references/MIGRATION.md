@@ -39,24 +39,21 @@ with `wrong kind`. Set the kind in the adoption table.
    - `lifecycle`: `proposed`, `accepted`, `implemented`, or `superseded`
      for proposals; `current` or `superseded` for docs.
    - `conformance`: `unverified` unless you checked the code.
-     `implemented`, `matches`, and `drift` need `evidence`.
+     `implemented`, `matches`, `partial`, and `drift` need `evidence`; a
+     `drift` or `partial` decision then needs an owning task.
    - `disposition`: `promote` to move into place, `merge` when a canonical
      owner already exists, `tombstone` to turn the source into a
      superseded signpost, `leave` for files that are not product knowledge
      (changelogs, vendored docs, READMEs for code).
    Do not change `fingerprint` or `source_fingerprint`.
-4. Get approval. Show the edited table to the owner. Set `approved_by`.
-   Apply with
-   `tusker docs adopt --table adopt.json --approve --by human:<name> --json`,
-   or the `user-session:<id>` path in an interactive session. Every row is
-   preflighted before any write; conflicts are refused with exact paths.
+4. Apply. `tusker docs adopt --table adopt.json --approve --by <actor> --json`.
+   Every row is preflighted before any write; conflicts are refused with
+   exact paths.
 5. Repoint work. For each task whose `spec_refs` name an old path, run
-   `tusker show <TASK-ID> --json` to read `state_rev`, then
-   `tusker edit <TASK-ID> --if-revision <state_rev> --spec-refs <new-paths> --by <actor>`.
-   Repoint epic `spec_refs` the same way.
-6. Retire the old tree. After review, tombstone or delete the originals in
-   a separate commit. Promote keeps sources, so skipping this step leaves
-   two copies. Delete nothing without owner approval.
+   `tusker edit <TASK-ID> --spec-refs <new-paths> --by <actor>`. Repoint epic
+   `spec_refs` the same way.
+6. Retire the old tree. Tombstone or delete the originals in a separate
+   commit. Promote keeps sources, so skipping this step leaves two copies.
 7. Verify:
 
    ```sh
@@ -73,11 +70,10 @@ with `wrong kind`. Set the kind in the adoption table.
 
 - Never write a pointer document in `docs/system/` to make an outside file
   resolve. Migrate the file.
-- Migration is a docs change. Land it on its own before authoring waves
+- Migration is a docs change. Land it on its own before authoring tasks
   that reference the migrated specs.
 - Keep code-adjacent READMEs where they are. Only product knowledge moves.
-- A repository with a large tree may migrate in batches, one domain per
-  approved table. Unmigrated documents stay unreferenceable until moved.
+- A repository with a large tree may migrate one domain per table. Unmigrated documents stay unreferenceable until moved.
 
 ## Prompt for an agent
 
@@ -88,8 +84,7 @@ Paste this into a session in the repository being migrated:
 > skill. Inventory every Markdown tree outside `docs/system/` that holds
 > specs, designs, ADRs, or decisions. Produce the
 > `tusker docs adopt --migration --dry-run --json` table, set `target`,
-> `kind`, `lifecycle`, and `disposition` for every row, and show me the
-> table for approval before applying. After I approve, apply it, repoint
+> `kind`, `lifecycle`, and `disposition` for every row, apply it, repoint
 > every task and epic `spec_refs` to the new paths, and run
-> `tusker check --only docs` and `tusker check --only validate`. Do not create pointer
-> documents and do not delete originals without asking.
+> `tusker check --only docs` and `tusker check --only validate`. Do not create
+> pointer documents.

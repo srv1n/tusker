@@ -832,7 +832,6 @@ func initCmd(args Args) error {
 			return err
 		}
 	}
-	registerDaemon := !args.Bool("no-register")
 	_, mountArgPresent := args["mount"]
 	_, withMountArgPresent := args["with-mount"]
 	noMount := args.Bool("no-mount")
@@ -896,9 +895,6 @@ func initCmd(args Args) error {
 	if existingVault != "" {
 		fmt.Printf("Vault already present at %s\n", existingVault)
 	} else {
-		if stale, ok := registeredProjectWithMissingVault(cwd); ok {
-			fmt.Printf("Notice: the previously registered vault %s is missing; creating a fresh empty vault and reusing registration %s (%s).\n", stale.VaultRoot, registeredProjectLabel(stale), stale.ProjectID)
-		}
 		doVault, err := ask(fmt.Sprintf("Create vault at %s?", vaultPath), true)
 		if err != nil {
 			return err
@@ -1032,37 +1028,11 @@ func initCmd(args Args) error {
 		}
 		recordWrite(filepath.Join(mountRoot, sanitizeMountName(mountName)), "tusker vault --unmount --repo .")
 	}
-	if registerDaemon {
-		if err := projectsAddCmd(Args{"repo": cwd, "vault": effectiveVault}); err != nil {
-			return err
-		}
-		store, err := OpenRuntimeStore(DefaultStateRoot())
-		if err != nil {
-			return err
-		}
-		loaded, err := loadRegisteredProjects(store, registeredProjectLoadOptions{MetadataOnly: true, LoadDisabled: true})
-		_ = store.Close()
-		if err != nil {
-			return err
-		}
-		projectID := ""
-		for _, project := range loaded {
-			if sameCanonicalProjectPath(project.Project.RepoRoot, cwd) {
-				projectID = project.Project.ProjectID
-				break
-			}
-		}
-		if projectID == "" {
-			return tuskerError(errorNotFound, "project registration was not found after init")
-		}
-		recordWrite(runtimeStoreDBPath(DefaultStateRoot()), "tusker projects remove --id "+projectID)
-	}
 	fmt.Println()
 	fmt.Println("Summary of writes:")
 	for _, path := range initWrites {
 		fmt.Printf("  %s\n", path)
 	}
-	fmt.Println("Machine-level state is reversed by `tusker uninstall`.")
 	fmt.Println()
 	fmt.Println("Done. Next steps:")
 	fmt.Println("  tusker check --only validate --vault " + effectiveVault)

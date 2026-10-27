@@ -44,7 +44,7 @@ func TestExecutionModeInstructionsForbidNestedRunners(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, phrase := range []string{"resident daemon", "never"} {
+		for _, phrase := range []string{"daemon", "never"} {
 			if !strings.Contains(strings.ToLower(body), phrase) {
 				t.Fatalf("%s missing %q execution-mode contract", path, phrase)
 			}

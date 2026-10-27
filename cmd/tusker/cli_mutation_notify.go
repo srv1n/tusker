@@ -1,6 +1,7 @@
 package main
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -129,8 +130,13 @@ func notifyDaemonForVaultPath(vaultPath string) {
 
 func notifyDaemonForVaultPathWithChanges(vaultPath string, changes []daemonControlChange) {
 	stateRoot := DefaultStateRoot()
+	// No socket, no daemon to wake: never create or migrate machine state
+	// just to notify nobody.
+	if _, err := os.Lstat(daemonSocketPath(stateRoot)); err != nil {
+		return
+	}
 	projectID := ""
-	if store, err := OpenRuntimeStore(stateRoot); err == nil {
+	if store, missing, err := openRuntimeStoreReadOnly(stateRoot); err == nil && !missing {
 		if loaded, listErr := loadRegisteredProjects(store, registeredProjectLoadOptions{MetadataOnly: true, LoadDisabled: true}); listErr == nil {
 			for _, project := range loadedRegisteredProjects(loaded) {
 				if sameCanonicalProjectPath(project.VaultRoot, vaultPath) {

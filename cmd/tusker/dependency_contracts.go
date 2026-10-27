@@ -10,13 +10,11 @@ import (
 
 const dependencyContractReviewSchema = "tusker.dependency-contract-review/v1"
 
-// dependencyContractEntry is one durable pinned producer contract on a task.
-// The ordinary `dependencies` edge remains authoritative; a contract pins the
-// producer's task contract fingerprint so drift is visible instead of silent.
+// dependencyContractEntry is one durable cross-wave producer edge on a task.
+// The ordinary `dependencies` edge remains authoritative.
 type dependencyContractEntry struct {
-	TaskID                    string `yaml:"task_id" json:"taskId"`
-	Kind                      string `yaml:"kind" json:"kind"`
-	TargetContractFingerprint string `yaml:"target_contract_fingerprint" json:"targetContractFingerprint"`
+	TaskID string `yaml:"task_id" json:"taskId"`
+	Kind   string `yaml:"kind" json:"kind"`
 }
 
 // dependencyContractEntries reads canonical dependency_contracts rows. A
@@ -45,10 +43,8 @@ func dependencyContractEntries(task Note) ([]dependencyContractEntry, error) {
 	return entries, nil
 }
 
-// v7DependencyContractIntegrityBlocker parks a consumer whose pinned producer
-// contract no longer matches the durable target's current task contract. A
-// pinned missing target blocks the same way an unresolved edge does; the pin
-// preserves identity without claiming satisfaction.
+// v7DependencyContractIntegrityBlocker parks a consumer whose dependency
+// contract no longer matches its edges or whose producer is missing.
 func v7DependencyContractIntegrityBlocker(task Note, idx v7Index) (v7DependencyEdge, bool) {
 	entries, err := dependencyContractEntries(task)
 	if err != nil {
@@ -68,11 +64,7 @@ func v7DependencyContractIntegrityBlocker(task Note, idx v7Index) (v7DependencyE
 		if edgeCount[target] != 1 || edgeKinds[target] != entry.Kind {
 			return v7DependencyEdge{ID: target, Hardness: v7DependencyHardnessHard}, true
 		}
-		producer, exists := idx.Tasks[target]
-		if !exists {
-			return v7DependencyEdge{ID: target, Hardness: entry.Kind}, true
-		}
-		if pinned := strings.TrimSpace(entry.TargetContractFingerprint); pinned != "" && directWaveTaskContract(producer) != pinned {
+		if _, exists := idx.Tasks[target]; !exists {
 			return v7DependencyEdge{ID: target, Hardness: entry.Kind}, true
 		}
 	}
@@ -86,19 +78,17 @@ type dependencyContractReviewProjection struct {
 }
 
 type dependencyContractReviewRow struct {
-	ConsumerTaskID               string `json:"consumerTaskId,omitempty"`
-	TaskID                       string `json:"taskId"`
-	Kind                         string `json:"kind"`
-	PersistedContractFingerprint string `json:"persistedContractFingerprint,omitempty"`
-	ProducerContractFingerprint  string `json:"producerContractFingerprint,omitempty"`
-	TargetIntegrity              string `json:"targetIntegrity"`
-	ProducerState                string `json:"producerState"`
-	ProducerLifecycle            string `json:"producerLifecycle"`
-	BlockerClass                 string `json:"blockerClass"`
-	Satisfied                    bool   `json:"satisfied"`
-	Repair                       string `json:"repair,omitempty"`
-	Implication                  string `json:"implication"`
-	TaskHref                     string `json:"taskHref,omitempty"`
+	ConsumerTaskID    string `json:"consumerTaskId,omitempty"`
+	TaskID            string `json:"taskId"`
+	Kind              string `json:"kind"`
+	TargetIntegrity   string `json:"targetIntegrity"`
+	ProducerState     string `json:"producerState"`
+	ProducerLifecycle string `json:"producerLifecycle"`
+	BlockerClass      string `json:"blockerClass"`
+	Satisfied         bool   `json:"satisfied"`
+	Repair            string `json:"repair,omitempty"`
+	Implication       string `json:"implication"`
+	TaskHref          string `json:"taskHref,omitempty"`
 }
 
 func newDependencyContractReviewProjection() dependencyContractReviewProjection {
@@ -113,7 +103,7 @@ func dependencyContractReviewForTask(idx v7Index, task Note) dependencyContractR
 	entries, err := dependencyContractEntries(task)
 	if err != nil {
 		out.Dependencies = append(out.Dependencies, dependencyContractReviewStructuralRow(
-			stringField(task.Data, "id"), "", "", "invalid", "corrupt", "unknown",
+			stringField(task.Data, "id"), "", "corrupt", "unknown",
 		))
 		return out
 	}
@@ -127,14 +117,13 @@ func dependencyContractReviewForTask(idx v7Index, task Note) dependencyContractR
 func dependencyContractReviewRowFor(idx v7Index, consumer Note, entry dependencyContractEntry) dependencyContractReviewRow {
 	target := strings.ToUpper(strings.TrimSpace(entry.TaskID))
 	row := dependencyContractReviewRow{
-		ConsumerTaskID:               stringField(consumer.Data, "id"),
-		TaskID:                       target,
-		Kind:                         entry.Kind,
-		PersistedContractFingerprint: strings.TrimSpace(entry.TargetContractFingerprint),
-		TargetIntegrity:              "resolved",
-		ProducerState:                "missing",
-		ProducerLifecycle:            "unknown",
-		BlockerClass:                 "structural",
+		ConsumerTaskID:    stringField(consumer.Data, "id"),
+		TaskID:            target,
+		Kind:              entry.Kind,
+		TargetIntegrity:   "resolved",
+		ProducerState:     "missing",
+		ProducerLifecycle: "unknown",
+		BlockerClass:      "structural",
 	}
 	row.Implication = dependencyContractReviewImplication(row)
 	edgeCount := 0
@@ -155,7 +144,6 @@ func dependencyContractReviewRowFor(idx v7Index, consumer Note, entry dependency
 	}
 	row.ProducerState = dependencyContractReviewProducerState(producer)
 	row.ProducerLifecycle = dependencyContractReviewProducerLifecycle(producer)
-	row.ProducerContractFingerprint = directWaveTaskContract(producer)
 	if projectID := firstNonEmpty(stringField(producer.Data, "project"), stringField(consumer.Data, "project")); projectID != "" {
 		row.TaskHref = taskDeepLink(projectID, target)
 	}
@@ -167,9 +155,6 @@ func dependencyContractReviewRowFor(idx v7Index, consumer Note, entry dependency
 		row.Repair = dependencyContractReviewLifecycleRepair(row, true)
 		return row
 	}
-	if row.PersistedContractFingerprint != "" && row.ProducerContractFingerprint != row.PersistedContractFingerprint {
-		return dependencyContractReviewMarkStructural(row, "corrupt")
-	}
 	if row.ProducerLifecycle == "complete" {
 		row.BlockerClass = "none"
 		row.Satisfied = true
@@ -180,16 +165,15 @@ func dependencyContractReviewRowFor(idx v7Index, consumer Note, entry dependency
 	return row
 }
 
-func dependencyContractReviewStructuralRow(consumerID, taskID, fingerprint, provenance, integrity, producerState string) dependencyContractReviewRow {
+func dependencyContractReviewStructuralRow(consumerID, taskID, integrity, producerState string) dependencyContractReviewRow {
 	row := dependencyContractReviewRow{
-		ConsumerTaskID:               consumerID,
-		TaskID:                       taskID,
-		Kind:                         v7DependencyHardnessHard,
-		PersistedContractFingerprint: fingerprint,
-		TargetIntegrity:              integrity,
-		ProducerState:                fallback(producerState, "unknown"),
-		ProducerLifecycle:            "unknown",
-		BlockerClass:                 "structural",
+		ConsumerTaskID:    consumerID,
+		TaskID:            taskID,
+		Kind:              v7DependencyHardnessHard,
+		TargetIntegrity:   integrity,
+		ProducerState:     fallback(producerState, "unknown"),
+		ProducerLifecycle: "unknown",
+		BlockerClass:      "structural",
 	}
 	row.Implication = dependencyContractReviewImplication(row)
 	row.Repair = dependencyContractReviewStructuralRepair(row, integrity)
@@ -243,7 +227,7 @@ func dependencyContractReviewStructuralRepair(row dependencyContractReviewRow, i
 		return "Restore the durable producer task " + dependencyContractReviewTarget(row) +
 			", then retry " + dependencyContractReviewConsumer(row) + "."
 	}
-	return "Restore the exact durable edge and pinned contract fingerprint for " + dependencyContractReviewTarget(row) +
+	return "Restore the exact durable edge for " + dependencyContractReviewTarget(row) +
 		", or explicitly amend the consumer task before retrying " + dependencyContractReviewConsumer(row) + "."
 }
 
@@ -272,8 +256,8 @@ func renderDependencyContractReview(rows []dependencyContractReviewRow) string {
 	b.WriteString("Pinned dependency contracts\n")
 	for _, row := range rows {
 		fmt.Fprintf(&b, "- Dependency: %s\n", dependencyContractReviewTarget(row))
-		fmt.Fprintf(&b, "  Durable target: %s (%s; %s; contract %s)\n",
-			fallback(row.TaskID, "missing"), row.ProducerState, row.Kind, fallback(row.PersistedContractFingerprint, "not recorded"))
+		fmt.Fprintf(&b, "  Durable target: %s (%s; %s)\n",
+			fallback(row.TaskID, "missing"), row.ProducerState, row.Kind)
 		fmt.Fprintf(&b, "  Classification: target=%s lifecycle=%s blocker=%s\n",
 			row.TargetIntegrity, row.ProducerLifecycle, row.BlockerClass)
 		fmt.Fprintf(&b, "  Producer before consumer: %s\n", row.Implication)

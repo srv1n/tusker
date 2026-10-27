@@ -382,19 +382,11 @@ func externalLoopMaterialFingerprint(note Note, review *externalReviewResult) st
 			return material
 		}
 	}
-	// Recompute the authored contract whenever the task body is available. A
-	// stale stored pin must not let an amended document inherit an old
-	// external-loop admission.
+	// Recompute the authored contract whenever the task body is available.
 	if strings.TrimSpace(note.Body) != "" {
 		return directWaveTaskContract(note)
 	}
-	if material := strings.TrimSpace(stringField(note.Data, "material_fingerprint")); material != "" {
-		return material
-	}
-	if contract := strings.TrimSpace(stringField(note.Data, "contract_fingerprint")); contract != "" {
-		return contract
-	}
-	return ""
+	return strings.TrimSpace(stringField(note.Data, "material_fingerprint"))
 }
 
 func externalLoopEventRevisionMaterial(event ExternalLoopEvent) (string, string) {

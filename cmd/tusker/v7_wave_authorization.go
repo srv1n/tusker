@@ -101,13 +101,6 @@ func waveMaterialFingerprintWithContext(vaultPath string, idx v7Index, wave Note
 			"dependency_contracts":  task.Data["dependency_contracts"],
 			"close_policy_snapshot": task.Data["close_policy_snapshot"],
 		}
-		// Authored tasks carry an immutable contract fingerprint. Their live
-		// Verification table is also the proof ledger, so reviewers may append
-		// rows without invalidating authorization.
-		if stringField(task.Data, "contract_fingerprint") == "" {
-			row["acceptance"] = waveMaterialTable(sectionContent(task.Body, "## Acceptance"), []int{0, 1})
-			row["verification"] = waveMaterialTable(sectionContent(task.Body, "## Verification"), []int{0, 1})
-		}
 		rows = append(rows, row)
 	}
 	material["members"] = rows
@@ -290,31 +283,6 @@ func waveMaterialGates(idx v7Index, taskID string) []any {
 // of the pinned contract canon in directWaveCanonicalContractBody.
 func waveMaterialLedgerRow(cells []string) bool {
 	return len(cells) > 3 && strings.HasPrefix(strings.TrimSpace(cells[1]), "typed review ") && strings.Contains(cells[3], "[tusker-review-result:")
-}
-
-func waveMaterialTable(section string, columns []int) []string {
-	var out []string
-	for _, line := range strings.Split(section, "\n") {
-		line = strings.TrimSpace(line)
-		if !strings.HasPrefix(line, "|") || strings.Contains(line, "---") {
-			continue
-		}
-		cells := v7MarkdownTableCells(line)
-		if len(cells) == 0 || strings.EqualFold(strings.TrimSpace(cells[0]), "ID") || strings.EqualFold(strings.TrimSpace(cells[0]), "Covers") {
-			continue
-		}
-		if waveMaterialLedgerRow(cells) {
-			continue
-		}
-		var selected []string
-		for _, column := range columns {
-			if column < len(cells) {
-				selected = append(selected, strings.TrimSpace(cells[column]))
-			}
-		}
-		out = append(out, strings.Join(selected, "|"))
-	}
-	return out
 }
 
 func closeV7DocumentLocks(locks []*v7DocumentLock) error {

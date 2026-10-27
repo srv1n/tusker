@@ -523,7 +523,7 @@ func doctorReviewBlockerFinding(blocker directStartBlocker, scope DiagnosticScop
 			ExpectedEffect:    "Human gate " + blocker.GateID + " is satisfied.",
 			Postcondition:     "Gate " + blocker.GateID + " no longer blocks " + blocker.TaskID + ".",
 		}
-	case "DEPENDENCY_CONTRACT_INVALID", "CONTRACT_FINGERPRINT_STALE", "ROUTE_INVALID":
+	case "DEPENDENCY_CONTRACT_INVALID", "STATE_REV_STALE", "ROUTE_INVALID":
 		finding.Code = "doctor-contract-" + strings.ToLower(strings.ReplaceAll(blocker.Code, "_", "-"))
 		finding.Classification = DiagnosticProductDefect
 		finding.Action = &RecoveryAction{

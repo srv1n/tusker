@@ -176,11 +176,11 @@ func TestV7GuardrailSkillPackageEnforcesHardStopCloseoutContract(t *testing.T) {
 			"Choose the smallest checks covering acceptance",
 		},
 		"skills/tusker/references/RUN.md": {
-			"Runtime activity is separate from durable task status",
+			"never launch one or a nested",
 			"Satisfy or waive a human gate only on that human's explicit instruction",
 		},
 		"skills/tusker/assets/templates/cheatsheet.md": {
-			"idea -> backlog -> ready -> review -> done",
+			"backlog -> ready -> done",
 		},
 	}
 	for rel, snippets := range required {

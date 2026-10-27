@@ -1,6 +1,6 @@
 ---
 title: "Agent workflow"
-read_when: "Checking how interactive sessions versus resident-daemon workers must behave, including refusals and proof expectations."
+read_when: "Checking how agent sessions must behave, including refusals and proof expectations."
 skip_when: "You need task lifecycle commands or gate details; read the current Tusker system chapters instead."
 ---
 
@@ -15,19 +15,16 @@ A session that a user opens does the requested work itself.
 1. Read the task contract and routed project canon.
 2. Check the current workspace and ownership.
 3. Make the smallest complete change.
-4. Record exact proof.
-5. Submit the work for review.
+4. Commit, then run `tusker done <TASK-ID> --by <you>`. It reruns the task's
+   checks and closes the task when they pass.
 
 Never start `tusker daemon run`, dispatch automation, or start a nested
 command-line agent from an interactive session.
 
 ## Automated work
 
-Only a resident daemon can dispatch background work. Registration does not
-enable automation. `tusker automation plan` is read-only.
-
-A process with `TUSKER_ATTEMPT_ID` works only on its claimed task, attempt, and
-workspace. It does not start another daemon or runner.
+Background runs are disabled. A process with `TUSKER_ATTEMPT_ID` works only on
+its claimed task and workspace and does not start another runner.
 
 ## Refusals
 
@@ -46,6 +43,4 @@ as proof.
 - `AGENTS.md`
 - `CLAUDE.md`
 - `.tusker/WORKFLOW.md`
-- `cmd/tusker/daemon.go`
-- `cmd/tusker/run_ownership.go`
-- `cmd/tusker/work_session_cmd.go`
+- `cmd/tusker/lifecycle_thin.go`

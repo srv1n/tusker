@@ -858,21 +858,12 @@ func scheduledPromotionToolchainFingerprint(repoRoot string, commands []string) 
 	return departureFingerprint(parts...)
 }
 
-// Full-gate ledger proof is valid only under the host or configured provider
-// contract that produced it.
-func scheduledPromotionFullGateToolchainFingerprint(repoRoot string, commands []string, provider, stateRoot string) string {
+func scheduledPromotionFullGateToolchainFingerprint(repoRoot string, commands []string, _, _ string) string {
 	base := scheduledPromotionToolchainFingerprint(repoRoot, commands)
 	if base == "" {
 		return ""
 	}
-	if strings.TrimSpace(provider) == "" {
-		return departureFingerprint(v7HostFullGateProfile, base)
-	}
-	_, _, identity, _, err := resolveV7TrustedFullGateProvider(provider, stateRoot)
-	if err != nil {
-		return departureFingerprint(v7FullGateIsolationContract, "unavailable", strings.TrimSpace(provider), base)
-	}
-	return departureFingerprint(v7FullGateIsolationContract, identity, base)
+	return departureFingerprint("host", base)
 }
 
 func scheduledPromotionSnapshotDrift(before, after scheduledPromotionCandidateSnapshot) string {
@@ -1212,42 +1203,17 @@ func validateScheduledPromotionRecoveryProof(vaultPath, projectID, waveID string
 	if err := validateV7PromotionGatePolicy(policy); err != nil {
 		return fmt.Errorf("full_gate_policy_invalid: %w", err)
 	}
-	provider, err := newV7FullGateProvider(policy.IsolationProvider, v7RepoRoot(vaultPath), store.stateRoot)
-	if err != nil {
-		if errorToIssue(err).Code == v7FullGateProviderUnsupportedPlatformCode {
-			return fmt.Errorf("full_gate_provider_unsupported_platform: %w", err)
-		}
-		return fmt.Errorf("full_gate_provider_unavailable: %w", err)
-	}
-	defer provider.Close()
-	verifier, ok := provider.(v7FullGateReceiptVerifier)
-	if !ok {
-		return fmt.Errorf("full_gate_provider_receipt_verifier_missing")
-	}
 	ledgerTreeHash, err := scheduledPromotionRecoveryLedgerTreeHash(v7RepoRoot(vaultPath), run.Candidate.CandidateSHA)
 	if err != nil {
 		return fmt.Errorf("full_gate_ledger_tree_unavailable: %w", err)
 	}
-	if len(run.Gate.ProviderReceipts) != len(policy.HarvestCommands) {
-		return fmt.Errorf("full_gate_receipt_count_invalid")
-	}
-	for index, command := range policy.HarvestCommands {
+	for _, command := range policy.HarvestCommands {
 		entry, lookupErr := store.FindGateLedger(projectID, ledgerTreeHash, command, current.Gate.Profile, current.Gate.Toolchain)
 		if lookupErr != nil {
 			return fmt.Errorf("full_gate_ledger_unavailable:%s: %w", command, lookupErr)
 		}
 		if entry == nil {
 			return fmt.Errorf("full_gate_receipt_missing:%s", command)
-		}
-		if !verifier.MatchesGateProviderReceipt(entry.ProviderReceipt) {
-			return fmt.Errorf("full_gate_receipt_invalid:%s", command)
-		}
-		expectedProviderProfile := policy.IsolationProvider
-		if strings.TrimSpace(expectedProviderProfile) == "" {
-			expectedProviderProfile = v7HostFullGateProfile
-		}
-		if run.Gate.ProviderReceipts[index] != *entry.ProviderReceipt || entry.ProviderReceipt.Outcome != string(v7FullGateOutcomePassed) || entry.ProviderReceipt.ProjectID != projectID || entry.ProviderReceipt.CandidateDigest != ledgerTreeHash || entry.ProviderReceipt.CommandDigest != v7FullGateTextDigest(command) || entry.ProviderReceipt.Profile != current.Gate.Profile || entry.ProviderReceipt.ProviderProfile != expectedProviderProfile || entry.ProviderReceipt.Toolchain != current.Gate.Toolchain {
-			return fmt.Errorf("full_gate_receipt_contract_invalid:%s", command)
 		}
 	}
 	return nil
@@ -1490,7 +1456,7 @@ func promoteScheduledWaveContext(ctx context.Context, vaultPath, projectID, wave
 	gateStarted := time.Now().UTC()
 	stopHeartbeat := startScheduledPromotionLeaseHeartbeat(store, lease, scheduledPromotionResourceLeaseTTL)
 	defer func() { _ = stopHeartbeat() }()
-	gateCtx := withV7FullGateDeparture(ctx, run.ID)
+	gateCtx := ctx
 	execution := runV7GateTierOnRefContext(gateCtx, vaultPath, v7RepoRoot(vaultPath), before.Candidate.CandidateSHA, projectID, gatePolicy, store)
 	persistShutdownCancellation := func() error {
 		if heartbeatErr := stopHeartbeat(); heartbeatErr != nil {
@@ -1500,7 +1466,6 @@ func promoteScheduledWaveContext(ctx context.Context, vaultPath, projectID, wave
 		retry.Candidate, retry.Gate = before.Candidate, before.Gate
 		retry.Gate.ArtifactRef = execution.ArtifactRef
 		retry.Gate.ArtifactRefs = appendV7UniqueArtifactRefs(retry.Gate.ArtifactRefs, execution.ArtifactRefs...)
-		retry.Gate.ProviderOutcomes = append(retry.Gate.ProviderOutcomes, execution.ProviderOutcomes...)
 		retry.Gate.Failure = DepartureFailure{}
 		retry.State = DepartureStateGating
 		retry.BlockReason = ""
@@ -1508,11 +1473,6 @@ func promoteScheduledWaveContext(ctx context.Context, vaultPath, projectID, wave
 			return persistErr
 		} else if !changed {
 			return tuskerError(errorInvalidTransition, "promotion refusal: departure row changed while recording daemon shutdown")
-		}
-		if execution.FinalizeOutcomes != nil {
-			if finalizeErr := execution.FinalizeOutcomes(); finalizeErr != nil {
-				return fmt.Errorf("persisted daemon-shutdown outcome awaits acknowledgement: %w", finalizeErr)
-			}
 		}
 		*run = retry
 		run.StateRevision++
@@ -1522,8 +1482,8 @@ func promoteScheduledWaveContext(ctx context.Context, vaultPath, projectID, wave
 		if errors.Is(context.Cause(ctx), errDaemonDepartureShutdown) {
 			return "", persistShutdownCancellation()
 		}
-		if execution.ProviderOutcome == "" {
-			if cleanupErr := removeV7ProvablyUnboundPromotionArtifacts(store.stateRoot, execution.ArtifactRefs); cleanupErr != nil {
+		if len(execution.Result.Ran) == 0 {
+			if cleanupErr := removeV7PromotionArtifacts(execution.ArtifactRefs); cleanupErr != nil {
 				return "", errors.Join(err, cleanupErr)
 			}
 			return "", err
@@ -1535,30 +1495,17 @@ func promoteScheduledWaveContext(ctx context.Context, vaultPath, projectID, wave
 		raw, _ := os.ReadFile(execution.ArtifactRef)
 		probe := promotionFailurePacket(before.Candidate, before.Gate, actor, string(raw), nil, gatePolicy, "unknown", "not_run", promotionFailureOwner(before.Candidate), nil, []string{execution.ArtifactRef})
 		if classifyPromotionFailure(probe, gatePolicy).Class == promotionFailureFlake {
-			first := execution
 			firstRefs := append([]string(nil), execution.ArtifactRefs...)
 			execution = runV7GateTierOnRefContext(gateCtx, vaultPath, v7RepoRoot(vaultPath), before.Candidate.CandidateSHA, projectID, gatePolicy, store)
 			execution.ArtifactRefs = append(firstRefs, execution.ArtifactRefs...)
-			execution.ProviderOutcomes = append(append([]GateProviderReceipt(nil), first.ProviderOutcomes...), execution.ProviderOutcomes...)
-			secondFinalize := execution.FinalizeOutcomes
-			execution.FinalizeOutcomes = func() error {
-				var errs []error
-				if first.FinalizeOutcomes != nil {
-					errs = append(errs, first.FinalizeOutcomes())
-				}
-				if secondFinalize != nil {
-					errs = append(errs, secondFinalize())
-				}
-				return errors.Join(errs...)
-			}
 		}
 	}
 	if err := ctx.Err(); err != nil {
 		if errors.Is(context.Cause(ctx), errDaemonDepartureShutdown) {
 			return "", persistShutdownCancellation()
 		}
-		if execution.ProviderOutcome == "" {
-			if cleanupErr := removeV7ProvablyUnboundPromotionArtifacts(store.stateRoot, execution.ArtifactRefs); cleanupErr != nil {
+		if len(execution.Result.Ran) == 0 {
+			if cleanupErr := removeV7PromotionArtifacts(execution.ArtifactRefs); cleanupErr != nil {
 				return "", errors.Join(err, cleanupErr)
 			}
 			return "", err
@@ -1566,32 +1513,30 @@ func promoteScheduledWaveContext(ctx context.Context, vaultPath, projectID, wave
 	}
 	gateSummary := string(execution.Result.Outcome)
 	gateFinished := time.Now().UTC()
-	if execution.ProviderOutcome == v7FullGateOutcomeProvider || execution.ProviderOutcome == v7FullGateOutcomeCanceled || execution.ProviderOutcome == v7FullGateOutcomeTimedOut {
+	if ctx.Err() != nil {
 		if heartbeatErr := stopHeartbeat(); heartbeatErr != nil {
 			return "", heartbeatErr
 		}
+		status := "cancelled"
+		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			status = "timed_out"
+		}
 		intent := *run
 		intent.Candidate, intent.Gate = before.Candidate, before.Gate
-		intent.Gate.Status = string(execution.ProviderOutcome)
+		intent.Gate.Status = status
 		intent.Gate.StartedAt, intent.Gate.FinishedAt, intent.Gate.ArtifactRef = gateStarted.Format(time.RFC3339Nano), gateFinished.Format(time.RFC3339Nano), execution.ArtifactRef
 		intent.Gate.ArtifactRefs = append([]string(nil), execution.ArtifactRefs...)
-		intent.Gate.ProviderOutcomes = append([]GateProviderReceipt(nil), execution.ProviderOutcomes...)
-		intent.Gate.Failure = DepartureFailure{Class: "provider", Identity: string(execution.ProviderOutcome), Action: string(execution.ProviderOutcome), ArtifactRefs: append([]string(nil), execution.ArtifactRefs...)}
+		intent.Gate.Failure = DepartureFailure{Class: "provider", Identity: status, Action: status, ArtifactRefs: append([]string(nil), execution.ArtifactRefs...)}
 		intent.State = DepartureStateBlocked
-		intent.BlockReason = "promotion provider outcome: " + string(execution.ProviderOutcome)
+		intent.BlockReason = "promotion provider outcome: " + status
 		if changed, persistErr := store.TransitionDepartureRun(intent, run.StateRevision); persistErr != nil {
 			return "", persistErr
 		} else if !changed {
-			return "", tuskerError(errorInvalidTransition, "promotion refusal: departure row changed while recording provider outcome")
-		}
-		if execution.FinalizeOutcomes != nil {
-			if finalizeErr := execution.FinalizeOutcomes(); finalizeErr != nil {
-				return "", fmt.Errorf("persisted provider outcome awaits acknowledgement: %w", finalizeErr)
-			}
+			return "", tuskerError(errorInvalidTransition, "promotion refusal: departure row changed while recording cancellation")
 		}
 		*run = intent
 		run.StateRevision++
-		return "", execution.Err
+		return "", ctx.Err()
 	}
 	if execution.Err != nil || (execution.Result.Outcome != gateOutcomePassed && execution.Result.Outcome != gateOutcomeLedgerHit) {
 		if heartbeatErr := stopHeartbeat(); heartbeatErr != nil {
@@ -1637,8 +1582,6 @@ func promoteScheduledWaveContext(ctx context.Context, vaultPath, projectID, wave
 		intent.Gate.Status = "failed"
 		intent.Gate.StartedAt, intent.Gate.FinishedAt, intent.Gate.ArtifactRef = gateStarted.Format(time.RFC3339Nano), gateFinished.Format(time.RFC3339Nano), artifactRefs[len(artifactRefs)-1]
 		intent.Gate.ArtifactRefs = append([]string(nil), artifactRefs...)
-		intent.Gate.ProviderReceipts = append([]GateProviderReceipt(nil), execution.ProviderReceipts...)
-		intent.Gate.ProviderOutcomes = append([]GateProviderReceipt(nil), execution.ProviderOutcomes...)
 		intent.Gate.Failure = DepartureFailure{Class: string(route.Class), Identity: route.StableIdentity, OwningTaskID: packet.OwningTaskID, BisectionRef: packet.BisectionRef, ArtifactRefs: packet.ArtifactRefs, RepairTaskID: repairTaskID, ModelTriage: route.ModelTriage, Packet: packet, Action: action, AffectedTaskIDs: affected}
 		intent.State = DepartureStateRepairing
 		intent.BlockReason = "promotion gate red: " + route.StableIdentity
@@ -1646,11 +1589,6 @@ func promoteScheduledWaveContext(ctx context.Context, vaultPath, projectID, wave
 			return "", persistErr
 		} else if !changed {
 			return "", tuskerError(errorInvalidTransition, "promotion refusal: departure row changed while recording red gate")
-		}
-		if execution.FinalizeOutcomes != nil {
-			if err := execution.FinalizeOutcomes(); err != nil {
-				return "", fmt.Errorf("persisted promotion failure awaits provider acknowledgement: %w", err)
-			}
 		}
 		*run = intent
 		run.StateRevision++
@@ -1722,8 +1660,6 @@ func promoteScheduledWaveContext(ctx context.Context, vaultPath, projectID, wave
 	intent.Gate.FinishedAt = gateFinished.Format(time.RFC3339Nano)
 	intent.Gate.ArtifactRef = execution.ArtifactRef
 	intent.Gate.ArtifactRefs = append([]string(nil), execution.ArtifactRefs...)
-	intent.Gate.ProviderReceipts = append([]GateProviderReceipt(nil), execution.ProviderReceipts...)
-	intent.Gate.ProviderOutcomes = append([]GateProviderReceipt(nil), execution.ProviderOutcomes...)
 	intent.Promotion = DeparturePromotion{
 		ExpectedRef: before.DefaultBranch, ExpectedSHA: before.Candidate.ExpectedDefaultBranchSHA,
 		IntendedSHA: mergeCommit,
@@ -1741,11 +1677,6 @@ func promoteScheduledWaveContext(ctx context.Context, vaultPath, projectID, wave
 	}
 	if !changed {
 		return "", tuskerError(errorInvalidTransition, "promotion refusal: departure row changed before ref update")
-	}
-	if execution.FinalizeOutcomes != nil {
-		if finalizeErr := execution.FinalizeOutcomes(); finalizeErr != nil {
-			return "", fmt.Errorf("persisted promotion intent awaits provider acknowledgement: %w", finalizeErr)
-		}
 	}
 	*run = intent
 	run.StateRevision++
@@ -1799,4 +1730,34 @@ func scheduledPromotionGateFailureDetail(executionErr error, gateOutput string) 
 		return safePacketText(executionErr.Error(), 640)
 	}
 	return safePacketText(gateOutput, 320)
+}
+
+func removeV7PromotionArtifacts(paths []string) error {
+	var errs []error
+	for _, path := range paths {
+		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+			errs = append(errs, err)
+		}
+	}
+	return errors.Join(errs...)
+}
+
+func appendV7UniqueArtifactRefs(refs []string, values ...string) []string {
+	for _, value := range values {
+		value = strings.TrimSpace(value)
+		if value == "" {
+			continue
+		}
+		duplicate := false
+		for _, existing := range refs {
+			if filepath.Clean(existing) == filepath.Clean(value) {
+				duplicate = true
+				break
+			}
+		}
+		if !duplicate {
+			refs = append(refs, value)
+		}
+	}
+	return refs
 }

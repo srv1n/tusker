@@ -29,12 +29,9 @@ func TestTrustCliGuideUsesExecutorRecordedCommandProof(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
-		`export TUSKER_STATE_ROOT="$PWD/.tusker/runtime-state"`,
-		"automation.workspace.strategy --vault ./.tusker --json",
-		"strategy: shared",
-		"tusker config automation.profiles --vault ./.tusker --json",
-		"tusker new doc auth --kind proposal --vault ./.tusker",
-		"tusker new wave --file <request.yaml> --request-key <stable-key> --vault ./.tusker",
+		"tusker init --yes",
+		"tusker new doc auth --kind proposal",
+		"tusker list docs --unbuilt",
 	} {
 		if !strings.Contains(string(onboarding), want) {
 			t.Fatalf("onboarding omits actionable downstream remedy %q", want)

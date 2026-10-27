@@ -42,7 +42,6 @@ func prepareDirectCloseReviewFixture(t *testing.T) (*serveServer, Note, string, 
 		t.Fatal(err)
 	}
 	data["owned_paths"] = []string{ownedPath}
-	data["contract_fingerprint"] = directWaveTaskContractFingerprint(data, body)
 	content, err = serializeDocument(data, body, v7FrontmatterOrder["task"])
 	if err != nil {
 		t.Fatal(err)

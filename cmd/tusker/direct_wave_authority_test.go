@@ -62,7 +62,6 @@ func writeDirectTask(t *testing.T, vault, id, waveID string, extra map[string]an
 		data["wave"] = waveID
 	}
 	body := directTaskBody(id, "Do "+id+".")
-	data["contract_fingerprint"] = directWaveTaskContractFingerprint(data, body)
 	data["state_rev"] = v7StateRev(data, body)
 	content, err := serializeDocument(data, body, v7FrontmatterOrder["task"])
 	if err != nil {
@@ -93,7 +92,6 @@ func writePendingDirectTask(t *testing.T, vault, id, waveID string, extra map[st
 	rows[0].Check, rows[0].Result, rows[0].Notes = "command: go test ./... -run '^TestProofExists$' -count=1", "pending", ""
 	body = replaceSection(body, "## Verification", renderV7VerificationTable(rows))
 	data["proof_status"] = "pending"
-	data["contract_fingerprint"] = directWaveTaskContractFingerprint(data, body)
 	data["state_rev"] = v7StateRev(data, body)
 	content, err := serializeDocument(data, body, v7FrontmatterOrder["task"])
 	if err != nil {
@@ -154,7 +152,6 @@ func rewriteTaskFile(t *testing.T, vault, id string, mutate func(data map[string
 		t.Fatal(err)
 	}
 	data, body = mutate(data, body)
-	data["contract_fingerprint"] = directWaveTaskContractFingerprint(data, body)
 	data["state_rev"] = v7StateRev(data, body)
 	content, err := serializeDocument(data, body, v7FrontmatterOrder["task"])
 	if err != nil {
@@ -785,14 +782,14 @@ func TestDirectWaveAuthorityMaterialEditStalesAuthorization(t *testing.T) {
 		t.Fatal(err)
 	}
 	task := idx.Tasks["APP-T-0001"]
-	oldFP := stringField(task.Data, "contract_fingerprint")
+	oldFP := directWaveTaskContract(task)
 	rewriteTaskFile(t, vault, "APP-T-0001", func(data map[string]any, body string) (map[string]any, string) {
 		return data, strings.Replace(body, "command: go test ./x", "command: go test ./y", 1)
 	})
 	idx, _ = loadV7Index(vault)
 	task = idx.Tasks["APP-T-0001"]
-	if stringField(task.Data, "contract_fingerprint") == oldFP {
-		t.Fatal("check-text edit did not change contract_fingerprint")
+	if directWaveTaskContract(task) == oldFP {
+		t.Fatal("check-text edit did not change the task contract")
 	}
 }
 
@@ -956,12 +953,12 @@ func TestDirectStartAuthorityBackgroundScopeAndBlockers(t *testing.T) {
 	if err != nil || directive == nil || directive.WaveID != "" || directive.AuthorizationFingerprint == "" || directive.Actor != "human:sarav" {
 		t.Fatalf("directive=%#v err=%v", directive, err)
 	}
-	taskData, _, err := parseFrontmatterMustRead(filepath.Join(vault, "work", "tasks", "APP-T-0001.md"))
+	taskData, taskBody, err := parseFrontmatterMustRead(filepath.Join(vault, "work", "tasks", "APP-T-0001.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if directive.AuthorizationFingerprint != stringField(taskData, "contract_fingerprint") {
-		t.Fatal("directive fingerprint does not match task contract_fingerprint")
+	if directive.AuthorizationFingerprint != directWaveTaskContractFingerprint(taskData, taskBody) {
+		t.Fatal("directive fingerprint does not match the task contract")
 	}
 	if stringField(taskData, "status") != "backlog" || stringField(taskData, "readiness") != "held" {
 		t.Fatal("background start mutated task lifecycle")
@@ -1052,7 +1049,6 @@ func TestDirectWaveAuthorityInstructionsCarryFullBody(t *testing.T) {
 		t.Fatal(err)
 	}
 	body += "\n## Implementation notes\n\nEdge case: empty input must not panic.\n"
-	data["contract_fingerprint"] = directWaveTaskContractFingerprint(data, body)
 	data["state_rev"] = v7StateRev(data, body)
 	content, _ := serializeDocument(data, body, v7FrontmatterOrder["task"])
 	if err := writeText(path, content); err != nil {
@@ -1089,12 +1085,10 @@ func TestDirectWaveAuthorityCrossWaveDependencyContracts(t *testing.T) {
 		}
 	}
 	assertBlockerCode("DEPENDENCY_CONTRACT_INVALID")
-	extData, extBody, _ := parseFrontmatterMustRead(filepath.Join(vault, "work", "tasks", "EXT-T-0001.md"))
-	extFP := directWaveTaskContractFingerprint(extData, extBody)
 	rewriteTaskFile(t, vault, "APP-T-0001", func(data map[string]any, body string) (map[string]any, string) {
 		data["dependency_contracts"] = []any{
-			map[string]any{"task_id": "EXT-T-0001", "kind": "hard", "target_contract_fingerprint": extFP},
-			map[string]any{"task_id": "EXT-T-0001", "kind": "hard", "target_contract_fingerprint": extFP},
+			map[string]any{"task_id": "EXT-T-0001", "kind": "hard"},
+			map[string]any{"task_id": "EXT-T-0001", "kind": "hard"},
 		}
 		return data, body
 	})
@@ -1104,7 +1098,7 @@ func TestDirectWaveAuthorityCrossWaveDependencyContracts(t *testing.T) {
 	}
 	assertBlockerCode("DEPENDENCY_CONTRACT_INVALID")
 	rewriteTaskFile(t, vault, "APP-T-0001", func(data map[string]any, body string) (map[string]any, string) {
-		data["dependency_contracts"] = []any{map[string]any{"task_id": "EXT-T-0001", "kind": "hard", "target_contract_fingerprint": extFP}}
+		data["dependency_contracts"] = []any{map[string]any{"task_id": "EXT-T-0001", "kind": "hard"}}
 		return data, body
 	})
 	review, err = buildDirectWaveReview(vault, store, project.ProjectID, "W-0001", nil)
@@ -1115,42 +1109,6 @@ func TestDirectWaveAuthorityCrossWaveDependencyContracts(t *testing.T) {
 		if blocker.Code == "DEPENDENCY_CONTRACT_INVALID" {
 			t.Fatalf("valid cross-wave contract refused: %#v", blocker)
 		}
-	}
-}
-
-func TestDirectWaveAuthorityStoredFingerprintStale(t *testing.T) {
-	vault, store, project := authorityFixture(t)
-	writeDirectTask(t, vault, "APP-T-0001", "W-0001", nil)
-	writeDirectWave(t, vault, "W-0001", []string{"APP-T-0001"}, nil)
-	path := filepath.Join(vault, "work", "tasks", "APP-T-0001.md")
-	data, body, err := parseFrontmatterMustRead(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	body = strings.Replace(body, "Do APP-T-0001.", "Do changed material.", 1)
-	data["state_rev"] = v7StateRev(data, body)
-	content, _ := serializeDocument(data, body, v7FrontmatterOrder["task"])
-	if err := writeText(path, content); err != nil {
-		t.Fatal(err)
-	}
-	review, err := buildDirectWaveReview(vault, store, project.ProjectID, "W-0001", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	found := false
-	for _, blocker := range review.Blockers {
-		if blocker.Code == "CONTRACT_FINGERPRINT_STALE" {
-			found = true
-		}
-	}
-	if !found {
-		t.Fatalf("stale stored fingerprint not reported: %#v", review.Blockers)
-	}
-	if _, err := directWaveStart(vault, store, "W-0001", "human:sarav"); err == nil {
-		t.Fatal("wave start authorized stale stored fingerprint")
-	}
-	if _, err := directTaskBackgroundStart(vault, store, "APP-T-0001", "human:sarav"); err == nil || !strings.Contains(err.Error(), "CONTRACT_FINGERPRINT_STALE") {
-		t.Fatalf("task start err=%v", err)
 	}
 }
 
@@ -1320,7 +1278,7 @@ func TestDirectStartAuthorityTaskStartLocksMaterial(t *testing.T) {
 			return data, strings.Replace(body, "Do APP-T-0001.", "Do the updated contract.", 1)
 		})
 		idx, _ := loadV7Index(vault)
-		newFP = stringField(idx.Tasks["APP-T-0001"].Data, "contract_fingerprint")
+		newFP = directWaveTaskContract(idx.Tasks["APP-T-0001"])
 	}
 	defer func() { directTaskStartInjectBeforeLock = nil }()
 	result, err := directTaskBackgroundStart(vault, store, "APP-T-0001", "human:sarav")
@@ -1414,7 +1372,6 @@ func TestDirectWaveAuthorityAuthoredColumnEditsStaleContract(t *testing.T) {
 		"work_level": "standard", "next_owner": "agent",
 		"created_at": "2026-01-01T00:00:00Z", "created_by": "agent:test", "updated_at": "2026-01-01T00:00:00Z", "updated_by": "agent:test",
 	}
-	data["contract_fingerprint"] = directWaveTaskContractFingerprint(data, body)
 	data["state_rev"] = v7StateRev(data, body)
 	content, err := serializeDocument(data, body, v7FrontmatterOrder["task"])
 	if err != nil {
@@ -1430,8 +1387,8 @@ func TestDirectWaveAuthorityAuthoredColumnEditsStaleContract(t *testing.T) {
 	if err != nil || directive == nil || directive.State != "queued" {
 		t.Fatalf("missing queued directive: %#v err=%v", directive, err)
 	}
-	// Editing the authored Proof column must stale the contract: the stored
-	// pin bound it, so the queued authorization no longer covers these bytes.
+	// Editing the authored Proof column must stale the contract: the queued
+	// authorization no longer covers these bytes.
 	writeTaskFileOutOfBand(t, vault, "APP-T-0001", func(d map[string]any, b string) (map[string]any, string) {
 		b = strings.Replace(b, "| A1 | Works. | show the log |", "| A1 | Works. | narrate a demo |", 1)
 		d["state_rev"] = v7StateRev(d, b)
@@ -1442,9 +1399,6 @@ func TestDirectWaveAuthorityAuthoredColumnEditsStaleContract(t *testing.T) {
 		t.Fatal(err)
 	}
 	task := idx.Tasks["APP-T-0001"]
-	if reason := directWaveTaskContractStaleReason(task); !strings.Contains(reason, "contract drifted") {
-		t.Fatalf("authored Proof-column edit did not stale the contract: %q", reason)
-	}
 	if runDirectiveMatchesTaskAuthority(vault, task, directive, time.Now().UTC()) {
 		t.Fatal("queued directive still admits after an authored contract edit")
 	}
@@ -1452,7 +1406,6 @@ func TestDirectWaveAuthorityAuthoredColumnEditsStaleContract(t *testing.T) {
 	writeTaskFileOutOfBand(t, vault, "APP-T-0001", func(d map[string]any, b string) (map[string]any, string) {
 		b = strings.Replace(b, "| A1 | Works. | narrate a demo |", "| A1 | Works. | show the log |", 1)
 		b = strings.Replace(b, "| A1 | command: go test ./x | pending | |", "| A1 | command: go test ./x | pass | recorded |", 1)
-		d["contract_fingerprint"] = directWaveTaskContractFingerprint(d, b)
 		d["state_rev"] = v7StateRev(d, b)
 		return d, b
 	})
@@ -1460,185 +1413,9 @@ func TestDirectWaveAuthorityAuthoredColumnEditsStaleContract(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if reason := directWaveTaskContractStaleReason(idx.Tasks["APP-T-0001"]); reason != "" {
-		t.Fatalf("Result/Notes ledger edit staled the contract: %q", reason)
+	if !runDirectiveMatchesTaskAuthority(vault, idx.Tasks["APP-T-0001"], directive, time.Now().UTC()) {
+		t.Fatal("Result/Notes ledger edit staled the contract")
 	}
-}
-
-func TestDirectWaveReconcileRebasesEraContractPins(t *testing.T) {
-	vault, _, _ := authorityFixture(t)
-	bodyWithProof := func(id string) string {
-		return "# " + id + "\n\n## Intent\n\nDo it.\n\n## Acceptance\n\n| ID | Outcome | Proof |\n| --- | --- | --- |\n| A1 | Works. | show the log |\n\n## Verification\n\n| Covers | Check | Result | Notes |\n| --- | --- | --- | --- |\n| A1 | command: go test ./x | pending | |\n"
-	}
-	taskPath := func(id string) string { return filepath.Join(vault, "work", "tasks", id+".md") }
-	writeDirectTaskBody(t, vault, "APP-T-0001", "", nil, bodyWithProof("APP-T-0001"))
-	writeDirectTask(t, vault, "APP-T-0002", "", nil)
-	writeDirectTaskBody(t, vault, "APP-T-0003", "", nil, bodyWithProof("APP-T-0003"))
-	writeDirectTaskBody(t, vault, "APP-T-0004", "", nil, bodyWithProof("APP-T-0004"))
-
-	// The committed revision is the trusted historical body for a rebase:
-	// snapshot each record's authored bytes, then rewind pins out of band.
-	committed := map[string][]byte{}
-	snapshot := func(id string) {
-		raw, err := os.ReadFile(taskPath(id))
-		if err != nil {
-			t.Fatal(err)
-		}
-		committed[taskPath(id)] = raw
-	}
-	snapshot("APP-T-0001")
-	snapshot("APP-T-0003")
-	// APP-T-0004 gets no committed receipt at all.
-	oldLoader := v7CommittedObjectBytes
-	v7CommittedObjectBytes = func(_ string, absPath string) ([]byte, bool) {
-		raw, ok := committed[absPath]
-		return raw, ok
-	}
-	defer func() { v7CommittedObjectBytes = oldLoader }()
-
-	// APP-T-0001, -0003, -0004 rewind to pins written under the superseded
-	// truncated canon; APP-T-0002 gets a pin matching no known algorithm.
-	for _, id := range []string{"APP-T-0001", "APP-T-0003", "APP-T-0004"} {
-		writeTaskFileOutOfBand(t, vault, id, func(d map[string]any, b string) (map[string]any, string) {
-			d["contract_fingerprint"] = legacyDirectWaveTaskContractFingerprint(d, b)
-			d["state_rev"] = v7StateRev(d, b)
-			return d, b
-		})
-	}
-	writeTaskFileOutOfBand(t, vault, "APP-T-0002", func(d map[string]any, b string) (map[string]any, string) {
-		d["contract_fingerprint"] = "sha256:deadbeef"
-		d["state_rev"] = v7StateRev(d, b)
-		return d, b
-	})
-	// Tamper with APP-T-0003's authored Proof cell after pinning. The legacy
-	// canon cannot see this column, so the stored pin still matches the legacy
-	// canon of the tampered bytes; only the committed receipt exposes it.
-	writeTaskFileOutOfBand(t, vault, "APP-T-0003", func(d map[string]any, b string) (map[string]any, string) {
-		d["state_rev"] = v7StateRev(d, b)
-		return d, strings.Replace(b, "| A1 | Works. | show the log |", "| A1 | Works. | forged proof |", 1)
-	})
-
-	rebased, foreign, err := reconcileV7ContractFingerprints(vault)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if rebased != 1 || foreign != 3 {
-		t.Fatalf("rebased=%d foreign=%d", rebased, foreign)
-	}
-	idx, err := loadV7Index(vault)
-	if err != nil {
-		t.Fatal(err)
-	}
-	task1 := idx.Tasks["APP-T-0001"]
-	if stored := stringField(task1.Data, "contract_fingerprint"); stored != directWaveTaskContractFingerprint(task1.Data, task1.Body) {
-		t.Fatalf("era pin was not rebased to the current canon: %q", stored)
-	}
-	if reason := directWaveTaskContractStaleReason(task1); reason != "" {
-		t.Fatalf("rebased task still reads stale: %q", reason)
-	}
-	task2 := idx.Tasks["APP-T-0002"]
-	if stored := stringField(task2.Data, "contract_fingerprint"); stored != "sha256:deadbeef" {
-		t.Fatalf("foreign pin was rewritten: %q", stored)
-	}
-	if reason := directWaveTaskContractStaleReason(task2); !strings.Contains(reason, "contract drifted") {
-		t.Fatalf("foreign pin did not surface the stale reason: %q", reason)
-	}
-	// The tampered Proof cell was invisible to the legacy pin but visible to
-	// the committed-material receipt: APP-T-0003 must stay flagged.
-	task3 := idx.Tasks["APP-T-0003"]
-	if stored := stringField(task3.Data, "contract_fingerprint"); stored == directWaveTaskContractFingerprint(task3.Data, task3.Body) {
-		t.Fatalf("tampered record was certified by rebase")
-	}
-	if reason := directWaveTaskContractStaleReason(task3); !strings.Contains(reason, "contract drifted") {
-		t.Fatalf("tampered record did not stay stale: %q", reason)
-	}
-	// APP-T-0004 has a verifiable-era pin but no trusted historical body.
-	task4 := idx.Tasks["APP-T-0004"]
-	if stored := stringField(task4.Data, "contract_fingerprint"); stored == directWaveTaskContractFingerprint(task4.Data, task4.Body) {
-		t.Fatalf("unreceipted record was certified by rebase")
-	}
-	if reason := directWaveTaskContractStaleReason(task4); !strings.Contains(reason, "contract drifted") {
-		t.Fatalf("unreceipted record did not stay stale: %q", reason)
-	}
-	// The surviving rebase was committed with its audit event atomically.
-	matches, err := filepath.Glob(filepath.Join(vault, "events", "*", "*", "APP-T-0001--*.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	foundRebaseEvent := false
-	for _, path := range matches {
-		raw, err := os.ReadFile(path)
-		if err != nil {
-			t.Fatal(err)
-		}
-		var ev map[string]any
-		if err := json.Unmarshal(raw, &ev); err != nil {
-			continue
-		}
-		payload, _ := ev["payload"].(map[string]any)
-		if payload["source"] == "contract_fingerprint_rebase" && payload["contract_fingerprint"] == stringField(task1.Data, "contract_fingerprint") {
-			foundRebaseEvent = true
-		}
-	}
-	if !foundRebaseEvent {
-		t.Fatalf("rebase committed without its audit event")
-	}
-}
-
-func TestDirectWaveReconcileRebaseCommitsTaskAndEventAtomically(t *testing.T) {
-	vault, _, _ := authorityFixture(t)
-	writeDirectTaskBody(t, vault, "APP-T-0001", "", nil, "# APP-T-0001\n\n## Intent\n\nDo it.\n\n## Acceptance\n\n| ID | Outcome | Proof |\n| --- | --- | --- |\n| A1 | Works. | show the log |\n\n## Verification\n\n| Covers | Check | Result | Notes |\n| --- | --- | --- | --- |\n| A1 | command: go test ./x | pending | |\n")
-	taskPath := filepath.Join(vault, "work", "tasks", "APP-T-0001.md")
-	committedRaw, err := os.ReadFile(taskPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	oldLoader := v7CommittedObjectBytes
-	v7CommittedObjectBytes = func(_ string, absPath string) ([]byte, bool) {
-		if absPath == taskPath {
-			return committedRaw, true
-		}
-		return nil, false
-	}
-	defer func() { v7CommittedObjectBytes = oldLoader }()
-	var legacyPin string
-	writeTaskFileOutOfBand(t, vault, "APP-T-0001", func(d map[string]any, b string) (map[string]any, string) {
-		legacyPin = legacyDirectWaveTaskContractFingerprint(d, b)
-		d["contract_fingerprint"] = legacyPin
-		d["state_rev"] = v7StateRev(d, b)
-		return d, b
-	})
-	// Abort the transaction after its first write: the surviving document must
-	// be restored and no audit event may remain.
-	oldFailAfter := v7ContractRebaseInjectCommitFailAfter
-	v7ContractRebaseInjectCommitFailAfter = 1
-	defer func() { v7ContractRebaseInjectCommitFailAfter = oldFailAfter }()
-	rebased, foreign, err := reconcileV7ContractFingerprints(vault)
-	if err == nil {
-		t.Fatalf("injected commit failure did not surface")
-	}
-	data, _, err := parseFrontmatterMustRead(taskPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if stored := stringField(data, "contract_fingerprint"); stored != legacyPin {
-		t.Fatalf("aborted rebase left the new pin behind: %q", stored)
-	}
-	matches, err := filepath.Glob(filepath.Join(vault, "events", "*", "*", "APP-T-0001--*.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, path := range matches {
-		raw, err := os.ReadFile(path)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if strings.Contains(string(raw), "contract_fingerprint_rebase") {
-			t.Fatalf("aborted rebase left its audit event behind: %s", path)
-		}
-	}
-	_ = rebased
-	_ = foreign
 }
 
 func TestDirectWaveReconcileStateRevRepairCommitsTaskAndEventAtomically(t *testing.T) {
@@ -1709,12 +1486,12 @@ func TestDirectWaveStaleDoneMemberDoesNotCompleteWave(t *testing.T) {
 	}
 	staleBlocker := false
 	for _, blocker := range review.Blockers {
-		if blocker.Code == "CONTRACT_FINGERPRINT_STALE" && blocker.TaskID == "APP-T-0001" {
+		if blocker.Code == "STATE_REV_STALE" && blocker.TaskID == "APP-T-0001" {
 			staleBlocker = true
 		}
 	}
 	if !staleBlocker {
-		t.Fatalf("stale done member did not record CONTRACT_FINGERPRINT_STALE")
+		t.Fatalf("stale done member did not record STATE_REV_STALE")
 	}
 	for _, member := range review.Members {
 		if member.TaskID == "APP-T-0001" && member.eligibility == "completed" {

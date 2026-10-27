@@ -309,7 +309,7 @@ func coordinatorTriageApplyCmd(args Args) error {
 			continue
 		}
 		t := idx.Tasks[row.Task]
-		_, _, e = mutateV7DocumentUnderMaterialLock(t.AbsolutePath, v7FrontmatterOrder["task"], func(d map[string]any, body string) (map[string]any, string, bool, error) {
+		_, _, e = mutateV7DocumentLocked(t.AbsolutePath, v7FrontmatterOrder["task"], func(d map[string]any, body string) (map[string]any, string, bool, error) {
 			if row.Revision != stringField(d, "state_rev") {
 				return d, body, false, fmt.Errorf("triage revision changed")
 			}

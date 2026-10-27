@@ -15,7 +15,7 @@ func commandRows() []cliCommand {
 
 		// setup
 		{Name: "init", Group: "setup",
-			Summary: "Create or refresh the repo-local .tusker vault and register the project.",
+			Summary: "Create or refresh the repo-local .tusker vault.",
 			Use:     "Use when a repo has no .tusker vault yet, or a vault needs its workflow, config, starter SKILL.md and indexes rewritten. Run `tusker init --yes`.",
 			Avoid:   "Not for wiping state and starting over — use `tusker reset --yes`. Not for installing agent skills — use `tusker install --repo .`.",
 			Ref:     printInitHelp, Run: run0(initCmd)},

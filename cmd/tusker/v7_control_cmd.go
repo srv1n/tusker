@@ -101,16 +101,6 @@ func gateV7Transition(args Args, status string) error {
 	if err := ensureV7ControlMutation(vaultPath, args); err != nil {
 		return err
 	}
-	materialLock, err := acquireV7MaterialEpochLock(vaultPath)
-	if err != nil {
-		return err
-	}
-	materialLockHeld := true
-	defer func() {
-		if materialLockHeld {
-			_ = materialLock.Close()
-		}
-	}()
 	id, err := requireArg(args, "id")
 	if err != nil {
 		return err
@@ -179,13 +169,8 @@ func gateV7Transition(args Args, status string) error {
 		}
 		data["obsolete_reason"] = reason
 	}
-	if _, err := saveV7DocumentCASUnderMaterialLock(note.AbsolutePath, data, body, v7FrontmatterOrder["gate"], baseRev); err != nil {
+	if _, err := saveV7DocumentCAS(note.AbsolutePath, data, body, v7FrontmatterOrder["gate"], baseRev); err != nil {
 		return err
-	}
-	closeErr := materialLock.Close()
-	materialLockHeld = false
-	if closeErr != nil {
-		return closeErr
 	}
 	eventKind := "gate_" + status
 	if status == "obsolete" {
@@ -258,7 +243,7 @@ func v7GateHardClosureFingerprint(gate map[string]any, idx v7Index) (string, []s
 		}
 		row := map[string]any{
 			"id":           id,
-			"contract":     stringField(task.Data, "contract_fingerprint"),
+			"contract":     directWaveTaskContract(task),
 			"dependencies": sortedStrings(normalizeList(task.Data["dependencies"])),
 			"cross_scope":  task.Data["dependency_contracts"],
 		}

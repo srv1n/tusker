@@ -20,7 +20,7 @@ func activeInteractiveBacklogClaim(store *RuntimeStore, vault string, task Note,
 		}
 		task = full
 	}
-	if stringField(task.Data, "status") != "backlog" || directWaveTaskContractStaleReason(task) != "" {
+	if stringField(task.Data, "status") != "backlog" || directWaveTaskStateRevStaleReason(task) != "" {
 		return false
 	}
 	auth, err := store.LatestRunAuthorization(run.ProjectID, run.RecordID)

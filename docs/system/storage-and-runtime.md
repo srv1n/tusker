@@ -56,9 +56,10 @@ available for retries, recovery, and pending decisions; task and attempt rows
 remain in `daemon.db` after file expiry.
 
 Project registration has separate `visible` and automation `enabled` choices.
-Visibility controls only the main project strip. `tusker init` registers and
-shows its project by default; `--no-register` opts out. Missing registrations
-remain inspectable and cannot terminate reconciliation.
+Visibility controls only the main project strip. `tusker init` writes only
+the repo; `tusker projects add` (or adding the project in the app) registers
+it. Missing registrations remain inspectable and cannot terminate
+reconciliation.
 
 Every Background-work toggle persists actor, source, before/after state, and
 time in `project_automation_audit` in the same transaction as the flip, so a

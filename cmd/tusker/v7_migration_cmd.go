@@ -77,16 +77,6 @@ func packetV7Cmd(args Args) error {
 		content := appendV7PacketDependencyContracts(integratorPacket(vaultPath, task, idx), contracts)
 		return emitV7PacketStatus(args, vaultPath, id, audience, content, contracts)
 	}
-	if audience == "agent" && !args.Bool("force") {
-		if reasons := v7TaskDispatchBlockers(vaultPath, dispatchTask); len(reasons) > 0 {
-			return tuskerError(
-				errorInvalidTransition,
-				id+": task is not dispatchable",
-				withHint("fix dispatch blockers or pass --force to inspect the packet anyway: "+strings.Join(reasons, "; ")),
-				withContext(map[string]any{"id": id, "dispatch_blockers": reasons}),
-			)
-		}
-	}
 	content := appendV7PacketDependencyContracts(v7Packet(vaultPath, task, idx, audience), contracts)
 	content = appendV7PacketAgentMessages(content, vaultPath, task)
 	return emitV7PacketStatus(args, vaultPath, id, audience, content, contracts)

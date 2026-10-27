@@ -85,7 +85,7 @@ func TestDepartureExecutionFinalAuthorityAfterPreparation(t *testing.T) {
 				// This deliberately models an unmanaged/raw edit after
 				// preparation. Managed writers take the material epoch and are
 				// linearized by the dedicated barrier race below.
-				if _, saveErr := saveV7DocumentCASUnderMaterialLock(targetPath, data, body, v7FrontmatterOrder[tc.kind], stringField(current, "state_rev")); saveErr != nil {
+				if _, saveErr := saveV7DocumentCAS(targetPath, data, body, v7FrontmatterOrder[tc.kind], stringField(current, "state_rev")); saveErr != nil {
 					return saveErr
 				}
 				operatorBytes = mustReadIndexTest(t, targetPath)
@@ -183,7 +183,6 @@ func newMultiMemberDepartureExecutionFixture(t *testing.T) departureExecutionFix
 func newMultiWaveDepartureExecutionFixture(t *testing.T, conflicting ...bool) departureExecutionFixture {
 	t.Helper()
 	skipWithoutIsolatedLandingGate(t)
-	installV7FullGateProviderFixture(t)
 	stateRoot := t.TempDir()
 	repo := t.TempDir()
 	runGitDir(t, repo, "init", "-b", "main")

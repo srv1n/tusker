@@ -171,7 +171,7 @@ func TestWalkthroughWaveRecovery(t *testing.T) {
 		t.Fatalf("review rework misclassified: %#v", rework)
 	}
 	for _, blocker := range review.Blockers {
-		if blocker.TaskID == "APP-T-0004" && blocker.Code != "CONTRACT_FINGERPRINT_STALE" {
+		if blocker.TaskID == "APP-T-0004" && blocker.Code != "STATE_REV_STALE" {
 			t.Fatalf("rework member carried a diagnostic blocker: %#v", blocker)
 		}
 	}
@@ -183,7 +183,7 @@ func TestWalkthroughWaveRecovery(t *testing.T) {
 		t.Fatalf("fixture no longer exercises authored/registered project divergence: %q vs %q", v7ProjectID(vault), registered)
 	}
 	task4 := walkthroughNote(t, vault, "APP-T-0004")
-	if reason := directWaveTaskContractStaleReason(task4); reason != "" {
+	if reason := directWaveTaskStateRevStaleReason(task4); reason != "" {
 		t.Fatalf("canonical task is stale before packet: %s", reason)
 	}
 	if blockers := v7TaskDispatchBlockers(vault, task4); len(blockers) != 0 {

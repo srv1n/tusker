@@ -609,7 +609,6 @@ func refreshAutomationV7TaskContractFingerprint(t *testing.T, vault, taskID stri
 	if err != nil {
 		t.Fatal(err)
 	}
-	data["contract_fingerprint"] = directWaveTaskContractFingerprint(data, body)
 	data["state_rev"] = v7StateRev(data, body)
 	content, err := serializeDocument(data, body, v7FrontmatterOrder["task"])
 	if err != nil {

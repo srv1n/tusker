@@ -1,11 +1,9 @@
 package main
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
-	"reflect"
 	"regexp"
 	"strings"
 	"testing"
@@ -275,167 +273,6 @@ func TestDirectWaveAuthoringTaskUpdateCAS(t *testing.T) {
 	}
 }
 
-func TestDirectWaveAuthoringRebindsCrossWaveDependencyContract(t *testing.T) {
-	vault, store, project := authorityFixture(t)
-	writeDirectTask(t, vault, "APP-T-0001", "W-0001", map[string]any{
-		"dependencies": []any{"EXT-T-0001:hard"},
-		"dependency_contracts": []any{map[string]any{
-			"task_id":                     "EXT-T-0001",
-			"kind":                        "hard",
-			"target_contract_fingerprint": "sha256:stale",
-		}},
-	})
-	writeDirectTask(t, vault, "EXT-T-0001", "", nil)
-	writeDirectWave(t, vault, "W-0001", []string{"APP-T-0001"}, nil)
-
-	review, err := buildDirectWaveReview(vault, store, project.ProjectID, "W-0001", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !hasDirectWaveBlocker(review, "DEPENDENCY_CONTRACT_INVALID") {
-		t.Fatalf("stale contract pin did not block: %#v", review.Blockers)
-	}
-
-	taskPath := filepath.Join(vault, "work", "tasks", "APP-T-0001.md")
-	data, _, err := parseFrontmatterMustRead(taskPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := updateV7TaskCmd(Args{
-		"vault": vault, "quiet": "true", "_pos0": "APP-T-0001",
-		"if-revision":                 stringField(data, "state_rev"),
-		"rebind-dependency-contracts": "true", "by": "agent:builder",
-	}); err != nil {
-		t.Fatal(err)
-	}
-	updated, _, err := parseFrontmatterMustRead(taskPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := normalizeList(updated["dependencies"]); len(got) != 1 || got[0] != "EXT-T-0001:hard" {
-		t.Fatalf("rebind changed dependency edges: %v", got)
-	}
-	entries, err := dependencyContractEntries(Note{Data: updated})
-	if err != nil || len(entries) != 1 {
-		t.Fatalf("rebuilt dependency contracts=%v err=%v", entries, err)
-	}
-	target, err := resolveV7Note(vault, "EXT-T-0001", "task")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if entries[0].TaskID != "EXT-T-0001" || entries[0].Kind != "hard" || entries[0].TargetContractFingerprint != directWaveTaskContract(target) {
-		t.Fatalf("rebuilt dependency contract=%#v target=%s", entries[0], directWaveTaskContract(target))
-	}
-
-	review, err = buildDirectWaveReview(vault, store, project.ProjectID, "W-0001", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if hasDirectWaveBlocker(review, "DEPENDENCY_CONTRACT_INVALID") {
-		t.Fatalf("fresh contract pin still blocked: %#v", review.Blockers)
-	}
-
-	rewriteTaskFile(t, vault, "EXT-T-0001", func(data map[string]any, body string) (map[string]any, string) {
-		return data, body + "\nMaterial changed.\n"
-	})
-	review, err = buildDirectWaveReview(vault, store, project.ProjectID, "W-0001", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !hasDirectWaveBlocker(review, "DEPENDENCY_CONTRACT_INVALID") {
-		t.Fatalf("target material change did not stale the dependency contract: %#v", review.Blockers)
-	}
-}
-
-func TestDirectWaveAuthoringRebindsOwnContractFingerprint(t *testing.T) {
-	vault := v7DirectTestVault(t)
-	bodyPath := directAuthoringBodyPath(t, vault, "body.md", "# Contract pin\n\nKeep this body byte-for-byte stable.\n")
-	if err := newAuthoredV7Task(Args{"owned-paths": "cmd/tusker", "vault": vault, "quiet": "true", "title": "Contract pin", "work-level": "standard", "body-file": bodyPath}); err != nil {
-		t.Fatal(err)
-	}
-	taskPath := filepath.Join(vault, "work", "tasks", "TSK-T-0001.md")
-	data, body, err := parseFrontmatterMustRead(taskPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	currentFingerprint := directWaveTaskContractFingerprint(data, body)
-	data["contract_fingerprint"] = "sha256:stale-contract-pin"
-	data["state_rev"] = v7StateRev(data, body)
-	staleContent, err := serializeDocument(data, body, v7FrontmatterOrder["task"])
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := writeText(taskPath, staleContent); err != nil {
-		t.Fatal(err)
-	}
-	before, beforeBody, err := parseFrontmatterMustRead(taskPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	semantic := make(map[string]any)
-	for _, field := range []string{"schema", "kind", "id", "project", "title", "status", "readiness", "dependencies", "spec_refs", "proof_mode", "proof_status", "proof_required", "work_level", "review_level", "owned_paths", "generated_outputs"} {
-		semantic[field] = before[field]
-	}
-	baseRevision := stringField(before, "state_rev")
-	baselineEvents := countV7EventFiles(t, vault, "TSK-T-0001")
-	if err := updateV7TaskCmd(Args{
-		"vault": vault, "quiet": "true", "_pos0": "TSK-T-0001", "if-revision": baseRevision,
-		"rebind-contract": "true", "by": "agent:builder",
-	}); err != nil {
-		t.Fatal(err)
-	}
-	after, afterBody, err := parseFrontmatterMustRead(taskPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if afterBody != beforeBody {
-		t.Fatal("contract rebind changed the task body")
-	}
-	for field, want := range semantic {
-		if !reflect.DeepEqual(after[field], want) {
-			t.Fatalf("contract rebind changed %s: %#v -> %#v", field, want, after[field])
-		}
-	}
-	if stringField(after, "contract_fingerprint") != currentFingerprint {
-		t.Fatalf("contract fingerprint=%q, want %q", stringField(after, "contract_fingerprint"), currentFingerprint)
-	}
-	if stringField(after, "state_rev") == baseRevision || !v7StateRevMatches(after, afterBody, stringField(after, "state_rev")) {
-		t.Fatalf("contract rebind did not advance a valid state_rev: %q", stringField(after, "state_rev"))
-	}
-	if got := countV7EventFiles(t, vault, "TSK-T-0001"); got != baselineEvents+1 {
-		t.Fatalf("contract rebind wrote %d events, want %d", got, baselineEvents+1)
-	}
-	var foundChanges map[string]any
-	if err := filepath.Walk(filepath.Join(vault, "events"), func(path string, info os.FileInfo, walkErr error) error {
-		if walkErr != nil || info.IsDir() || foundChanges != nil {
-			return walkErr
-		}
-		raw, readErr := os.ReadFile(path)
-		if readErr != nil {
-			return readErr
-		}
-		var event map[string]any
-		if json.Unmarshal(raw, &event) != nil || event["object"] != "TSK-T-0001" || event["event_kind"] != "updated" {
-			return nil
-		}
-		payload, ok := event["payload"].(map[string]any)
-		if !ok || payload["source"] != "task update" {
-			return nil
-		}
-		changes, ok := payload["changes"].(map[string]any)
-		if ok {
-			foundChanges = changes
-		}
-		return nil
-	}); err != nil {
-		t.Fatal(err)
-	}
-	change, ok := foundChanges["contract_fingerprint"].(map[string]any)
-	if !ok || change["from"] != "sha256:stale-contract-pin" || change["to"] != currentFingerprint {
-		t.Fatalf("audit changes omitted explicit contract rebind: %#v", foundChanges)
-	}
-}
-
 func hasDirectWaveBlocker(review directWaveReview, code string) bool {
 	for _, blocker := range review.Blockers {
 		if blocker.Code == code {
@@ -497,8 +334,8 @@ human_actions:
 	for _, id := range []string{"TSK-T-0001", "TSK-T-0002", "TSK-T-0003"} {
 		data, body := directAuthoringTaskRecord(t, vault, id)
 		assertDirectAuthoringCleanRecord(t, data)
-		if stringField(data, "status") != "backlog" || stringField(data, "readiness") != "held" {
-			t.Fatalf("%s is not inert: status=%v readiness=%v", id, data["status"], data["readiness"])
+		if stringField(data, "status") != "ready" || stringField(data, "readiness") != "ready" {
+			t.Fatalf("%s is not ready: status=%v readiness=%v", id, data["status"], data["readiness"])
 		}
 		if stringField(data, "wave") != "W-0001" {
 			t.Fatalf("%s wave=%v", id, data["wave"])

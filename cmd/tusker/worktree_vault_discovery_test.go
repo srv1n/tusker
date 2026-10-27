@@ -128,8 +128,8 @@ func TestLinkedWorktreeUsesRegisteredCanonicalVaultAndRefusesImplicitDuplicate(t
 		t.Fatal(err)
 	}
 	t.Setenv("TUSKER_STATE_ROOT", brokenState)
-	if err := initCmd(Args{"yes": "true"}); err == nil || !strings.Contains(err.Error(), "cannot inspect the Tusker project registry") {
-		t.Fatalf("init did not fail closed when project registry lookup was unavailable: %v", err)
+	if err := initCmd(Args{"yes": "true"}); err != nil {
+		t.Fatalf("an unreadable project registry blocked init: %v", err)
 	}
 	malformedRepo := t.TempDir()
 	runGitDir(t, malformedRepo, "init", "-b", "main")

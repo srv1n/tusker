@@ -398,7 +398,7 @@ func armedWaveDispatchBlockerWithMemo(memo *armedWavePassMemo, vaultPath string,
 	// bypass: a queued Start must never execute contract bytes that were edited
 	// out of band after authorization. This reason is deliberately absent from
 	// runDirectiveBypassableBlocker, so no directive can waive it.
-	if reason := directWaveTaskContractStaleReason(task); reason != "" {
+	if reason := directWaveTaskStateRevStaleReason(task); reason != "" {
 		return reason
 	}
 	if stringField(task.Data, "wave") != "" && workspaceStrategyFromWorkflow(wf.Workspace.Strategy) == WorkspaceStrategyShared && len(normalizeOwnedPaths(normalizeList(task.Data["owned_paths"]))) == 0 {

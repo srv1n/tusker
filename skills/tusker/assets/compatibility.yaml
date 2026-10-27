@@ -6,8 +6,8 @@ tracker_schema_versions: [7]
 wave_authorization_schemas: [tusker.wave-authorization/v1]
 authoring_contract:
   schema: tusker.authoring-contract/v1
-  version: 2.0.0
-  fingerprint: sha256:b87fabcb263bf267206f056b313c995d07a0aba5bac31d33dd951650d321f3a5
+  version: 3.0.0
+  fingerprint: sha256:f77a49cffbf47159e5b1179a615a2e8929c5a0812479da2653e461b47411b20a
 canonical_source: canonical://skills/tusker
 materialization_schema: tusker.skill-materialization/v1
 primary_guides:

@@ -643,7 +643,7 @@ func adoptCompletedWork(vault string, store *RuntimeStore, projectID, taskID, ac
 			return refuse("task " + taskID + " is already in review without adopt_completed provenance")
 		}
 	}
-	if reason := directWaveTaskContractStaleReason(task); reason != "" {
+	if reason := directWaveTaskStateRevStaleReason(task); reason != "" {
 		return refuse(reason)
 	}
 	idx, err := loadV7Index(vault)
@@ -977,7 +977,7 @@ func commitAdoptionTransition(vault, path, taskID string, next, prior map[string
 	if err := snapshot.verifyCurrent(vault, taskID); err != nil {
 		return err
 	}
-	nextRev, err := saveV7DocumentCASUnderMaterialLock(path, next, body, v7FrontmatterOrder["task"], baseRev)
+	nextRev, err := saveV7DocumentCAS(path, next, body, v7FrontmatterOrder["task"], baseRev)
 	if err != nil {
 		return err
 	}
@@ -985,7 +985,7 @@ func commitAdoptionTransition(vault, path, taskID string, next, prior map[string
 	if err == nil && material == snapshot.material {
 		return nil
 	}
-	if _, rollbackErr := saveV7DocumentCASUnderMaterialLock(path, prior, body, v7FrontmatterOrder["task"], nextRev); rollbackErr != nil {
+	if _, rollbackErr := saveV7DocumentCAS(path, prior, body, v7FrontmatterOrder["task"], nextRev); rollbackErr != nil {
 		return tuskerError(errorInvalidTransition, taskID+": material changed during adopt_completed commit and rollback failed: "+rollbackErr.Error())
 	}
 	return tuskerError(errorEvidenceGate, taskID+": scoped implementation material changed during adopt_completed commit")

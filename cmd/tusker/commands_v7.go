@@ -499,8 +499,10 @@ func newV7TaskWithActor(args Args, internal *v7InternalActor) error {
 			withContext(map[string]any{"id": id, "conflicting_paths": conflictingPaths, "next_safe_id": nextSafe}),
 		)
 	}
+	// A scoped task is ready to pick up; one without owned paths waits in
+	// backlog until someone scopes it.
 	defaultStatus := "backlog"
-	if args.Bool("ready") {
+	if args.Bool("ready") || firstNonEmpty(args.String("owned-paths"), args.String("owned_paths")) != "" {
 		defaultStatus = "ready"
 	}
 	status := strings.ToLower(fallback(args.String("status"), defaultStatus))
@@ -592,7 +594,7 @@ func newV7TaskWithActor(args Args, internal *v7InternalActor) error {
 		"next_owner":            fallback(args.String("next-owner"), "agent"),
 		"next_source":           fallback(args.String("next-source"), "task"),
 		"next_ref":              fallback(args.String("next-ref"), id),
-		"next_action":           fallback(args.String("next-action"), "Execute the task contract and satisfy proof mode."),
+		"next_action":           fallback(args.String("next-action"), "Implement the contract, commit, then run tusker done."),
 		"work_level":            taskWorkLevel(args.String("work-level"), args.String("complexity")),
 		"architect":             strings.TrimSpace(args.String("architect")),
 		"origin":                strings.TrimSpace(args.String("origin")),
@@ -726,6 +728,13 @@ func newV7TaskWithActor(args Args, internal *v7InternalActor) error {
 	if status == "ready" && !args.Bool("force-ready") && tuskerTier(vaultPath) >= 2 {
 		readyBlockers = append(readyBlockers, v7TaskDispatchBlockers(vaultPath, synthetic)...)
 	}
+	if len(readyBlockers) > 0 && args.String("status") == "" && !args.Bool("ready") {
+		// ready was only the default: keep the task and park it in backlog.
+		status, readiness = "backlog", "held"
+		data["status"], data["readiness"] = status, readiness
+		fmt.Fprintf(os.Stderr, "%s created in backlog: %s\n", id, strings.Join(uniqueStrings(readyBlockers), "; "))
+		readyBlockers = nil
+	}
 	readyBlockers = uniqueStrings(readyBlockers)
 	if len(readyBlockers) > 0 {
 		return tuskerError(
@@ -735,7 +744,6 @@ func newV7TaskWithActor(args Args, internal *v7InternalActor) error {
 			withContext(map[string]any{"id": id, "dispatch_blockers": readyBlockers}),
 		)
 	}
-	data["contract_fingerprint"] = directWaveTaskContractFingerprint(data, body)
 	data["state_rev"] = v7StateRev(data, body)
 	content, err := serializeDocument(data, body, v7FrontmatterOrder["task"])
 	if err != nil {
@@ -1595,11 +1603,7 @@ func reconcileV7Cmd(args Args) error {
 	if err != nil {
 		return err
 	}
-	contractRebases, foreignContracts, err := reconcileV7ContractFingerprints(vaultPath)
-	if err != nil {
-		return err
-	}
-	if revRepairs > 0 || contractRebases > 0 {
+	if revRepairs > 0 {
 		idx, err = loadV7Index(vaultPath)
 		if err != nil {
 			return err
@@ -1672,7 +1676,7 @@ func reconcileV7Cmd(args Args) error {
 	}
 	if !args.Bool("quiet") {
 		openDoneGates := len(v7DoneTaskOpenGateViolations(idx))
-		fmt.Printf("Reconciled %d V7 task projection%s, %d wave projection%s, %d task wave pointer%s, repaired %d stale object rev%s, rebased %d era contract pin%s (%d foreign pin%s left flagged), %d epic managed block%s, %d stale lease%s, and detected %d done/open-gate violation%s.\n", changed, plural(changed), waveChanges, plural(waveChanges), taskWavePointers, plural(taskWavePointers), revRepairs, plural(revRepairs), contractRebases, plural(contractRebases), foreignContracts, plural(foreignContracts), epicBlocks, plural(epicBlocks), staleLeases, plural(staleLeases), openDoneGates, plural(openDoneGates))
+		fmt.Printf("Reconciled %d V7 task projection%s, %d wave projection%s, %d task wave pointer%s, repaired %d stale object rev%s, %d epic managed block%s, %d stale lease%s, and detected %d done/open-gate violation%s.\n", changed, plural(changed), waveChanges, plural(waveChanges), taskWavePointers, plural(taskWavePointers), revRepairs, plural(revRepairs), epicBlocks, plural(epicBlocks), staleLeases, plural(staleLeases), openDoneGates, plural(openDoneGates))
 	}
 	return nil
 }
@@ -1904,7 +1908,7 @@ func prepareV7TargetedStateRevRepair(vaultPath string, note Note, data map[strin
 
 func applyV7TargetedStateRevRepairUnderMaterialLock(vaultPath string, note Note, targetID string) (v7TargetedStateRevRepair, error) {
 	repair := v7TargetedStateRevRepair{ID: targetID, Kind: "task", Path: note.RelativePath}
-	nextRev, updated, err := mutateV7DocumentUnderMaterialLock(note.AbsolutePath, v7FrontmatterOrder["task"], func(data map[string]any, body string) (map[string]any, string, bool, error) {
+	nextRev, updated, err := mutateV7DocumentLocked(note.AbsolutePath, v7FrontmatterOrder["task"], func(data map[string]any, body string) (map[string]any, string, bool, error) {
 		prepared, err := prepareV7TargetedStateRevRepair(vaultPath, note, data, body, targetID)
 		repair = prepared
 		if err != nil {
@@ -2095,13 +2099,6 @@ var v7StateRevRepairInjectCommitFailAfter int
 // record whose next reconcile pass sees a valid rev and skips it, losing the
 // audit trail permanently.
 func repairV7ObjectStateRev(vaultPath string, note Note, order []string) (bool, error) {
-	materialLock, err := acquireV7MaterialEpochLockForDocument(note.AbsolutePath)
-	if err != nil {
-		return false, err
-	}
-	if materialLock != nil {
-		defer func() { _ = materialLock.Close() }()
-	}
 	lock, err := acquireV7DocumentLock(note.AbsolutePath, v7DocumentLockTimeout)
 	if err != nil {
 		return false, err
@@ -2157,153 +2154,6 @@ func repairV7ObjectStateRev(vaultPath string, note Note, order []string) (bool, 
 	}
 	_ = lock.Close()
 	invalidateCachedNote(note.AbsolutePath)
-	return true, nil
-}
-
-// v7CommittedObjectBytes returns the last committed revision of a vault
-// object. The commit object is the trusted historical body a contract rebase
-// is authenticated against. Injectable for tests.
-var v7CommittedObjectBytes = func(vaultPath, absPath string) ([]byte, bool) {
-	repoRoot := v7RepoRoot(vaultPath)
-	rel, err := filepath.Rel(repoRoot, absPath)
-	if err != nil || strings.HasPrefix(rel, "..") {
-		return nil, false
-	}
-	out, err := exec.Command("git", "-C", repoRoot, "show", "HEAD:"+filepath.ToSlash(rel)).Output()
-	if err != nil {
-		return nil, false
-	}
-	return out, true
-}
-
-// v7ContractRebaseInjectCommitFailAfter is a test hook that aborts the
-// rebase transaction after N writes.
-var v7ContractRebaseInjectCommitFailAfter int
-
-// v7CommittedContractMaterialMatches reports whether the record's contract
-// material equals the contract material of its last committed revision. The
-// legacy fingerprint truncated Acceptance/Verification rows to their first
-// two cells, so a stored pin that matches the legacy canon cannot authenticate
-// the omitted authored cells — comparing the complete current-canon material
-// of the committed bytes against the live bytes can.
-func v7CommittedContractMaterialMatches(vaultPath, absPath string, data map[string]any, body string) bool {
-	raw, ok := v7CommittedObjectBytes(vaultPath, absPath)
-	if !ok {
-		return false
-	}
-	committedData, committedBody, err := parseFrontmatter(string(raw))
-	if err != nil {
-		return false
-	}
-	return directWaveTaskContractFingerprint(committedData, committedBody) == directWaveTaskContractFingerprint(data, body)
-}
-
-// reconcileV7ContractFingerprints rebases stored task contract pins that were
-// written under a superseded fingerprint algorithm. A stored pin is only
-// rebased when two proofs hold: it still matches the legacy canon of the
-// current bytes (the pin came from the known old algorithm), and a trusted
-// historical body — the last committed revision — carries identical contract
-// material under the current canon (the cells the legacy canon omitted were
-// not edited out of band). Records without a committed receipt, and pins
-// matching neither known canon, are classified foreign and left flagged for an
-// explicit `task update` rebind.
-func reconcileV7ContractFingerprints(vaultPath string) (int, int, error) {
-	notes, err := listAllNotes(vaultPath)
-	if err != nil {
-		return 0, 0, err
-	}
-	rebased := 0
-	foreign := 0
-	for _, note := range notes {
-		if !isV7StoreObject(note.Data) || effectiveV7Kind(note.Data) != "task" {
-			continue
-		}
-		data, body, err := parseFrontmatterMustRead(note.AbsolutePath)
-		if err != nil {
-			return rebased, foreign, err
-		}
-		stored := strings.TrimSpace(stringField(data, "contract_fingerprint"))
-		if stored == "" || stored == directWaveTaskContractFingerprint(data, body) {
-			continue
-		}
-		if stored != legacyDirectWaveTaskContractFingerprint(data, body) {
-			foreign++
-			continue
-		}
-		ok, err := rebaseV7ContractFingerprint(vaultPath, note.AbsolutePath, note.RelativePath)
-		if err != nil {
-			return rebased, foreign, err
-		}
-		if ok {
-			rebased++
-		} else {
-			foreign++
-		}
-	}
-	return rebased, foreign, nil
-}
-
-// rebaseV7ContractFingerprint replaces a verified legacy-era pin with the
-// current contract fingerprint. The task mutation and its audit event are
-// committed through the same document transaction so a failed event write can
-// never strand an unaudited rebase.
-func rebaseV7ContractFingerprint(vaultPath, filePath, relPath string) (bool, error) {
-	materialLock, err := acquireV7MaterialEpochLockForDocument(filePath)
-	if err != nil {
-		return false, err
-	}
-	if materialLock != nil {
-		defer func() { _ = materialLock.Close() }()
-	}
-	lock, err := acquireV7DocumentLock(filePath, v7DocumentLockTimeout)
-	if err != nil {
-		return false, err
-	}
-	data, body, err := parseFrontmatterMustRead(filePath)
-	if err != nil {
-		_ = lock.Close()
-		return false, err
-	}
-	stored := strings.TrimSpace(stringField(data, "contract_fingerprint"))
-	nextPin := directWaveTaskContractFingerprint(data, body)
-	if stored == "" || stored == nextPin ||
-		stored != legacyDirectWaveTaskContractFingerprint(data, body) ||
-		!v7CommittedContractMaterialMatches(vaultPath, filePath, data, body) {
-		_ = lock.Close()
-		return false, nil
-	}
-	now := time.Now().UTC()
-	data["contract_fingerprint"] = nextPin
-	data["updated_at"] = now.Format(time.RFC3339)
-	data["updated_by"] = "tusker:reconcile"
-	data["state_rev"] = v7StateRev(data, body)
-	content, err := serializeDocument(data, body, v7FrontmatterOrder["task"])
-	if err != nil {
-		_ = lock.Close()
-		return false, err
-	}
-	eventPath, eventContent, err := prepareV7Event(vaultPath, stringField(data, "id"), "task", "updated", "tusker:reconcile", map[string]any{
-		"source":                        "contract_fingerprint_rebase",
-		"receipt":                       "committed-record",
-		"previous_contract_fingerprint": stored,
-		"contract_fingerprint":          nextPin,
-		"state_rev":                     data["state_rev"],
-		"path":                          relPath,
-	}, now)
-	if err != nil {
-		_ = lock.Close()
-		return false, err
-	}
-	if err := ensureDir(filepath.Dir(eventPath)); err != nil {
-		_ = lock.Close()
-		return false, err
-	}
-	if err := commitV7DocumentWritesWithLocks(map[string]string{filePath: content, eventPath: eventContent}, v7ContractRebaseInjectCommitFailAfter, []*v7DocumentLock{lock}); err != nil {
-		_ = lock.Close()
-		return false, err
-	}
-	_ = lock.Close()
-	invalidateCachedNote(filePath)
 	return true, nil
 }
 
@@ -2521,7 +2371,7 @@ func v7ProjectedTaskState(vaultPath string, task Note, idx v7Index) map[string]a
 		projected["next_source"] = nextSource
 		projected["next_ref"] = fallback(stringField(task.Data, "next_ref"), stringField(task.Data, "id"))
 	}
-	projected["next_action"] = fallback(stringField(task.Data, "next_action"), "Execute the task contract and satisfy proof mode.")
+	projected["next_action"] = fallback(stringField(task.Data, "next_action"), "Implement the contract, commit, then run tusker done.")
 	return finalizeV7ProjectedTaskState(projected, task)
 }
 
@@ -2637,15 +2487,10 @@ func v7Packet(vaultPath string, task Note, idx v7Index, audience string) string 
 		writeV7PacketContacts(&b, task, false)
 		writeV7PacketOwnership(&b, task)
 		report := computeV7ProofReport(vaultPath, task, idx)
-		fmt.Fprintf(&b, "## Proof status\n\nMode: %s\nStatus: %s\nMissing: %s\n\n", report.Mode, report.Status, fallback(strings.Join(append(append([]string{}, report.Missing...), report.ModeMissing...), ", "), "none"))
-		fmt.Fprintf(&b, "## Proof required\n\n%s\n\n", v7BulletList(normalizeList(task.Data["proof_required"])))
-		fmt.Fprintf(&b, "## Evidence\n\n")
-		for _, ev := range idx.Evidence[id] {
-			fmt.Fprintf(&b, "- [[%s]] %s\n", stringField(ev.Data, "id"), stringField(ev.Data, "evidence_kind"))
-		}
-		fmt.Fprintf(&b, "\n## Known gates / waivers\n\n%s\n\n", v7GateSummaryForTask(idx, id))
+		fmt.Fprintf(&b, "## Checks\n\nAcceptance without a passing check: %s\n\n", fallback(strings.Join(report.Missing, ", "), "none"))
+		fmt.Fprintf(&b, "## Gates\n\n%s\n\n", v7GateSummaryForTask(idx, id))
 		fmt.Fprintf(&b, "## Soft dependency blast radius\n\n%s\n\n", v7SoftDependencyBlastRadius(idx, id))
-		fmt.Fprintf(&b, "## Risk policy\n\n%s\n", v7ClosePolicySummary(vaultPath, task))
+		fmt.Fprintf(&b, "## Verdict\n\n`tusker review %s --verdict changes_requested --summary <what to fix> --by <you>` reopens the task as rework; `--verdict pass` closes a task waiting in review.\n", id)
 		return b.String()
 	}
 	fmt.Fprintf(&b, "# %s agent packet\n\n", id)
@@ -2659,17 +2504,18 @@ func v7Packet(vaultPath string, task Note, idx v7Index, audience string) string 
 	writeV7PacketOwnership(&b, task)
 	writeV7PacketExecutionEntry(&b, task)
 	fmt.Fprintf(&b, "## Open gates\n\n")
+	openGates := 0
 	for _, gate := range idx.Gates {
 		if stringField(gate.Data, "status") == "open" && containsString(normalizeList(gate.Data["blocks"]), id) {
+			openGates++
 			fmt.Fprintf(&b, "- %s: %s Owner: %s\n", stringField(gate.Data, "id"), stringField(gate.Data, "action"), stringField(gate.Data, "owner"))
 		}
 	}
+	if openGates == 0 {
+		fmt.Fprintf(&b, "- None.\n")
+	}
 	fmt.Fprintf(&b, "\n## Dependencies\n\n%s\n\n", v7BulletList(normalizeList(task.Data["dependencies"])))
-	fmt.Fprintf(&b, "## Routed file capsules\n\n%s\n\n", v7RoutedFileCapsules(vaultPath, task))
-	fmt.Fprintf(&b, "## Domain context\n\n%s\n\n", v7DomainContext(vaultPath, task))
-	fmt.Fprintf(&b, "## Proof requirements\n\nMode: %s\nRequired:\n%s\n\n", fallback(stringField(task.Data, "proof_mode"), defaultV7ProofMode(stringField(task.Data, "risk"))), v7BulletList(normalizeList(task.Data["proof_required"])))
-	fmt.Fprintf(&b, "## Branch policy\n\nProtected task/gate state fields must be changed through Tusker control operations on a control branch.\n\n")
-	fmt.Fprintf(&b, "## Close policy\n\n%s\n", v7ClosePolicySummary(vaultPath, task))
+	fmt.Fprintf(&b, "## Domain context\n\n%s\n", v7DomainContext(vaultPath, task))
 	return b.String()
 }
 
@@ -2677,25 +2523,12 @@ func writeV7PacketCanonicalContract(b *strings.Builder, task Note) {
 	requirements := normalizeList(task.Data["requirement_refs"])
 	artifact := mapField(task.Data, "artifact_contract")
 	workLevel := strings.ToLower(strings.TrimSpace(stringField(task.Data, "work_level")))
-	reviewLevel := strings.ToLower(strings.TrimSpace(stringField(task.Data, "review_level")))
-	reviewReason := strings.TrimSpace(stringField(task.Data, "review_reason"))
-	if len(requirements) == 0 && artifact == nil && workLevel == "" && reviewLevel == "" && reviewReason == "" {
+	if len(requirements) == 0 && artifact == nil && workLevel == "" {
 		return
 	}
 	fmt.Fprintf(b, "## Canonical contract metadata\n\n")
-	if workLevel != "" || reviewLevel != "" {
-		reviewLabel := fallback(reviewLevel, "(missing)")
-		reviewSuffix := ""
-		if reviewLevel == "" && workLevel != "" {
-			reviewLabel = workLevel
-			reviewSuffix = " (inherited)"
-		} else if reviewLevel != "" {
-			reviewSuffix = " (explicit override)"
-		}
-		fmt.Fprintf(b, "- Work level: `%s`\n- Review level: `%s`%s\n", fallback(workLevel, "(missing)"), reviewLabel, reviewSuffix)
-	}
-	if reviewReason != "" {
-		fmt.Fprintf(b, "- Review override reason: %s\n", reviewReason)
+	if workLevel != "" {
+		fmt.Fprintf(b, "- Work level: `%s`\n", workLevel)
 	}
 	if len(requirements) > 0 {
 		fmt.Fprintf(b, "- Requirements: %s\n", strings.Join(requirements, ", "))
@@ -2737,15 +2570,11 @@ func writeV7PacketWaveContext(b *strings.Builder, task Note, idx v7Index) {
 
 func writeV7PacketExecutionEntry(b *strings.Builder, task Note) {
 	id := stringField(task.Data, "id")
-	fmt.Fprintf(b, "## Execution entry\n\n")
-	fmt.Fprintf(b, "Task and wave creation are inert: nothing runs until an explicit Start. Eligibility is computed from current dependencies, gates, routes, and proof.\n\n")
-	fmt.Fprintf(b, "- One task, interactive in this workspace: `tusker start %s --by <agent> --current-workspace --json`\n", id)
-	fmt.Fprintf(b, "- One task, background through the configured runtime: `tusker start %s --background --by <actor> --json`\n", id)
-	if waveID := strings.TrimSpace(stringField(task.Data, "wave")); waveID != "" {
-		fmt.Fprintf(b, "- Whole wave: `tusker start %s --mode background --by human:<name>|operator:<name> --json`. One Start authorizes the exact current material and the daemon advances each dependency frontier automatically.\n", waveID)
-		fmt.Fprintf(b, "- `tusker stop %s --by human:<name>|operator:<name>` blocks new wave admissions while admitted attempts finish; `tusker start %s --by human:<name>|operator:<name>` restores the same authorization. An explicit task Start inside a paused wave stays task-scoped and leaves the wave paused.\n", waveID, waveID)
-	}
-	fmt.Fprintf(b, "\n")
+	fmt.Fprintf(b, "## Finish\n\n")
+	fmt.Fprintf(b, "1. Optional: `tusker start %s --by agent:<you>` marks the owned paths as yours.\n", id)
+	fmt.Fprintf(b, "2. Implement, run the checks yourself, and commit.\n")
+	fmt.Fprintf(b, "3. `tusker done %s --by agent:<you>` reruns every `command:` check at HEAD and closes the task when they pass.\n\n", id)
+	fmt.Fprintf(b, "A person is needed only for credentials, OAuth or account access, payment, or a destructive external action: add `tusker new gate --blocks %s ...` and move on. Never launch a daemon or a nested worker.\n\n", id)
 }
 
 func writeV7PacketContacts(b *strings.Builder, task Note, includeAsk bool) {
@@ -2841,9 +2670,8 @@ func v7ExplainerPacket(vaultPath string, task Note, idx v7Index) string {
 	fmt.Fprintf(&b, "- Read the current diff in conceptual order, not file-name order.\n")
 	fmt.Fprintf(&b, "- Start with the smallest changed interface or state transition.\n")
 	fmt.Fprintf(&b, "- Then inspect adapters, commands, docs, and tests that hang off that concept.\n")
-	fmt.Fprintf(&b, "- If a generated daemon review packet exists, use its changed-file and command summaries as the raw fact list.\n\n")
+	fmt.Fprintf(&b, "\n")
 	fmt.Fprintf(&b, "## Proof Map\n\n")
-	fmt.Fprintf(&b, "- Required proof: %s\n", fallback(strings.Join(normalizeList(task.Data["proof_required"]), ", "), "none"))
 	fmt.Fprintf(&b, "- Missing proof: %s\n", fallback(strings.Join(append(append([]string{}, report.Missing...), report.ModeMissing...), ", "), "none"))
 	fmt.Fprintf(&b, "- Machine gaps: %s\n", fallback(strings.Join(report.MachineMissing, ", "), "none"))
 	fmt.Fprintf(&b, "- Human gaps: %s\n", fallback(strings.Join(report.HumanMissing, ", "), "none"))
@@ -2852,7 +2680,7 @@ func v7ExplainerPacket(vaultPath string, task Note, idx v7Index) string {
 	fmt.Fprintf(&b, "- Check whether the implementation preserves the task scope and non-goals.\n")
 	fmt.Fprintf(&b, "- Check whether each acceptance row has behavior-level proof.\n")
 	fmt.Fprintf(&b, "- Check whether any knowledge delta needs a docs/canon update before close.\n")
-	fmt.Fprintf(&b, "- Independent reviewers may close every risk tier after objective proof and explicit gates pass.\n\n")
+	fmt.Fprintf(&b, "- `tusker done` closes the task once every command check passes at HEAD.\n\n")
 	fmt.Fprintf(&b, "## Comprehension Check\n\n%s", v7ExplainerQuiz(task, report))
 	return b.String()
 }
@@ -2892,7 +2720,7 @@ func v7ExplainerQuiz(task Note, report v7ProofReport) string {
 		},
 		{
 			Question: "Does this explainer packet count as evidence or approval?",
-			Answer:   "No. It is an understanding aid. Proof still comes from verification rows, evidence records, gates, and review/close policy.",
+			Answer:   "No. It is an understanding aid. Proof comes from the task's verification checks, which `tusker done` reruns.",
 		},
 	}
 	var lines []string
@@ -3174,21 +3002,6 @@ func v7PortableDomainContext(vaultPath, domain string) string {
 		section += "\n\nReading order:\n" + order
 	}
 	return section
-}
-
-func v7ClosePolicySummary(vaultPath string, task Note) string {
-	risk := strings.ToLower(fallback(stringField(task.Data, "risk"), "medium"))
-	policy, err := v7TaskClosePolicy(vaultPath, task.Data)
-	if err != nil {
-		policy = defaultV7ClosePolicy(risk)
-	}
-	requiredEvidence := mergeUniqueStrings(normalizeList(task.Data["evidence_required"]), policy.RequiredEvidence)
-	return fmt.Sprintf("Risk: %s.\nRequired acceptor: %s.\nRequired evidence: %s.\nRequired gates: %s.",
-		risk,
-		policy.RequiredAcceptor,
-		fallback(strings.Join(requiredEvidence, ", "), "none"),
-		fallback(strings.Join(policy.RequiredGates, ", "), "none"),
-	)
 }
 
 type v7GitTreeNode struct {
@@ -3607,7 +3420,7 @@ func v7TaskDispatchBlockersScopedWithSnapshot(vaultPath string, task Note, inclu
 	// is gated on includeAuthorizationState so live-execute monitoring does not
 	// revoke attempts that were already claimed.
 	if includeAuthorizationState {
-		if reason := directWaveTaskContractStaleReason(task); reason != "" {
+		if reason := directWaveTaskStateRevStaleReason(task); reason != "" {
 			reasons = append(reasons, reason)
 		}
 	}
@@ -4023,17 +3836,6 @@ type v7LockedDocumentMutation func(data map[string]any, body string) (map[string
 // lock, then computes the reconciliation change from that current content.
 // Cached Note values are discovery hints and never become write authority.
 func mutateV7DocumentLocked(filePath string, order []string, mutate v7LockedDocumentMutation) (string, bool, error) {
-	materialLock, err := acquireV7MaterialEpochLockForDocument(filePath)
-	if err != nil {
-		return "", false, err
-	}
-	if materialLock != nil {
-		defer func() { _ = materialLock.Close() }()
-	}
-	return mutateV7DocumentUnderMaterialLock(filePath, order, mutate)
-}
-
-func mutateV7DocumentUnderMaterialLock(filePath string, order []string, mutate v7LockedDocumentMutation) (string, bool, error) {
 	lock, err := acquireV7DocumentLock(filePath, v7DocumentLockTimeout)
 	if err != nil {
 		return "", false, err
@@ -4062,17 +3864,6 @@ func mutateV7DocumentUnderMaterialLock(filePath string, order []string, mutate v
 }
 
 func saveV7DocumentCAS(filePath string, data map[string]any, body string, order []string, baseRev string) (string, error) {
-	materialLock, err := acquireV7MaterialEpochLockForDocument(filePath)
-	if err != nil {
-		return "", err
-	}
-	if materialLock != nil {
-		defer func() { _ = materialLock.Close() }()
-	}
-	return saveV7DocumentCASUnderMaterialLock(filePath, data, body, order, baseRev)
-}
-
-func saveV7DocumentCASUnderMaterialLock(filePath string, data map[string]any, body string, order []string, baseRev string) (string, error) {
 	lock, err := acquireV7DocumentLock(filePath, v7DocumentLockTimeout)
 	if err != nil {
 		return "", err

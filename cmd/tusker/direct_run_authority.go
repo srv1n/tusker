@@ -71,13 +71,11 @@ func directRouteBlockersWithInspector(idx v7Index, taskIDs []string, inspector d
 	return blockers
 }
 
-// A task whose stored contract pin no longer matches its current bytes (or
-// whose record was rewritten outside the CAS ledger) is never treated as
-// authorized, regardless of what a queued directive or stored run
-// authorization claims. Rebinding the pin with `tusker edit` restores
-// admission under the new contract.
+// A task whose record was rewritten outside the CAS ledger is never treated
+// as authorized, regardless of what a queued directive or stored run
+// authorization claims.
 func runDirectiveMatchesTaskAuthority(vaultPath string, task Note, directive *RunDirective, now time.Time) bool {
-	if !runDirectiveActive(directive, now) || directWaveTaskContractStaleReason(task) != "" {
+	if !runDirectiveActive(directive, now) || directWaveTaskStateRevStaleReason(task) != "" {
 		return false
 	}
 	if directive.WaveID == "" {
@@ -94,7 +92,7 @@ func runDirectiveMatchesTaskAuthority(vaultPath string, task Note, directive *Ru
 }
 
 func runDirectiveAuthorizationMatchesTaskAuthority(vaultPath string, task Note, run RunStatus, auth *RunAuthorization) bool {
-	if auth == nil || auth.Source != "human_run_directive" || auth.LeaseGeneration != run.LeaseGeneration || directWaveTaskContractStaleReason(task) != "" {
+	if auth == nil || auth.Source != "human_run_directive" || auth.LeaseGeneration != run.LeaseGeneration || directWaveTaskStateRevStaleReason(task) != "" {
 		return false
 	}
 	if auth.DirectiveWaveID == "" {
@@ -112,7 +110,7 @@ func runDirectiveAuthorizationMatchesTaskAuthority(vaultPath string, task Note, 
 
 func consumedRunDirectiveMatchesTaskAuthority(vaultPath string, task Note, run RunStatus, directive *RunDirective, auth *RunAuthorization, now time.Time) bool {
 	if directive == nil || directive.State != "consumed" || auth == nil || auth.Source != "human_run_directive" ||
-		auth.LeaseGeneration != run.LeaseGeneration || auth.Actor != directive.Actor || directWaveTaskContractStaleReason(task) != "" {
+		auth.LeaseGeneration != run.LeaseGeneration || auth.Actor != directive.Actor || directWaveTaskStateRevStaleReason(task) != "" {
 		return false
 	}
 	expiresAt, err := time.Parse(time.RFC3339Nano, directive.ExpiresAt)
@@ -154,7 +152,7 @@ func admittedWaveAuthorizationForTask(vaultPath string, task Note) (Note, bool) 
 }
 
 func runDirectiveAdmittedContinuityMatchesTaskAuthority(vaultPath string, task Note, run RunStatus, auth *RunAuthorization) bool {
-	if auth == nil || auth.Source != "human_run_directive" || auth.LeaseGeneration != run.LeaseGeneration || directWaveTaskContractStaleReason(task) != "" {
+	if auth == nil || auth.Source != "human_run_directive" || auth.LeaseGeneration != run.LeaseGeneration || directWaveTaskStateRevStaleReason(task) != "" {
 		return false
 	}
 	if auth.DirectiveWaveID == "" {
@@ -172,7 +170,7 @@ func runDirectiveAdmittedContinuityMatchesTaskAuthority(vaultPath string, task N
 
 func consumedRunDirectiveContinuityMatchesTaskAuthority(vaultPath string, task Note, run RunStatus, directive *RunDirective, auth *RunAuthorization, now time.Time) bool {
 	if directive == nil || directive.State != "consumed" || auth == nil || auth.Source != "human_run_directive" ||
-		auth.LeaseGeneration != run.LeaseGeneration || auth.Actor != directive.Actor || directWaveTaskContractStaleReason(task) != "" {
+		auth.LeaseGeneration != run.LeaseGeneration || auth.Actor != directive.Actor || directWaveTaskStateRevStaleReason(task) != "" {
 		return false
 	}
 	expiresAt, err := time.Parse(time.RFC3339Nano, directive.ExpiresAt)

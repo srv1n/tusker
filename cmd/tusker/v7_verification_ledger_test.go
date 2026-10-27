@@ -39,7 +39,7 @@ func TestVerificationReceiptPreservesAuthoredContract(t *testing.T) {
 				t.Fatal(err)
 			}
 			beforeCanon := directWaveCanonicalContractBody(task.Body)
-			beforeFingerprint := stringField(task.Data, "contract_fingerprint")
+			beforeFingerprint := directWaveTaskContractFingerprint(task.Data, task.Body)
 			fresh, report, failures, err := executeV7CommandVerificationRows(vault, task, nil, "reviewer:test", true)
 			if err != nil || len(failures) != 0 || report.Status != "satisfied" {
 				t.Fatalf("successful non-Go proof rejected: report=%#v failures=%#v err=%v", report, failures, err)
@@ -62,7 +62,7 @@ func TestVerificationReceiptPreservesAuthoredContract(t *testing.T) {
 				t.Fatal(err)
 			}
 			for _, blocker := range review.Blockers {
-				if blocker.Code == "CONTRACT_FINGERPRINT_STALE" || blocker.Code == "STRICT_PROOF_STALE" {
+				if blocker.Code == "STATE_REV_STALE" || blocker.Code == "STRICT_PROOF_STALE" {
 					t.Fatalf("fresh receipt is stale to wave review: %#v", blocker)
 				}
 			}

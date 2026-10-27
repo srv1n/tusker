@@ -75,7 +75,7 @@ func TestTaskAuthoringIntakeClassifiesAndReturnsLinks(t *testing.T) {
 	}
 
 	packet := v7Packet(vault, Note{Data: taskData, Body: body}, mustIndex(t, vault), "agent")
-	for _, want := range []string{"Work level: `standard`", "Review level: `standard` (inherited)", ".tusker/specs/delivery.md"} {
+	for _, want := range []string{"Work level: `standard`", ".tusker/specs/delivery.md"} {
 		if !strings.Contains(packet, want) {
 			t.Fatalf("agent packet missing %q:\n%s", want, packet)
 		}

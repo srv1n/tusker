@@ -322,8 +322,7 @@ What it does:
   2. writes current workflow and configuration files
   3. writes .tusker/SKILL.md and knowledge/domains/** starter canon
   4. reindexes the vault and refreshes generated views
-  5. registers the project for Tusker app discovery without enabling automation
-  6. optionally injects pointers, installs repo-contract files, and mounts the
+  5. optionally injects pointers, installs repo-contract files, and mounts the
     tracker when explicitly requested
 
 Flags:
@@ -341,7 +340,6 @@ Flags:
   --no-pointers     skip pointer injection
   --no-contract     skip repo-contract helper docs
   --no-mount        skip Obsidian mounting
-  --no-register     skip Tusker app project discovery
 
 Examples:
   tusker init --yes
@@ -364,16 +362,11 @@ func printDocsHelp() {
   tusker docs verify <subject>
   tusker docs adopt [--dry-run] [--json]
   tusker docs adopt --migration [--dry-run] [--json]
-  tusker docs adopt --table <file> --approve --by human:<name> [--json]
-  tusker docs adopt --table <file> --approve --by user-session:<id> [--approval-token user-session:<id>@<fingerprint>] [--json]
+  tusker docs adopt --table <file> --approve --by <actor> [--json]
 
-Adoption is a reviewed batch. The default and --dry-run print a fingerprinted
-JSON table and never write. Edit that table, set approved_by, and pass the exact
-table with --approve; every row is preflighted before any write. Unattended runs
-require --by human:<name>. An interactive agent session may use the explicit
-user-session:<id> approval path; --approval-token binds that user receipt to the
-exact proposal fingerprint. Every approval, apply, and failure is written to
-.tusker/events as an auditable event. Promote and merge preserve their sources.
+The default and --dry-run print a JSON table and never write. Edit that table
+and pass it with --approve; every row is preflighted before any write. Every
+apply and failure is written to .tusker/events. Promote and merge preserve their sources.
 Tombstone rewrites a source as a superseded signpost only when explicitly
 present in the approved table; no disposition deletes a file. --migration
 extends the preview to legacy .tusker/specs, decisions, and knowledge domains
@@ -404,7 +397,7 @@ func printNewHelp() {
 	fmt.Println(`Usage:
   tusker new epic [--vault <path>] --acronym <ACR> --title <title> [--summary <text>] [--owner <name>] [--spec-refs <csv>]
   tusker new task [--vault <path>] --title <title> --work-level light|standard|demanding --body-file <path|-> [--epic <ACR>] [--status ready|backlog|review|rework] [--priority p0|p1|p2|p3] [--size s|m|l|xl] [--risk low|medium|high|critical] [--review-level light|standard|demanding] [--review-reason <reason>] [--execute-profile <name>] [--review-profile <name>] [--spec-refs <csv>] [--owned-paths <csv>] [--weight <1-8>] [--generated-outputs <csv>] [--evidence-required automated_test] [--architect <address>] [--origin <address>] [--peers <name=address,...>]
-  tusker edit <TASK-ID> [--if-revision <state_rev>] [--body-file <path|->] [--title <title>] [--work-level <level>] [--review-level <level> --review-reason <reason>] [--spec-refs <csv>] [--dependencies <csv>] [--rebind-contract] [--rebind-dependency-contracts] [--owned-paths <csv>] [--weight <1-8>] [--generated-outputs <csv>] [--execute-profile <name>|--clear-execute-profile] [--review-profile <name>|--clear-review-profile] --by <actor> [--json]
+  tusker edit <TASK-ID> [--if-revision <state_rev>] [--body-file <path|->] [--title <title>] [--work-level <level>] [--review-level <level> --review-reason <reason>] [--spec-refs <csv>] [--dependencies <csv>] [--rebind-dependency-contracts] [--owned-paths <csv>] [--weight <1-8>] [--generated-outputs <csv>] [--execute-profile <name>|--clear-execute-profile] [--review-profile <name>|--clear-review-profile] --by <actor> [--json]
   tusker new gate --blocks <TASK-ID> --kind <gate-kind> --owner <owner> --action <text> --verification <proof>
   tusker new decision --epic <ACR> --title <title>
 

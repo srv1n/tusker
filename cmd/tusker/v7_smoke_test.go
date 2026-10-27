@@ -1995,11 +1995,11 @@ func TestV7PacketIncludesDomainContextAndClosePolicy(t *testing.T) {
 		t.Fatal(err)
 	}
 	packet := v7Packet(vault, Note{AbsolutePath: taskPath, Data: taskData, Body: taskBody}, mustIndex(t, vault), "agent")
-	for _, expected := range []string{"## Project skill routing", "vault/SKILL.md", "knowledge/domains/providers/INDEX.md", "## Domain context", "Providers", "Current truth:", "## Verification", "## Close policy", "Required acceptor: reviewer_agent", "Required gates: none"} {
+	for _, expected := range []string{"## Project skill routing", "vault/SKILL.md", "knowledge/domains/providers/INDEX.md", "## Domain context", "Providers", "Current truth:", "## Verification", "## Finish", "## Open gates"} {
 		assertContainsIndexTest(t, packet, expected)
 	}
 	reviewerPacket := v7Packet(vault, Note{AbsolutePath: taskPath, Data: taskData, Body: taskBody}, mustIndex(t, vault), "reviewer")
-	for _, expected := range []string{"reviewer packet", "## Project skill routing", "## Domain context", "knowledge/domains/providers/CANON.md", "## Risk policy", "Required acceptor: reviewer_agent"} {
+	for _, expected := range []string{"reviewer packet", "## Project skill routing", "## Domain context", "knowledge/domains/providers/CANON.md", "## Checks", "## Verdict"} {
 		assertContainsIndexTest(t, reviewerPacket, expected)
 	}
 	for _, forbidden := range []string{"## Stable Interfaces", "## Deprecated Or Stale"} {

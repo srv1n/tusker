@@ -79,9 +79,6 @@ func waveMaterialPerfFixture(t testing.TB, n int) (string, v7Index, Note) {
 			"dependency_contracts":  map[string]any{"TSK-T-9999": "sha256:abc"},
 			"close_policy_snapshot": map[string]any{"mode": "review"},
 		}
-		if i%2 == 1 {
-			data["contract_fingerprint"] = "pinned"
-		}
 		idx.Tasks[id] = Note{Data: data, Body: waveMaterialPerfTaskBody}
 	}
 	idx.Gates["G-0001"] = Note{Data: map[string]any{"id": "G-0001", "gate_kind": "human", "owner": "sarav", "blocking": true, "blocks": []any{members[0]}, "action": "approve"}}
@@ -104,7 +101,7 @@ func TestWaveMaterialFingerprintFormulaPinned(t *testing.T) {
 		t.Fatalf("memoized contract fingerprint drifted: %s", got)
 	}
 	vault, idx, wave := waveMaterialPerfFixture(t, 4)
-	const wantWave = "sha256:02d4ddc5a6b531d6805335960226f89cac5bb59af7c6602f012073bb70e3ad7a"
+	const wantWave = "sha256:c0e03be4c08b2adcc34d43fe0b4371412c789933449d5467213e3578f3f2eaf7"
 	for i := 0; i < 2; i++ {
 		got, issues := waveMaterialFingerprint(vault, idx, wave)
 		if got != wantWave || len(issues) != 0 {

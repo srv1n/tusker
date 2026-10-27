@@ -777,10 +777,6 @@ func v7VerificationMaterialForReport(vaultPath string, task Note, workspace *v7V
 }
 
 func v7VerificationReceiptIdentityFor(vaultPath string, task Note, repoRoot string, workspace *v7VerificationWorkspace) (v7VerificationReceiptIdentity, func() error, error) {
-	contract := directWaveTaskContractFingerprint(task.Data, task.Body)
-	if stored := strings.TrimSpace(stringField(task.Data, "contract_fingerprint")); stored == "" || stored != contract {
-		return v7VerificationReceiptIdentity{}, nil, tuskerError(errorEvidenceGate, stringField(task.Data, "id")+": verification task contract fingerprint is stale")
-	}
 	scope, err := canonicalTaskMaterialScope(vaultPath, task)
 	if err != nil {
 		return v7VerificationReceiptIdentity{}, nil, err
@@ -861,9 +857,7 @@ func v7VerificationReceiptCurrent(task Note, row v7VerificationRow, currentMater
 			fields[key] = value
 		}
 	}
-	contract := directWaveTaskContractFingerprint(task.Data, task.Body)
-	stored := strings.TrimSpace(stringField(task.Data, "contract_fingerprint"))
-	if stored == "" || stored != contract || fields["contract"] != v7VerificationReceiptContract(task, fields["contract"]) || fields["row"] != v7VerificationRowFingerprint(row) {
+	if fields["contract"] != v7VerificationReceiptContract(task, fields["contract"]) || fields["row"] != v7VerificationRowFingerprint(row) {
 		return false
 	}
 	if fields["work_revision"] != strconv.Itoa(intField(task.Data, "work_revision")) || fields["source"] != fallback(firstNonEmpty(stringField(task.Data, "source_sha"), stringField(task.Data, "source_commit")), "-") || fields["material"] != currentMaterial {

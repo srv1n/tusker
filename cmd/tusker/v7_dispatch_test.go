@@ -43,25 +43,18 @@ func TestV7NextSkipsStubReadyTask(t *testing.T) {
 	}
 }
 
-func TestV7PacketAgentRequiresForceForUndispatchableStub(t *testing.T) {
+func TestV7PacketAgentShowsWarningsForUndispatchableStub(t *testing.T) {
 	vault := v7DispatchTestVault(t)
 	mustV7Proof(t, Args{"vault": vault, "quiet": "true", "epic": "APP", "title": "Stub packet", "owned-paths": "src", "v7": "true"}, newV7Task)
 	forceV7DispatchPlaceholderAcceptance(t, vault, "APP-T-0001")
 
-	err := packetV7Cmd(Args{"vault": vault, "quiet": "true", "id": "APP-T-0001", "for": "agent"})
-	if err == nil {
-		t.Fatal("expected agent packet to reject undispatchable stub")
-	}
-	if !strings.Contains(err.Error(), "not dispatchable") {
-		t.Fatalf("expected dispatchability error, got %v", err)
-	}
 	output := captureStdout(t, func() {
-		if err := packetV7Cmd(Args{"vault": vault, "id": "APP-T-0001", "for": "agent", "force": "true"}); err != nil {
+		if err := packetV7Cmd(Args{"vault": vault, "id": "APP-T-0001", "for": "agent"}); err != nil {
 			t.Fatal(err)
 		}
 	})
 	if !strings.Contains(output, "Packet warnings") || !strings.Contains(output, "placeholder") {
-		t.Fatalf("expected forced packet to include placeholder warning, got:\n%s", output)
+		t.Fatalf("expected packet to include placeholder warning, got:\n%s", output)
 	}
 }
 

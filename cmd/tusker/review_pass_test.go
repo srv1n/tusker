@@ -69,7 +69,6 @@ func newReviewPassEnv(t *testing.T, files map[string]string, owned []string) *re
 	body = replaceSection(body, "## Verification", renderV7VerificationTable([]v7VerificationRow{
 		{CoverText: "A1", Check: "command: test -f reviewed.txt", Result: "pending"},
 	}))
-	data["contract_fingerprint"] = directWaveTaskContractFingerprint(data, body)
 	if _, err := saveV7DocumentCAS(task.AbsolutePath, data, body, v7FrontmatterOrder["task"], stringField(data, "state_rev")); err != nil {
 		t.Fatal(err)
 	}

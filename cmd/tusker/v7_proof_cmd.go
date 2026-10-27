@@ -314,7 +314,6 @@ func proofV7SetModeCmd(args Args) error {
 	if directWaveTaskCheckContractFingerprint(data, body) != priorChecks {
 		body, _ = invalidateV7PassedVerificationRows(body)
 	}
-	data["contract_fingerprint"] = directWaveTaskContractFingerprint(data, body)
 	idx, err := loadV7Index(vaultPath)
 	if err != nil {
 		return err
@@ -440,7 +439,6 @@ func verifyV7RemoveCmd(args Args) error {
 		if directWaveTaskContractFingerprint(data, body) != priorContract {
 			body, _ = invalidateV7PassedVerificationRows(body)
 		}
-		data["contract_fingerprint"] = directWaveTaskContractFingerprint(data, body)
 		idx, err := loadV7Index(vaultPath)
 		if err != nil {
 			return err
@@ -619,7 +617,6 @@ func upsertV7VerificationsLocked(vaultPath, taskID string, rows []v7Verification
 			body = upsertV7VerificationRow(body, row)
 		}
 	}
-	data["contract_fingerprint"] = directWaveTaskContractFingerprint(data, body)
 	idx, err := loadV7Index(vaultPath)
 	if err != nil {
 		return "", err

@@ -150,27 +150,19 @@ type directStartResult struct {
 }
 
 func directWaveTaskContract(task Note) string {
-	// Always recompute from the current document: directive admission must bind
-	// the contract bytes that are actually present, not a stored pin that an
-	// out-of-band edit may have left behind. The canonical body excludes
+	// Always recompute from the current document. The canonical body excludes
 	// lifecycle ledger content (evidence, work log, generated reviewer
 	// findings, verification receipts), so sanctioned lifecycle writes keep the
 	// same contract while authored edits drift it.
 	return directWaveTaskContractFingerprint(task.Data, task.Body)
 }
 
-// directWaveTaskContractStaleReason reports why a task record must not be
-// admitted under a previously queued or consumed authorization: its stored
-// contract pin no longer matches the current contract material, or the
-// document was rewritten outside the CAS ledger. It returns "" when the record
-// is internally consistent.
-func directWaveTaskContractStaleReason(task Note) string {
-	id := stringField(task.Data, "id")
-	if stored := strings.TrimSpace(stringField(task.Data, "contract_fingerprint")); stored != "" && stored != directWaveTaskContractFingerprint(task.Data, task.Body) {
-		return "task " + id + " contract drifted from its stored contract_fingerprint; rebind with `tusker edit` or restore the authored bytes"
-	}
+// directWaveTaskStateRevStaleReason reports why a task record must not be
+// admitted: the document was rewritten outside the CAS ledger. It returns ""
+// when the record is internally consistent.
+func directWaveTaskStateRevStaleReason(task Note) string {
 	if !v7StateRevMatches(task.Data, task.Body, stringField(task.Data, "state_rev")) {
-		return "task " + id + " state_rev does not match current bytes; reconcile the record before dispatch"
+		return "task " + stringField(task.Data, "id") + " state_rev does not match current bytes; reconcile the record before dispatch"
 	}
 	return ""
 }
@@ -390,12 +382,8 @@ func directWaveDependencyContractBlocker(task Note, idx v7Index) string {
 		if edges[target] != kind {
 			return "dependency_contract " + target + " kind " + kind + " does not match edge " + edges[target]
 		}
-		targetTask, ok := idx.Tasks[target]
-		if !ok {
+		if _, ok := idx.Tasks[target]; !ok {
 			return "dependency_contract target " + target + " does not resolve"
-		}
-		if directWaveTaskContract(targetTask) != stringField(entry, "target_contract_fingerprint") {
-			return "dependency_contract " + target + " target fingerprint drifted; rerun migration or rebind the dependency"
 		}
 		seen[target]++
 	}
@@ -685,9 +673,9 @@ func buildDirectWaveReviewFrom(vaultPath string, store *RuntimeStore, projectID,
 				review.Blockers = append(review.Blockers, directStartBlocker{Code: "ROUTE_INVALID", TaskID: id, Reason: reason, Action: "repair the execute/review route configuration for " + id})
 			}
 		}
-		taskStale := directWaveTaskContractStaleReason(task)
+		taskStale := directWaveTaskStateRevStaleReason(task)
 		if taskStale != "" {
-			review.Blockers = append(review.Blockers, directStartBlocker{Code: "CONTRACT_FINGERPRINT_STALE", TaskID: id, Reason: taskStale, Action: "rebind the task contract fingerprint with tusker edit"})
+			review.Blockers = append(review.Blockers, directStartBlocker{Code: "STATE_REV_STALE", TaskID: id, Reason: taskStale, Action: "run `tusker check --fix` to reconcile " + id})
 		}
 		if reason := directWaveDependencyContractBlocker(task, idx); reason != "" {
 			review.Blockers = append(review.Blockers, directStartBlocker{Code: "DEPENDENCY_CONTRACT_INVALID", TaskID: id, Reason: reason, Action: "rebind the dependency contract for " + id})
@@ -748,8 +736,8 @@ func buildDirectWaveReviewFrom(vaultPath string, store *RuntimeStore, projectID,
 		}
 		depWait := directWaveMemberDependencyWait(task, idx)
 		switch {
-		// Contract staleness dominates lifecycle status: a done member whose
-		// stored pin no longer covers its bytes cannot certify the wave as
+		// Record staleness dominates lifecycle status: a done member whose
+		// state_rev no longer covers its bytes cannot certify the wave as
 		// complete, and a stale member is never startable. Live admitted work
 		// still reports running — the recorded blocker flags the drift.
 		case taskStale == "" && proofStale == "" && (landed[id] && status == "done" || status == "done"):
@@ -812,7 +800,7 @@ func buildDirectWaveReviewFrom(vaultPath string, store *RuntimeStore, projectID,
 			review.Blockers = append(review.Blockers, directStartBlocker{Code: "RUNTIME_FAILED", TaskID: id, Reason: member.WaitingReason, Action: "inspect the failed " + firstNonEmpty(storedRun.Lane, "runtime") + " attempt for " + id})
 		case taskStale != "":
 			member.eligibility = "waiting"
-			member.WaitingReason = "task contract drifted from its stored fingerprint; rebind required"
+			member.WaitingReason = "task state_rev does not match its bytes; reconcile required"
 		case member.eligibility == "waiting":
 		case status == "rework":
 			// A reviewer requested changes: this is ordinary implementation
@@ -1182,8 +1170,8 @@ func directWaveMemberRecoveryFor(task Note, wave Note, run RunStatus, hasRun boo
 			switch refused, reason := serveRedriveRefusal(status, run); {
 			case !hasRun:
 				recovery.Reason = "no run to retry"
-			case directWaveTaskContractStaleReason(task) != "":
-				recovery.Reason = "task contract drifted from its stored fingerprint; rebind before retry"
+			case directWaveTaskStateRevStaleReason(task) != "":
+				recovery.Reason = "task state_rev does not match its bytes; reconcile before retry"
 			case refused:
 				recovery.Reason = reason
 			default:
@@ -1279,7 +1267,7 @@ func directWaveStartRefusal(review directWaveReview) error {
 	}
 	for _, blocker := range review.Blockers {
 		switch blocker.Code {
-		case "WAVE_TERMINAL", "ROUTE_INVALID", "DEPENDENCY_CONTRACT_INVALID", "CONTRACT_FINGERPRINT_STALE", "ACTIVE_OWNER",
+		case "WAVE_TERMINAL", "ROUTE_INVALID", "DEPENDENCY_CONTRACT_INVALID", "STATE_REV_STALE", "ACTIVE_OWNER",
 			"MEMBER_CONTRACT_INVALID", "MATERIAL_INVALID", "OWNED_PATH_FRONTIER_CONFLICT":
 			return tuskerError(errorInvalidTransition, "wave start refused: "+blocker.Code+" "+blocker.TaskID+" "+blocker.Reason+directWaveRefusalRepairSuffix(blocker))
 		}
@@ -1548,8 +1536,8 @@ func directTaskBackgroundStart(vault string, store *RuntimeStore, taskID, actor 
 			}
 		}
 	}
-	if reason := directWaveTaskContractStaleReason(task); reason != "" {
-		return result, tuskerError(errorInvalidTransition, "CONTRACT_FINGERPRINT_STALE "+reason)
+	if reason := directWaveTaskStateRevStaleReason(task); reason != "" {
+		return result, tuskerError(errorInvalidTransition, "STATE_REV_STALE "+reason)
 	}
 	status := strings.ToLower(stringField(task.Data, "status"))
 	if status == "done" || status == "cancelled" || status == "superseded" {

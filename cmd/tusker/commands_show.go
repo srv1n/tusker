@@ -201,20 +201,11 @@ func capsuleFrontmatterFacts(note Note) string {
 	if status := strings.TrimSpace(stringField(note.Data, "status")); status != "" {
 		lines = append(lines, "- Status: "+status)
 	}
-	if readiness := strings.TrimSpace(stringField(note.Data, "readiness")); readiness != "" {
-		lines = append(lines, "- Readiness: "+readiness)
-	}
-	if stateRev := stringField(note.Data, "state_rev"); stateRev != "" {
-		lines = append(lines, "- State rev: "+stateRev)
-	}
-	if proofMode := strings.TrimSpace(stringField(note.Data, "proof_mode")); proofMode != "" {
-		lines = append(lines, "- Proof: "+proofMode+"/"+firstNonEmpty(stringField(note.Data, "proof_status"), "?"))
+	if owner := strings.TrimSpace(stringField(note.Data, "owner")); owner != "" {
+		lines = append(lines, "- Owner: "+owner)
 	}
 	if refs := normalizeList(note.Data["spec_refs"]); len(refs) > 0 {
 		lines = append(lines, "- spec_refs: "+strings.Join(refs, ", "))
-	}
-	if nextOwner := strings.TrimSpace(stringField(note.Data, "next_owner")); nextOwner != "" {
-		lines = append(lines, "- Next owner: "+nextOwner)
 	}
 	if nextAction := strings.TrimSpace(stringField(note.Data, "next_action")); nextAction != "" {
 		lines = append(lines, "- Next action: "+nextAction)
@@ -239,18 +230,19 @@ func synthesizeCapsuleWithIndex(note Note, vaultPath string, idx v7Index) string
 		lines = append(lines,
 			"- Essence: "+firstNonEmpty(strings.TrimSpace(stringField(note.Data, "title")), stringField(note.Data, "id"))+".",
 			"- Status: "+stringField(note.Data, "status"),
-			"- Epic: "+wikiTarget(note.Data["epic"]),
-			"- Risk/priority: "+firstNonEmpty(stringField(note.Data, "risk"), "?")+"/"+firstNonEmpty(stringField(note.Data, "priority"), "?"),
 		)
+		if epic := wikiTarget(note.Data["epic"]); epic != "" {
+			lines = append(lines, "- Epic: "+epic)
+		}
+		if risk, priority := stringField(note.Data, "risk"), stringField(note.Data, "priority"); risk != "" || priority != "" {
+			lines = append(lines, "- Risk/priority: "+firstNonEmpty(risk, "?")+"/"+firstNonEmpty(priority, "?"))
+		}
 		if strings.HasSuffix(stringField(note.Data, "schema"), "/v7") {
-			lines = append(lines,
-				"- Readiness: "+firstNonEmpty(stringField(note.Data, "readiness"), "?"),
-				"- Proof: "+firstNonEmpty(stringField(note.Data, "proof_mode"), "?")+"/"+firstNonEmpty(stringField(note.Data, "proof_status"), "?"),
-				"- Next owner: "+firstNonEmpty(stringField(note.Data, "next_owner"), "?"),
-				"- Next action: "+firstNonEmpty(stringField(note.Data, "next_action"), "not recorded"),
-			)
-			if stateRev := stringField(note.Data, "state_rev"); stateRev != "" {
-				lines = append(lines, "- State rev: "+stateRev)
+			if owner := stringField(note.Data, "owner"); owner != "" {
+				lines = append(lines, "- Owner: "+owner)
+			}
+			if nextAction := stringField(note.Data, "next_action"); nextAction != "" {
+				lines = append(lines, "- Next action: "+nextAction)
 			}
 			if domains := normalizeList(note.Data["domains"]); len(domains) > 0 {
 				lines = append(lines, "- Domains: "+strings.Join(domains, ", "))
@@ -262,7 +254,6 @@ func synthesizeCapsuleWithIndex(note Note, vaultPath string, idx v7Index) string
 			if id := stringField(note.Data, "id"); id != "" {
 				lines = append(lines, "- Packet: `tusker show "+id+" --packet agent`")
 			}
-			lines = append(lines, "- Forbidden paths: task history, evidence, attempts, events, generated indexes, packet caches, raw logs, and local absolute paths.")
 			lines = append(lines, v7TaskAttemptRuntimeLinesFromIndex(idx, note)...)
 		}
 		if intent := firstParagraph(sectionContent(note.Body, "## Intent")); intent != "" {

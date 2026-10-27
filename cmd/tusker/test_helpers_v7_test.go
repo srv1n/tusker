@@ -101,7 +101,6 @@ func ensureV7TestReceiptScope(vault, taskID string) error {
 		return err
 	}
 	data["owned_paths"] = []string{rel}
-	data["contract_fingerprint"] = directWaveTaskContractFingerprint(data, body)
 	_, err = saveV7DocumentCAS(note.AbsolutePath, data, body, v7FrontmatterOrder["task"], stringField(data, "state_rev"))
 	return err
 }
@@ -141,7 +140,6 @@ func removeSupersededV7TestPendingRows(vault, taskID string, receipts []v7Verifi
 		return nil
 	}
 	body = replaceSection(body, "## Verification", renderV7VerificationTable(kept))
-	data["contract_fingerprint"] = directWaveTaskContractFingerprint(data, body)
 	_, err = saveV7DocumentCAS(note.AbsolutePath, data, body, v7FrontmatterOrder["task"], stringField(data, "state_rev"))
 	return err
 }

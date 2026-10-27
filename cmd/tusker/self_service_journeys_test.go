@@ -214,10 +214,9 @@ func TestSelfServiceJourneysA2(t *testing.T) {
 		if queued, err := queueAuthorizedWaveFrontier(vault, store, project.ProjectID, "W-0001", time.Now().UTC()); err != nil || len(queued) != 0 {
 			t.Fatalf("stale wave queued frontier work: %v err=%v", queued, err)
 		}
-		// Recovery is three sanctioned CLI steps: targeted reconcile
-		// repairs the record revision, `task update` rebinds the drifted
-		// pin, then Start replaces the stale wave authorization under the
-		// material lock instead of reusing it.
+		// Recovery is two sanctioned CLI steps: targeted reconcile repairs
+		// the record revision, then Start replaces the stale wave
+		// authorization instead of reusing it.
 		reconcileCommand, reconcileArgs := parseCLI([]string{"tusker", "check", "--fix", "--only", "validate", "APP-T-0001", "--vault", vault})
 		if reconcileCommand != "check" {
 			t.Fatalf("parseCLI routed reconcile to %q", reconcileCommand)
@@ -230,21 +229,6 @@ func TestSelfServiceJourneysA2(t *testing.T) {
 		if reconcileErr != nil || !strings.Contains(reconcileOut, "== validate: reconcile ==\nReconciled ") || strings.Contains(reconcileOut, "repaired 0 stale object revs") {
 			t.Fatalf("check --fix did not repair the drifted revision: code=%d err=%v\n%s", reconcileCode, reconcileErr, reconcileOut)
 		}
-		reboundIdx, err := loadV7Index(vault)
-		if err != nil {
-			t.Fatal(err)
-		}
-		updateCommand, updateArgs := parseCLI([]string{"tusker", "edit", "APP-T-0001",
-			"--if-revision", stringField(reboundIdx.Tasks["APP-T-0001"].Data, "state_rev"),
-			"--rebind-contract", "--by", "human:journey", "--vault", vault})
-		if updateCommand != "edit" {
-			t.Fatalf("parseCLI routed task update to %q", updateCommand)
-		}
-		captureStdout(t, func() {
-			if code, err := runInner(updateCommand, updateArgs); err != nil || code != 0 {
-				t.Fatalf("task update did not rebind the drifted pin: code=%d err=%v", code, err)
-			}
-		})
 		renewed, err := directWaveStart(vault, store, "W-0001", "human:journey")
 		if err != nil {
 			t.Fatalf("start did not recover rebound material: %v", err)
@@ -357,12 +341,12 @@ func TestSelfServiceJourneysA2(t *testing.T) {
 		// The projection reports every record-level staleness (pin or
 		// revision) with one message; the precise cause is available from
 		// the stale-reason predicate the admission paths evaluate.
-		if member.eligibility != "waiting" || !strings.Contains(member.WaitingReason, "task contract drifted from its stored fingerprint; rebind required") {
+		if member.eligibility != "waiting" || !strings.Contains(member.WaitingReason, "task state_rev does not match its bytes; reconcile required") {
 			t.Fatalf("drifted record did not wait on its revision: %#v", member)
 		}
 		contractBlocker := false
 		for _, blocker := range review.Blockers {
-			contractBlocker = contractBlocker || (blocker.Code == "CONTRACT_FINGERPRINT_STALE" && blocker.TaskID == "APP-T-0001")
+			contractBlocker = contractBlocker || (blocker.Code == "STATE_REV_STALE" && blocker.TaskID == "APP-T-0001")
 		}
 		if !contractBlocker {
 			t.Fatalf("drifted contract raised no stale-fingerprint blocker: %#v", review.Blockers)
@@ -371,10 +355,10 @@ func TestSelfServiceJourneysA2(t *testing.T) {
 			t.Fatalf("drift offers no supported repair action: %#v", member.Recovery)
 		}
 		output, _ := journeysCLIWaveReview(t, vault, "W-0001")
-		if !strings.Contains(output, "CONTRACT_FINGERPRINT_STALE") {
+		if !strings.Contains(output, "STATE_REV_STALE") {
 			t.Fatalf("CLI hid the contract blocker:\n%s", output)
 		}
-		if _, err := journeysCLITaskStart(t, vault, "APP-T-0001"); err == nil || !strings.Contains(err.Error(), "CONTRACT_FINGERPRINT_STALE") {
+		if _, err := journeysCLITaskStart(t, vault, "APP-T-0001"); err == nil || !strings.Contains(err.Error(), "STATE_REV_STALE") {
 			t.Fatalf("CLI task start admitted a drifted contract: %v", err)
 		}
 	})

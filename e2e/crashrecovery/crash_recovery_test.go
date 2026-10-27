@@ -249,7 +249,6 @@ func TestArmedWaveCrashRestartConverges(t *testing.T) {
 		body = replaceSection(body, "## Verification", "| Covers | Check | Result | Notes |\n|---|---|---|---|\n| A1 | command: test -s owned/"+strings.ToLower(taskID)+".txt | pending | Review the submitted file. |")
 		h.writeFile(path, body)
 		h.cliOK(h.repoDir, "check", "--fix", "--only", "validate,docs", "--vault", h.vaultDir, "--local", "--quiet")
-		h.rebindTaskContract(taskID)
 	}
 	h.installWaveCompatibleOperatorSkill()
 	h.gitOK("init", "-b", "main")
@@ -490,7 +489,6 @@ func newSmallDeliveryWave(t *testing.T, credentialGate bool) *harness {
 
 func (h *harness) setDeliveryFixtureVerificationContracts(taskIDs ...string) {
 	h.t.Helper()
-	var rebound []string
 	for _, taskID := range taskIDs {
 		path := filepath.Join(h.vaultDir, "work", "tasks", taskID+".md")
 		original := h.readFile(path)
@@ -521,12 +519,8 @@ func (h *harness) setDeliveryFixtureVerificationContracts(taskIDs ...string) {
 			continue
 		}
 		h.writeFile(path, body)
-		rebound = append(rebound, taskID)
 	}
 	h.cliOK(h.repoDir, "check", "--fix", "--only", "validate,docs", "--vault", h.vaultDir, "--local", "--quiet")
-	for _, taskID := range rebound {
-		h.rebindTaskContract(taskID)
-	}
 }
 
 func yamlScalar(document, key string) string {
@@ -1125,21 +1119,6 @@ func (h *harness) createRunnableTaskID(expectedID, title, dependencies string) {
 	body = body[:end] + "\nowned_paths: [" + ownedPath + "]\nartifact_contract:\n  kind: trace\n  path: " + ownedPath + "\n  summary: Process-boundary crash and convergence timeline.\n  acceptance_ids: [A1]\n" + body[end:]
 	h.writeFile(taskPath, body)
 	h.cliOK(h.repoDir, "check", "--fix", "--only", "validate,docs", "--vault", h.vaultDir, "--local", "--quiet")
-	h.rebindTaskContract(expectedID)
-}
-
-// rebindTaskContract rebinds a task's stored contract_fingerprint after the
-// fixture rewrote authored contract bytes out of band. The drift guard refuses
-// dispatch until an explicit `tusker edit --rebind-contract` re-pins the
-// contract; reconcile only repairs state_rev.
-func (h *harness) rebindTaskContract(taskID string) {
-	h.t.Helper()
-	taskPath := filepath.Join(h.vaultDir, "work", "tasks", taskID+".md")
-	rev := yamlScalar(h.readFile(taskPath), "state_rev")
-	if rev == "" {
-		h.t.Fatalf("task %s has no state_rev to rebind against", taskID)
-	}
-	h.cliOK(h.repoDir, "edit", taskID, "--if-revision", rev, "--rebind-contract", "--by", "human:e2e", "--vault", h.vaultDir, "--local", "--json")
 }
 
 func (h *harness) gitOK(args ...string) []byte {

@@ -98,7 +98,6 @@ func TestTrustPreflight(t *testing.T) {
 			t.Fatal(err)
 		}
 		data["title"] = "Amended while paused"
-		data["contract_fingerprint"] = directWaveTaskContractFingerprint(data, body)
 		data["state_rev"] = v7StateRev(data, body)
 		content, err := serializeDocument(data, body, v7FrontmatterOrder["task"])
 		if err != nil {

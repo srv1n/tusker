@@ -359,9 +359,8 @@ func rebindV7DependencyContracts(taskID string, task Note, idx v7Index) ([]any, 
 			continue
 		}
 		contracts = append(contracts, map[string]any{
-			"task_id":                     target,
-			"kind":                        kind,
-			"target_contract_fingerprint": directWaveTaskContract(targetTask),
+			"task_id": target,
+			"kind":    kind,
 		})
 	}
 	sort.Slice(contracts, func(i, j int) bool {
@@ -384,7 +383,7 @@ func updateV7TaskCmd(args Args) error {
 	}
 	id := strings.ToUpper(strings.TrimSpace(firstNonEmpty(args.String("id"), args.String("_pos0"))))
 	if id == "" {
-		return tuskerError(errorMissingArg, "Usage: tusker edit <TASK-ID> --if-revision <state_rev> [--body-file <path|->] [--title <title>] [--work-level light|standard|demanding] [--review-level <level> --review-reason <reason>] [--spec-refs <csv>] [--dependencies <csv>] [--rebind-contract] [--rebind-dependency-contracts] [--owned-paths <csv>] [--generated-outputs <csv>] [--execute-profile <name>|--clear-execute-profile] [--review-profile <name>|--clear-review-profile] --by <actor> [--json]")
+		return tuskerError(errorMissingArg, "Usage: tusker edit <TASK-ID> --if-revision <state_rev> [--body-file <path|->] [--title <title>] [--work-level light|standard|demanding] [--review-level <level> --review-reason <reason>] [--spec-refs <csv>] [--dependencies <csv>] [--rebind-dependency-contracts] [--owned-paths <csv>] [--generated-outputs <csv>] [--execute-profile <name>|--clear-execute-profile] [--review-profile <name>|--clear-review-profile] --by <actor> [--json]")
 	}
 	if !v7TaskIDPattern.MatchString(id) {
 		return tuskerError(errorInvalidArg, "invalid task id: "+id)
@@ -426,7 +425,6 @@ func updateV7TaskCmd(args Args) error {
 		return tuskerError("CAS_CONFLICT", "V7 object changed since it was loaded: "+filepath.Base(note.AbsolutePath), withPath(note.AbsolutePath), withHint("reload the object and retry the Tusker control operation"), withContext(map[string]any{"base_rev": baseRev, "current_rev": currentRev}))
 	}
 	priorFingerprint := directWaveTaskContractFingerprint(data, body)
-	priorStoredFingerprint := strings.TrimSpace(stringField(data, "contract_fingerprint"))
 	priorStatus := strings.ToLower(strings.TrimSpace(stringField(data, "status")))
 	var idx v7Index
 	idxLoaded := false
@@ -601,23 +599,10 @@ func updateV7TaskCmd(args Args) error {
 	if value, ok := args["generated-outputs"]; ok {
 		mutate("generated_outputs", normalizeOwnedPaths(splitCSV(value)))
 	}
-	contractRebound := false
-	if args.Bool("rebind-contract") {
-		nextFingerprint := directWaveTaskContractFingerprint(data, body)
-		if priorStoredFingerprint == "" {
-			return tuskerError(errorInvalidTransition, "task has no stored contract_fingerprint to rebind")
-		}
-		if priorStoredFingerprint == nextFingerprint {
-			return tuskerError(errorInvalidArg, "task contract_fingerprint is already current")
-		}
-		changes["contract_fingerprint"] = map[string]any{"from": priorStoredFingerprint, "to": nextFingerprint}
-		data["contract_fingerprint"] = nextFingerprint
-		contractRebound = true
-	}
 	if len(changes) == 0 {
-		return tuskerError(errorMissingArg, "edit requires at least one mutable field: --body-file, --title, --work-level, --review-level, --spec-refs, --dependencies, --rebind-contract, --rebind-dependency-contracts, --owned-paths, --generated-outputs, --execute-profile, --review-profile, --clear-execute-profile, or --clear-review-profile")
+		return tuskerError(errorMissingArg, "edit requires at least one mutable field: --body-file, --title, --work-level, --review-level, --spec-refs, --dependencies, --rebind-dependency-contracts, --owned-paths, --generated-outputs, --execute-profile, --review-profile, --clear-execute-profile, or --clear-review-profile")
 	}
-	materialChanged := contractRebound || directWaveTaskContractFingerprint(data, body) != priorFingerprint
+	materialChanged := directWaveTaskContractFingerprint(data, body) != priorFingerprint
 	if materialChanged {
 		var invalidated int
 		body, invalidated = invalidateV7PassedVerificationRows(body)
@@ -635,16 +620,13 @@ func updateV7TaskCmd(args Args) error {
 		mutate("next_owner", "agent")
 		mutate("next_source", "task")
 		mutate("next_ref", id)
-		mutate("next_action", "Execute the task contract and satisfy proof mode.")
+		mutate("next_action", "Implement the contract, commit, then run tusker done.")
 		for _, field := range []string{"accepted_by", "accepted_at", "closed_at", "close_authority", "closeout_status", "machine_status", "human_status", "agent_action"} {
 			clear(field)
 		}
 	}
 	data["updated_at"] = time.Now().UTC().Format(time.RFC3339)
 	data["updated_by"] = actor
-	if materialChanged {
-		data["contract_fingerprint"] = directWaveTaskContractFingerprint(data, body)
-	}
 	nextRev := v7StateRev(data, body)
 	data["state_rev"] = nextRev
 	taskContent, err := serializeDocument(data, body, v7FrontmatterOrder["task"])
@@ -1235,10 +1217,10 @@ func waveV7DirectAuthoringCmd(vaultPath string, args Args) error {
 		}
 		data := map[string]any{
 			"schema": "tusker.task/v7", "kind": "task", "id": id, "project": v7ProjectID(vaultPath),
-			"title": strings.TrimSpace(task.Title), "status": "backlog", "readiness": "held",
+			"title": strings.TrimSpace(task.Title), "status": "ready", "readiness": "ready",
 			"proof_mode": "inline", "proof_status": "pending", "evidence_budget": 0,
 			"raw_artifacts_allowed": false, "next_owner": "agent", "next_source": "task", "next_ref": id,
-			"next_action": "Execute the task contract and satisfy proof mode.",
+			"next_action": "Implement the contract, commit, then run tusker done.",
 			"work_level":  strings.ToLower(strings.TrimSpace(task.WorkLevel)),
 			"wave":        waveID,
 			"created_at":  now, "created_by": actor, "updated_at": now, "updated_by": actor,
@@ -1274,7 +1256,6 @@ func waveV7DirectAuthoringCmd(vaultPath string, args Args) error {
 			return tuskerError(errorInvalidField, id+": "+err.Error())
 		}
 		body := directWaveAuthoringTaskBody(task)
-		data["contract_fingerprint"] = directWaveTaskContractFingerprint(data, body)
 		data["state_rev"] = v7StateRev(data, body)
 		content, err := serializeDocument(data, body, v7FrontmatterOrder["task"])
 		if err != nil {

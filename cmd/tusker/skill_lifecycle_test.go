@@ -95,7 +95,7 @@ func TestSkillReservesHumanApprovalForHumanOnlyBoundaries(t *testing.T) {
 	text := normalizedSkillGuidance(t, root, "SKILL.md", filepath.Join("references", "TRACK.md"), filepath.Join("references", "RUN.md"))
 	for _, required := range []string{
 		"Satisfy or waive a human gate only on that human's explicit instruction",
-		"Screenshots and performance reports are evidence, not automatic approval gates",
+		"Screenshots and performance reports are evidence, not approval gates",
 	} {
 		if !strings.Contains(text, required) {
 			t.Fatalf("canonical skill missing human-approval rule %q", required)
@@ -118,13 +118,7 @@ func TestFactorySkillContractIsTaskScoped(t *testing.T) {
 
 	contract := canonicalAuthoringContractForTest(t)
 	for _, guardrail := range []string{
-		"tracked_modifying_work_requires_work_start",
-		"dispatched_worker_verifies_existing_claim",
-		"reviewer_submits_typed_result_only",
-		"deterministic_handlers_own_close_and_successor_wake",
 		"epic_is_never_execution_authority",
-		"project_automation_is_separate_explicit_opt_in",
-		"fresh_dispatch_scope_is_authorized_waves",
 	} {
 		if !containsString(contract.Guardrails, guardrail) {
 			t.Fatalf("authoring contract missing execution guardrail %q", guardrail)
@@ -138,7 +132,7 @@ func TestFactorySkillContractIsTaskScoped(t *testing.T) {
 	bootstrap := strings.Join(strings.Fields(string(bootstrapRaw)), " ")
 	for _, required := range []string{
 		"Tusker task tracking", "`tusker new epic|task|gate|decision`",
-		"Use the CLI before direct markdown edits", "task records do not grant authority",
+		"Use the CLI, not direct markdown edits", "task records do not grant authority", "Never launch a daemon or a nested worker",
 	} {
 		if !strings.Contains(bootstrap, required) {
 			t.Fatalf("repo bootstrap guidance missing %q", required)

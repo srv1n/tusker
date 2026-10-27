@@ -1737,12 +1737,12 @@ func loadDashboardRuntime(vaultPath string) map[string]any {
 		"active_runs":  []map[string]any{},
 		"tracked_runs": 0,
 	}
-	store, err := OpenRuntimeStore(DefaultStateRoot())
-	if err != nil {
+	store, missing, err := openRuntimeStoreReadOnly(DefaultStateRoot())
+	if err != nil || missing {
 		return section
 	}
 	defer store.Close()
-	projects, err := loadRegisteredProjects(store, registeredProjectLoadOptions{})
+	projects, err := loadRegisteredProjects(store, registeredProjectLoadOptions{MetadataOnly: true})
 	if err != nil {
 		return section
 	}

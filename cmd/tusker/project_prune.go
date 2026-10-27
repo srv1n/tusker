@@ -212,7 +212,7 @@ func removeDanglingWorkspaceMount(mountPath, trackerRoot string, dryRun bool) (b
 }
 
 // sweepRegisteredProjects keeps the registry to projects that still exist:
-// a registration whose tracker root is gone is removed (re-run `tusker init`
+// a registration whose tracker root is gone is removed (re-run `tusker projects add`
 // to bring it back), and a load error that no longer reproduces is cleared.
 // It never enables a project or schedules work.
 func sweepRegisteredProjects(store *RuntimeStore) {

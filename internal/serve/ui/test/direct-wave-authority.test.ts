@@ -216,7 +216,7 @@ describe("wave authority controls", () => {
   test("maps verification and record issues without exposing codes", () => {
     expect(summarizeIssues([{ code: "STRICT_PROOF_STALE", reason: "verification receipt is missing", action: "run" }])[0].title).toBe("Previous verification no longer applies");
     expect(summarizeIssues([{ code: "STRICT_PROOF_STALE", reason: "verification receipt is stale", action: "run" }])[0].title).toBe("Previous verification no longer applies");
-    expect(summarizeIssues([{ code: "CONTRACT_FINGERPRINT_STALE", reason: "drift", action: "reconcile" }])[0].title).toBe("Work records need reconciling");
+    expect(summarizeIssues([{ code: "STATE_REV_STALE", reason: "drift", action: "reconcile" }])[0].title).toBe("Work records need reconciling");
   });
 
   test("does not turn a reported completion into acceptance", () => {

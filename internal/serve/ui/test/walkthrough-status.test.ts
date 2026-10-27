@@ -110,7 +110,7 @@ describe("walkthrough status", () => {
       state: "Running", authorization: "authorized",
       members: [{ taskId: "T-1", title: "Still executing", state: "running", phase: "executing" }, { taskId: "T-2", title: "Failed", state: "blocked", phase: "failed" }],
       humanActions: [{ taskId: "T-1", taskTitle: "Still executing", action: humanAction }],
-      blockers: [{ code: "STRICT_PROOF_MISSING", taskId: "T-2", reason: "missing proof", action: "run it" }, { code: "STRICT_PROOF_FAILED", taskId: "T-2", reason: "failed proof", action: "repair it" }, { code: "STRICT_PROOF_STALE", taskId: "T-2", reason: "stale proof", action: "rerun it" }, { code: "ROUTE_INVALID", taskId: "T-2", reason: "route missing", action: "repair route" }, { code: "CONTRACT_FINGERPRINT_STALE", taskId: "T-2", reason: "contract changed", action: "reconcile" }],
+      blockers: [{ code: "STRICT_PROOF_MISSING", taskId: "T-2", reason: "missing proof", action: "run it" }, { code: "STRICT_PROOF_FAILED", taskId: "T-2", reason: "failed proof", action: "repair it" }, { code: "STRICT_PROOF_STALE", taskId: "T-2", reason: "stale proof", action: "rerun it" }, { code: "ROUTE_INVALID", taskId: "T-2", reason: "route missing", action: "repair route" }, { code: "STATE_REV_STALE", taskId: "T-2", reason: "contract changed", action: "reconcile" }],
     });
     expect(summarizeIssues(mixed.blockers).map((issue) => issue.title)).toEqual(["Verification has not been recorded", "Verification failed", "Previous verification no longer applies", "Execution setup needs attention", "Work records need reconciling"]);
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
