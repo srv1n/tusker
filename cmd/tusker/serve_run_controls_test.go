@@ -3,7 +3,6 @@ package main
 import (
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 )
@@ -84,47 +83,5 @@ func TestRunLivenessForeignVsOrphaned(t *testing.T) {
 	}
 	if got := orphanedGroupHasStartIdentity(4242, started); got != runLivenessUnknown {
 		t.Fatalf("failed probe = %s", got)
-	}
-}
-
-func TestServeRunActivityFreshnessAndOrder(t *testing.T) {
-	dir := t.TempDir()
-	eventsPath := filepath.Join(dir, "events.jsonl")
-	logPath := filepath.Join(dir, "log.jsonl")
-	if err := os.WriteFile(eventsPath, []byte(`{"at":"2026-09-23T10:00:05Z","kind":"agent_message","payload":{"text":"later","activity":true}}`+"\n"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(logPath, []byte(`{"timestamp":"2026-09-23T10:00:03Z","type":"item.completed","item":{"type":"agent_message","text":"earlier"}}`+"\n"+`{"type":"item.completed","item":{"type":"agent_message","text":"untimed"}}`+"\n"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	run := RunStatus{EventSinkPath: eventsPath, RawLogPath: logPath}
-	for i := 0; i < 2; i++ {
-		got := serveRunEvents(run, nil)
-		if len(got) != 3 || got[0].Text != "earlier" || got[1].Text != "untimed" || got[1].TS != "" || got[2].Text != "later" {
-			t.Fatalf("order %d: %#v", i, got)
-		}
-	}
-	now := time.Date(2026, 9, 23, 10, 0, 10, 0, time.UTC)
-	fresh := serveRunActivity(run, nil, now)
-	if fresh.CaptureState != "available" || fresh.MessageAt != "2026-09-23T10:00:05Z" || fresh.MessageAgeSec != 5 || fresh.HeartbeatAt != nil {
-		t.Fatalf("freshness = %#v", fresh)
-	}
-	missing := serveRunActivity(RunStatus{}, nil, now)
-	if missing.CaptureState != "missing" || missing.MessageAt != nil {
-		t.Fatalf("missing = %#v", missing)
-	}
-	// The display tail drops the older message, but freshness still sees it.
-	burst := `{"at":"2026-09-23T10:00:05Z","kind":"agent_message","payload":{"text":"last message","activity":true}}` + "\n"
-	burst += strings.Repeat(`{"at":"2026-09-23T10:00:06Z","kind":"tool_call","payload":{"text":"tool","activity":true}}`+"\n", 51)
-	if err := os.WriteFile(eventsPath, []byte(burst), 0600); err != nil {
-		t.Fatal(err)
-	}
-	burstRun := RunStatus{EventSinkPath: eventsPath}
-	if len(serveRunEvents(burstRun, nil)) != 50 {
-		t.Fatal("display tail did not trim activity")
-	}
-	burstFresh := serveRunActivity(burstRun, nil, now)
-	if burstFresh.MessageAt != "2026-09-23T10:00:05Z" || burstFresh.MessageAgeSec != 5 {
-		t.Fatalf("trimmed message lost freshness: %#v", burstFresh)
 	}
 }

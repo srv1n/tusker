@@ -31,32 +31,6 @@ func TestDepartureSchedulerOptOutDoesNoWork(t *testing.T) {
 	}
 }
 
-func TestDepartureSchedulerUsesSharedDailyWindowClock(t *testing.T) {
-	wf := defaultWorkflow()
-	wf.ScheduledPromotion.Effective = scheduledPromotionProjection(ScheduledPromotionPolicy{Mode: scheduledPromotionShadow}, true, "test")
-	wf.Orchestration.BatchGate.Windows = []string{"19:00", "03:00", "13:00"}
-	windows, err := departureWindows(wf)
-	if err != nil {
-		t.Fatal(err)
-	}
-	now := time.Date(2026, 7, 25, 13, 5, 0, 0, time.Local)
-	if got, want := mergeWindowNext(windows, now), time.Date(2026, 7, 25, 19, 0, 0, 0, time.Local); !got.Equal(want) {
-		t.Fatalf("shared clock next=%s want=%s", got, want)
-	}
-	store, err := OpenRuntimeStore(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer store.Close()
-	d := &Daemon{store: store}
-	if err := d.refreshDepartureSchedule("app", wf, now); err != nil {
-		t.Fatal(err)
-	}
-	if wait := d.nextDepartureWait(now, 24*time.Hour); wait != 5*time.Hour+55*time.Minute {
-		t.Fatalf("next scheduler wake=%s", wait)
-	}
-}
-
 func TestDepartureSchedulerNewPolicyWaitsForLocalWindow(t *testing.T) {
 	loc := time.FixedZone("IST", 5*3600+1800)
 	at := func(hour, minute int) time.Time { return time.Date(2026, 9, 28, hour, minute, 0, 0, loc) }

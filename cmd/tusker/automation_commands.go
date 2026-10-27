@@ -253,29 +253,6 @@ func automationQueueCmd(args Args) error {
 	return nil
 }
 
-func automationExplainCmd(args Args) error {
-	taskID, err := requireArg(args, "id")
-	if err != nil {
-		return err
-	}
-	ctx, err := loadAutomationCommandContext(args)
-	if err != nil {
-		return err
-	}
-	defer ctx.Close()
-	note, err := ctx.findTask(taskID)
-	if err != nil {
-		return err
-	}
-	explanation := ctx.explainTask(note)
-	if args.Bool("json") {
-		emitJSON(map[string]any{"ok": true, "explanation": explanation})
-		return nil
-	}
-	printAutomationExplanation(explanation)
-	return nil
-}
-
 func automationPlanCmd(args Args) error {
 	taskID, err := requireArg(args, "id")
 	if err != nil {
@@ -1329,55 +1306,6 @@ func printAutomationPlan(plan automationDispatchPlan) {
 	}
 	fmt.Println("  blockers:")
 	for _, blocker := range plan.Blockers {
-		fmt.Println("    - " + blocker)
-	}
-}
-
-func printAutomationExplanation(explanation automationTaskExplanation) {
-	state := "blocked"
-	if explanation.Dispatchable {
-		state = "dispatchable"
-	}
-	fmt.Printf("%s automation: %s\n", explanation.ID, state)
-	fmt.Printf("  dispatch_scope configured=%s effective=%s provenance=%s\n", fallback(explanation.DispatchScope.Configured, "-"), explanation.DispatchScope.Effective, explanation.DispatchScope.Provenance)
-	if explanation.DispatchScope.Warning != "" {
-		fmt.Printf("  scope_warning=%s; repair=%s\n", explanation.DispatchScope.Warning, explanation.DispatchScope.Repair)
-	}
-	fmt.Printf("  status=%s readiness=%s next_owner=%s risk=%s proof=%s/%s\n",
-		fallback(explanation.Status, "-"),
-		fallback(explanation.Readiness, "-"),
-		fallback(explanation.NextOwner, "-"),
-		fallback(explanation.Risk, "-"),
-		fallback(explanation.ProofMode, "-"),
-		fallback(explanation.ProofStatus, "-"),
-	)
-	fmt.Printf("  runner=%s lane=%s workspace=%s\n", fallback(explanation.Runner, "-"), fallback(explanation.Lane, "-"), fallback(explanation.WorkspacePath, "-"))
-	fmt.Printf("  profile=%s harness=%s model=%s effort=%s source=%s\n", fallback(explanation.RunnerProfile, "-"), fallback(explanation.RunnerHarness, explanation.Runner), fallback(explanation.RunnerModel, "-"), fallback(explanation.RunnerEffort, "-"), fallback(explanation.ProfileSource, "-"))
-	fmt.Printf("  fanout enabled=%t active=%d max=%d merge_rule=%s\n",
-		explanation.Fanout.Enabled,
-		explanation.Fanout.ActiveChildren,
-		explanation.Fanout.MaxChildren,
-		fallback(explanation.Fanout.MergeRule, "-"),
-	)
-	if len(explanation.Fanout.Blockers) > 0 {
-		fmt.Printf("  fanout_blockers=%s\n", strings.Join(explanation.Fanout.Blockers, ", "))
-	}
-	if len(explanation.RequiredApprovals) > 0 {
-		fmt.Printf("  approvals=%s\n", strings.Join(explanation.RequiredApprovals, ", "))
-	}
-	if len(explanation.ApplyInputs) > 0 {
-		var paths []string
-		for _, input := range explanation.ApplyInputs {
-			paths = append(paths, firstNonEmpty(input.RelPath, input.Path))
-		}
-		fmt.Printf("  apply_inputs=%s\n", strings.Join(paths, ", "))
-	}
-	if len(explanation.Blockers) == 0 {
-		fmt.Println("  blockers=none")
-		return
-	}
-	fmt.Println("  blockers:")
-	for _, blocker := range explanation.Blockers {
 		fmt.Println("    - " + blocker)
 	}
 }

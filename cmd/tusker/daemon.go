@@ -2825,10 +2825,6 @@ func (d *Daemon) reviewCycleCount(projectID, recordID string) (int, error) {
 	return reviewerAttemptCountSince(attempts, redrive.ResetAt), nil
 }
 
-func reviewerAttemptCount(attempts []RunAttempt) int {
-	return reviewerAttemptCountSince(attempts, "")
-}
-
 func reviewerAttemptCountSince(attempts []RunAttempt, since string) int {
 	cutoff, hasCutoff := parseSentinelTimestamp(since)
 	count := 0
@@ -3001,14 +2997,6 @@ func (d *Daemon) reconcileExecuteRunWithPlan(ctx context.Context, project Regist
 	run.LastError = reason
 	run.UpdatedAt = time.Now().UTC().Format(time.RFC3339)
 	return run, true, nil
-}
-
-func (d *Daemon) advanceAuthorizedWaveFrontiers(project RegisteredProject) error {
-	notes, err := listOperationalNotes(project.VaultRoot)
-	if err != nil {
-		return err
-	}
-	return d.advanceAuthorizedWaveFrontiersFromNotes(project, notes)
 }
 
 func (d *Daemon) advanceAuthorizedWaveFrontiersFromNotes(project RegisteredProject, notes []Note) error {
@@ -3309,10 +3297,6 @@ func (d *Daemon) reconcileRunWithIngest(ctx context.Context, project RegisteredP
 		_ = cleanupWorkspacePath(reviewPath)
 	}
 	return updated, changed, err
-}
-
-func (d *Daemon) reconcileRunAttempt(ctx context.Context, project RegisteredProject, wfFile WorkflowFile, run RunStatus) (RunStatus, bool, error) {
-	return d.reconcileRunAttemptWithIngest(ctx, project, wfFile, run, false, false)
 }
 
 func (d *Daemon) reconcileRunAttemptWithIngest(ctx context.Context, project RegisteredProject, wfFile WorkflowFile, run RunStatus, alreadyIngested, ingestionChanged bool) (RunStatus, bool, error) {
@@ -8900,14 +8884,6 @@ func projectsLimitsCmd(args Args) error {
 	}
 	fmt.Printf("Project %s max active runs: %d (%s)\n", project.Name, limit, report.Source)
 	return nil
-}
-
-func projectsEnableCmd(args Args) error {
-	return setProjectEnabledCmd(args, true)
-}
-
-func projectsDisableCmd(args Args) error {
-	return setProjectEnabledCmd(args, false)
 }
 
 func openRuntimeStoreReadOnly(stateRoot string) (*RuntimeStore, bool, error) {

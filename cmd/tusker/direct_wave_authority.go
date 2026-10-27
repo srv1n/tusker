@@ -1271,69 +1271,6 @@ func directStartActor(args Args, operation string) (string, error) {
 	return actor, nil
 }
 
-func waveStartCmd(args Args) error {
-	vault, err := resolveVaultPath(args, false)
-	if err != nil {
-		return err
-	}
-	mode := strings.ToLower(strings.TrimSpace(firstNonEmpty(args.String("mode"), "background")))
-	if mode != "background" {
-		return tuskerError(errorInvalidArg, "wave start supports --mode background only")
-	}
-	actor, err := directStartActor(args, "wave start")
-	if err != nil {
-		return err
-	}
-	waveID := strings.ToUpper(strings.TrimSpace(firstNonEmpty(args.String("id"), args.String("_pos0"))))
-	if waveID == "" {
-		return tuskerError(errorMissingArg, "Usage: tusker start <WAVE-ID> --by human:<name>|operator:<name>|agent:<name> [--mode background] [--json]")
-	}
-	store, err := OpenRuntimeStore(DefaultStateRoot())
-	if err != nil {
-		return err
-	}
-	defer store.Close()
-	result, err := directWaveStart(vault, store, waveID, actor)
-	if err != nil {
-		return err
-	}
-	if args.Bool("json") {
-		emitJSON(result)
-	} else if !args.Bool("quiet") {
-		fmt.Printf("%s: %s (%s) — %s\n", result.Subject, result.State, result.Authorization, result.Reason)
-	}
-	return nil
-}
-
-func directRunCmd(args Args) error {
-	target := strings.ToUpper(strings.TrimSpace(firstNonEmpty(args.String("id"), args.String("_pos0"))))
-	if target == "" {
-		return tuskerError(errorMissingArg, "Usage: tusker start <TASK-ID|WAVE-ID> --background [--by human:<name>|operator:<name>] [--json]")
-	}
-	vault, err := resolveVaultPath(args, false)
-	if err != nil {
-		return err
-	}
-	note, err := resolveNote(vault, target)
-	if err != nil {
-		return err
-	}
-	forward := copyArgsForInternalMutation(args)
-	forward["id"] = target
-	forward["mode"] = "background"
-	if strings.TrimSpace(firstNonEmpty(forward.String("by"), forward.String("actor"))) == "" {
-		forward["by"] = "operator:" + defaultActorName()
-	}
-	switch daemonNoteKind(note) {
-	case "task":
-		return taskStartCmd(forward)
-	case "wave":
-		return waveStartCmd(forward)
-	default:
-		return tuskerError(errorInvalidArg, "tusker start --background accepts a task or wave")
-	}
-}
-
 func directWaveStartRefusal(review directWaveReview) error {
 	for _, blocker := range review.Blockers {
 		if blocker.TaskID == "" {
@@ -1576,53 +1513,6 @@ func directWaveStart(vault string, store *RuntimeStore, waveID, actor string) (d
 		_ = sendDaemonControlOneWay(DefaultStateRoot(), daemonControlRequest{Command: "reconcile_project", ProjectID: project.Project.ProjectID, Cause: "wave_start", Changes: []daemonControlChange{{ID: waveID, Kind: "wave", Eligibility: []string{"runtime", "authorization"}}}}, 250*time.Millisecond)
 	}
 	return result, nil
-}
-
-func taskStartCmd(args Args) error {
-	mode := strings.ToLower(strings.TrimSpace(args.String("mode")))
-	switch mode {
-	case "interactive":
-		if !args.Bool("current-workspace") {
-			return tuskerError(errorInvalidArg, "task start --mode interactive requires --current-workspace")
-		}
-		if strings.TrimSpace(firstNonEmpty(args.String("by"), args.String("actor"))) == "" {
-			return tuskerError(errorMissingArg, "task start --mode interactive requires an explicit --by <actor>")
-		}
-		args["id"] = firstNonEmpty(args.String("id"), args.String("_pos0"))
-		args["lane"] = runLaneExecute
-		args["explicit-start"] = "true"
-		return workSessionStartCmd(args)
-	case "background":
-		vault, err := resolveVaultPath(args, false)
-		if err != nil {
-			return err
-		}
-		actor, err := directStartActor(args, "task start")
-		if err != nil {
-			return err
-		}
-		taskID := strings.ToUpper(strings.TrimSpace(firstNonEmpty(args.String("id"), args.String("_pos0"))))
-		if taskID == "" {
-			return tuskerError(errorMissingArg, "Usage: tusker start <TASK-ID>|background --by <actor> [--current-workspace] [--json]")
-		}
-		store, err := OpenRuntimeStore(DefaultStateRoot())
-		if err != nil {
-			return err
-		}
-		defer store.Close()
-		result, err := directTaskBackgroundStart(vault, store, taskID, actor)
-		if err != nil {
-			return err
-		}
-		if args.Bool("json") {
-			emitJSON(result)
-		} else if !args.Bool("quiet") {
-			fmt.Printf("%s: %s (%s) — %s\n", result.Subject, result.State, result.Authorization, result.Reason)
-		}
-		return nil
-	default:
-		return tuskerError(errorInvalidArg, "task start requires --mode interactive|background")
-	}
 }
 
 func directTaskBackgroundStart(vault string, store *RuntimeStore, taskID, actor string) (directStartResult, error) {

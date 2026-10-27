@@ -216,54 +216,6 @@ Example request (tusker.wave-authoring/v1):
   contracts that tusker show <W-ID> --check would refuse are printed as warnings.`)
 }
 
-func printDaemonHelp() {
-	fmt.Println(`Usage:
-  tusker daemon run [--once]
-  tusker daemon [--json]
-  tusker daemon stop [--json]
-  tusker daemon status --limit [--max-active-runs <n>] [--json]
-  tusker daemon status --resume [--json]
-  tusker daemon stop [--drain] [--json]
-  tusker daemon service install|start [--allow-protected-projects] [--json]
-  tusker daemon service stop|refresh|status|uninstall [--json]
-
-Purpose:
-  Operator/internal runtime loop for registered local projects. The normal
-  workflow remains task-centric: edit a task, move it to ready or rework, then
-  verify and close after the daemon hands it to review.
-
-Behavior:
-  - daemon run polls registered projects and dispatches ready/rework tasks
-  - --once performs one poll tick and exits
-  - daemon stop asks the incumbent daemon to exit and waits briefly
-  - daemon status reports state-root, project count, and active run count
-  - daemon install writes and starts a per-user launchd LaunchAgent
-  - daemon uninstall stops and removes the per-user launchd LaunchAgent
-  - daemon limits reads or updates the global active-run cap
-  - daemon resume closes invariant/crash-loop circuits after operator repair
-  - daemon stop asks the resident daemon to shut down and leaves detached wrappers alive
-  - daemon stop --drain waits bounded for detached wrappers to finish
-  - daemon service manages the macOS per-user launchd agent for daemon run
-  - service refresh atomically updates its executable without starting a daemon
-  - service install/start blocks before launch when enabled projects are under
-    macOS-protected folders; --allow-protected-projects is the explicit override
-    after Full Disk Access has been granted
-  - shared daemon runtime lives under Application Support; each project keeps
-    its WORKFLOW.md, tasks, knowledge, and source inside the repository
-
-Examples:
-  tusker daemon
-  tusker daemon install
-  tusker daemon run --once
-  tusker daemon status --limit --max-active-runs 1
-  tusker daemon status --resume
-  tusker daemon stop --drain
-  tusker daemon service install
-  tusker daemon service install --allow-protected-projects
-  tusker daemon service refresh
-  tusker daemon service status`)
-}
-
 func printAutomationHelp() {
 	fmt.Println(`Usage:
   tusker automation [--json]
@@ -302,96 +254,6 @@ Examples:
   tusker automation advance-external APP-T-0001 --event apply_failed --reason "git apply conflict" --json`)
 }
 
-func printProjectsHelp() {
-	fmt.Println(`Usage:
-  tusker projects add [--repo <path>] [--vault <path>] [--json]
-  tusker list projects [--json]
-  tusker projects set --limit [--id <project-id>|--repo <path>|--vault <path>] [--max-active-runs <n>] [--json]
-  tusker projects set [--id --on <project-id>|--repo <path>|--vault <path>] [--dry-run] [--json]
-  tusker projects set [--id --off <project-id>|--repo <path>|--vault <path>] [--json]
-  tusker projects set --dry-run [--id <project-id>|--repo <path>|--vault <path>] [--json]
-  tusker projects add --rebind --id <project-id> --repo <canonical-path> --vault <canonical-path> [--allow-dirty] [--dry-run] [--json]
-  tusker projects remove <project-id> [--json]
-  tusker projects remove --missing [--apply] [--dry-run] [--json]
-
-Purpose:
-  Register repo-local Tusker vaults for daemon pickup. Obsidian remains the
-  editing surface; project registration only tells the local runtime what to
-  poll.
-
-Behavior:
-  - project WORKFLOW.md, tasks, knowledge, and source remain repo-local
-  - shared daemon state, logs, limits, and runtime metadata live outside repos
-  - rebind moves one disabled, quiescent project identity to a clean validated repo/vault without replacing its runtime history
-  - --allow-dirty is an explicit opt-in to rebind a Git worktree with uncommitted changes
-  - prune previews registrations whose tracker roots no longer exist and their
-    matching dangling Obsidian-vault symlinks; --apply performs the removal
-  - enable --dry-run and automation-scope preview the exact resume scope
-    (armed waves, eligible tasks, active directives, excluded waves) and the
-    toggle audit trail without arming, enabling, or mutating anything
-  - on macOS, projects under Desktop, Documents, Downloads, or iCloud Drive
-    receive a launchd access warning during add/enable
-
-Examples:
-  tusker projects add --repo . --vault ./.tusker
-  tusker list projects
-  tusker projects set --repo --off .
-  tusker projects add --rebind --id <project-id> --repo /repos/backend --vault /repos/backend/.tusker --dry-run
-  tusker projects remove --missing
-  tusker projects remove --missing --apply`)
-}
-
-func printConfigHelp() {
-	fmt.Println(`Usage:
-  tusker config <key> [--vault <path>] [--json]
-
-Purpose:
-  Show the effective value for a Tusker config key, the winning source, and
-  each lower-precedence source value. Supported resolver keys include runner
-  profiles, routing, denylist, and runtime concurrency limits.
-
-Examples:
-  tusker config runtime.max_active_runs_per_project
-  tusker config automation.concurrency.weight_budget
-  tusker config automation.concurrency.max_load_per_cpu
-  tusker config automation.profiles --json`)
-}
-
-func printRunsHelp() {
-	fmt.Println(`Usage:
-  tusker list runs [--project <id>] [--active] [--limit <n>] [--json]
-  tusker show <task-id-or-record-id> --run [--json]
-  tusker show <task-id-or-record-id> --logs [--lines <n>] [--follow] [--json]
-  tusker show <task-id-or-record-id> --events [--lines <n>] [--follow] [--json]
-  tusker runs stop <task-id-or-record-id> --soft [--json]
-  tusker runs say <task-id> (--message <text> | --message-file <path|->) --by <actor> [--key <idempotency-key>] [--json]
-  tusker runs restart <task-id> [--message <text> | --message-file <path|->] --by <actor> [--json]
-  tusker runs restart <task-id> --fresh --by <actor> [--reason <text>] [--vault <path>|--project <id>] [--json]
-  tusker runs stop <task-id> --by <actor> [--reason <text>] [--vault <path>|--project <id>] [--json]
-  tusker runs pause <task-id> --by <actor> [--vault <path>|--project <id>] [--json]
-  tusker runs retire <task-id-or-record-id> --release [--json]
-  tusker runs retire <task-id-or-record-id> --reason <text> [--by <actor>] [--force] [--json]
-  tusker runs restart <task-id-or-record-id> --requeue --reason <text> [--by <actor>] [--json]
-
-Purpose:
-  Inspect and control daemon runtime state for a task. These commands expose
-  attempts, turns, sessions, event tails, logs, and interrupts without making
-  runtime state part of task frontmatter. Stop, pause, and fresh share the
-  Serve run-control transitions, including the durable operator intent;
-  pause currently refuses because no runner negotiates a pause capability.
-  Redrive resets the budget window for parked budget runs and queues them for
-  the resident daemon. Retire is the terminal operator path for stale, broken
-  runtime records that must stop tripping daemon invariant circuits.
-
-Examples:
-  tusker show APP-T-0001 --run --json
-  tusker show APP-T-0001 --events --lines 20
-  tusker runs stop APP-T-0001 --soft
-  tusker runs retire APP-T-0001 --release --json
-  tusker runs retire APP-T-0001 --reason "over retry cap" --json
-  tusker runs restart APP-T-0001 --requeue --reason "operator reviewed spend" --json`)
-}
-
 func printWorkSessionHelp() {
 	fmt.Println(`Usage:
   tusker start <task-id> --by <agent> [--source codex|claude|tusker_cli] [--current-workspace] [--json]
@@ -422,15 +284,6 @@ Purpose:
   tusker done <TASK-ID> is the shared-checkout handback.`)
 }
 
-func printRefreshHelp() {
-	fmt.Println(`Usage:
-  tusker daemon run --once [--quiet] [--json]
-
-Purpose:
-  Run one daemon poll tick for registered projects. This is the easiest local
-  smoke path for checking whether ready/rework tasks are picked up.`)
-}
-
 func printSkillHelp() {
 	fmt.Println(`Usage:
   tusker check --only skills [--strict] [--json]
@@ -458,32 +311,6 @@ Examples:
   tusker install --repo-only --skills-only --repo .
   tusker install --repo-only --skills-only --repo . --source ~/src/tusker
   tusker skill bundle --repo . --out .tusker/_generated/skill-bundle`)
-}
-
-func printVaultHelp() {
-	fmt.Println(`Usage:
-  tusker vault --path <obsidian-vault>
-  tusker vault [--json]
-  tusker vault --mount [--repo <path>] [--vault <path>] [--name <folder>] [--force] [--json]
-  tusker vault --unmount [--name <folder>|--repo <path>|--vault <path>] [--json]
-  tusker check --fix [--force] [--json]
-  tusker vault --to <obsidian-vault> [--force] [--json]
-
-Purpose:
-  Link repo-local Tusker trackers into one shared Obsidian vault so multiple
-  projects can be monitored from one place.
-
-Behavior:
-  - vault set stores the shared Obsidian vault path in Tusker workspace config
-  - vault mount creates a symlink from <obsidian-vault>/<name> to the repo tracker
-  - vault status shows every configured mount and whether its symlink is healthy
-  - vault repair recreates missing mount symlinks from saved metadata
-  - vault move updates the shared vault path and repairs saved mounts
-
-Examples:
-  tusker vault --path ~/Obsidian/Tusker
-  tusker vault --mount --repo . --vault ./.tusker --name my-app
-  tusker vault`)
 }
 
 func printInitHelp() {
@@ -608,61 +435,6 @@ Examples:
 	printWaveCreateHelp()
 }
 
-func printStatusHelp() {
-	fmt.Println(`Usage:
-  tusker edit <id> --status <status> [--vault <path>] [--actor <name>] [--reason <text>]
-  tusker edit <id> --status <status> [--vault <path>] [--actor <name>] [--reason <text>]
-  tusker status [--vault <path>]
-
-  Bare tusker status (no id) prints a vault summary instead of changing
-  a task.
-
-Statuses:
-  idea, backlog, ready, review, rework, superseded
-  Use tusker done for done and tusker stop <ID> --cancel for cancelled.
-
-Purpose:
-  Move a task through its durable workflow. Runtime activity is represented
-  by leases/runs, not by a durable active task status.
-
-Notes:
-	Use backlog for shaped future work that should not be picked up in the current release.
-	Use tusker stop <ID> --cancel instead of setting cancelled directly so dependencies,
-	gates, runtime rows, and discard metadata are handled together.`)
-}
-
-func printDiscardHelp() {
-	fmt.Println(`Usage:
-  tusker stop <task-id> --cancel --reason <text> [--dependents detach|discard] [--by <actor>] [--json]
-  tusker stop <task-id> --cancel --dry-run [--json]
-
-Purpose:
-  Remove abandoned work from active views without deleting its durable task,
-  attempt, evidence, or event history.
-
-Dependency policy:
-  Discard refuses when active downstream tasks depend on the target unless
-  --dependents explicitly chooses detach (remove the target edge) or discard
-  (cancel the complete downstream dependency closure). Use --dry-run first to
-  inspect the exact impact. No dependency edge is removed silently.`)
-}
-
-func printNextHelp() {
-	fmt.Println(`Usage:
-  tusker list --next [--vault <path>] [--epic <ACR>] [--owner <name>] [--domain <name>] [--lane <name>] [--explain] [--json]
-  tusker list --next --claim --as <agent-or-person> [--vault <path>] [--epic <ACR>] [--domain <name>] [--lane <name>] [--json]
-
-Purpose:
-  Return the next pickable task. Pickable means status ready or rework,
-  readiness ready, next_owner agent or agent:*, and exact --owner match when provided.
-  --domain matches the task domains list. --lane matches lane or lanes frontmatter.
-
-Ranking:
-  priority first (p0 before p1), then risk (critical before high), then task id.
-  --explain prints the selected task plus skipped candidates and reasons.
-  --claim uses the same rules, then writes a local lease.`)
-}
-
 func printEvidenceHelp() {
 	fmt.Println(`Usage:
   tusker evidence <id> <kind> <path-or-url> [--vault <path>] [--note <text>]
@@ -678,25 +450,6 @@ Scratch retention:
   .tusker/scratch/ is raw exhaust and is not durable: scratch/<task-id>/ is
   deleted when the task closes, and 'tusker gc' sweeps anything older than 14
   days. Promote anything worth keeping to evidence before close.`)
-}
-
-func printReviewHelp() {
-	fmt.Println(`Usage:
-  tusker review <TASK-ID> --attempt <ATTEMPT-ID> --task-rev <REV> --source-sha <SHA> --work-rev <N> --proof-fingerprint <FP> --gate-fingerprint <FP> --material-fingerprint <FP> --verdict pass|changes_requested|blocked --covers <A1,A2> --summary "<summary>"
-
-Structured findings:
-  ` + reviewerFindingFlagExample("<material-fingerprint>") + `
-
-Verified closures on a later pass:
-  ` + reviewerClosureFlagExample("<repaired-material-fingerprint>") + `
-
-Use one JSON array for all findings or closures. Never repeat --finding or
---closure; the array preserves every record. Blocking findings require stable
-id, acceptance, evidence, consequence, closure_condition, repair_scope, and
-exact material. Use repair_scope=material for source/implementation/artifact
-repair and repair_scope=proof when only verification or the task ledger must
-change; omitted scope is material. A later independent review must bind the
-exact current material; same material is valid only for proof-scoped findings.`)
 }
 
 func printVerifyHelp() {
@@ -723,139 +476,4 @@ Options:
                                   "command" accepts any passing check; focused_test needs a test runner or a wrapper
                                   listed in WORKFLOW.md verification.test_commands; broad_test needs two different
                                   passing test commands.`)
-}
-
-func printCloseHelp() {
-	fmt.Println(`Usage:
-  tusker done <id> --verdict accept|accept-with-followups|reject [--note <text>] [--override-audit <reason>]
-  tusker done <id> [--vault <path>] [--by <name>] [--reason <text>]
-  tusker done <id> [--vault <path>] [--by <name>] [--reason <text>]
-
-Purpose:
-  Close a task after required evidence is present, close policy passes, and
-  no blocking gates remain open.`)
-}
-
-func printListHelp() {
-	fmt.Println(`Usage:
-  tusker list [<EPIC>] [--vault <path>] [--json] [--type epic|task|wave|doc] [--status <status>] [--epic <ACR>] [--wave <W-0001>] [--open|--closed] [--ready|--running|--review|--mine] [--format table|ids] [--limit <n>] [--width <cols>]
-
-Purpose:
-  Query epics, tasks, and docs from the vault without dumping note bodies.
-  Bare tusker list prints a compact epic table. Task-scoped filters such as
-  --open, --ready, --running, --review, and --mine print compact task tables.
-  A positional epic, like tusker list VSD, drills into that epic's open tasks.
-  Table output sizes itself to the terminal width and drops low-value columns
-  in cramped terminals. Use --width when a terminal reports bad dimensions.
-  Use --runnable for agent-runnable tasks only: task kind, status ready/rework,
-  readiness ready, and next_owner agent or agent:*. --ready is the
-  human-friendly alias. --running shows active local leases. --all-projects
-  queries registered projects from tusker projects add.
-
-Examples:
-  tusker list --vault ./.tusker
-  tusker list VSD
-  tusker list --vault ./.tusker --type epic
-  tusker list --vault ./.tusker --ready
-  tusker list --vault ./.tusker --running
-  tusker list --vault ./.tusker --epic ORC --type task --open
-  tusker list --vault ./.tusker --wave W-0001 --type task
-  tusker list --all-projects --open --format ids
-  tusker list --vault ./.tusker --epic ORC --type task --open --limit 10
-  tusker list --vault ./.tusker --type task --status ready
-  tusker list --vault ./.tusker --type doc --json`)
-}
-
-func printSearchHelp() {
-	fmt.Println(`Usage:
-  tusker list --grep <text> [--vault <path>] [--type epic|task|doc] [--epic <ACR>] [--status <status>] [--limit <n>] [--json]
-  tusker list --grep --query <text> [--json]
-
-Purpose:
-  Search first-party tracker notes without reading generated indexes,
-  Attachments, runtime state, build logs, or arbitrary repository files.
-
-Examples:
-  tusker list --grep braindump_id --type task
-  tusker list --grep "docs close gate" --epic DOC --limit 10
-  tusker list --grep reviewer --status review --json`)
-}
-
-func printShowHelp() {
-	fmt.Println(`Usage:
-  tusker show <ID> [--vault <path>] [--capsule|--acceptance|--evidence|--verification|--full] [--lines <n>]
-  tusker show <ID> --section "<heading>"
-
-Purpose:
-  Read the smallest useful slice of a Tusker note. Defaults to --capsule.
-  --verification shows summaries plus a small log tail; use --section for the full log.
-
-Examples:
-  tusker show APP-T-0001
-  tusker show APP-T-0001 --acceptance
-  tusker show APP-T-0001 --evidence
-  tusker show APP-T-0001 --full`)
-}
-
-func printPrintHelp() {
-	fmt.Println(`Usage:
-  tusker show <ID> --styled [--vault <path>] [--project <id|key|name>] [--capsule|--acceptance|--evidence|--verification|--full] [--section <heading>]
-  tusker show <ID> --styled [--plain] [--style dark|light|notty|<path>] [--width <n>] [--json]
-
-Purpose:
-  Render a Tusker Markdown note for human terminal reading. Defaults to the note
-  body with Glamour Markdown styling. Use --plain for raw Markdown output.
-
-Examples:
-  tusker show ING-T-0016 --styled
-  tusker show ING-T-0016 --styled --capsule
-  tusker show ING-T-0016 --styled --acceptance --plain
-  tusker show ING-T-0016 --styled --project mobile --style light`)
-}
-
-func printOpenHelp() {
-	fmt.Println(`Usage:
-  tusker show <ID> --styled [--vault <path>] [--project <id|key|name>] [--path|--json]
-  tusker show <ID> --styled [--editor|--obsidian|--app <name>]
-
-Purpose:
-  Resolve a Tusker record and open the underlying Markdown note. Current-vault
-  lookup wins; outside a repo, registered projects from tusker projects add are searched.
-
-Examples:
-  tusker show ING-T-0016 --styled
-  tusker show ING-T-0016 --styled --path
-  tusker show ING-T-0016 --styled --editor
-  tusker show ING-T-0016 --styled --obsidian
-  tusker show ING-T-0016 --styled --project mobile --json`)
-}
-
-func printValidateHelp() {
-	fmt.Println(`Usage:
-  tusker check --only validate [--vault <path>] [--json]
-  tusker check --only validate [--path <vault-relative-path> | --epic <ACR>] [--json]
-  tusker check --only validate --branch-policy [--base origin/main] [--json]
-  tusker check --only validate --branch-policy-only [--base origin/main] [--json]
-  tusker check --only validate --staged --branch-policy [--json]
-
-Purpose:
-  Check the vault against Tusker schema and workflow invariants.
-
-Options:
-  --path                Report findings only under this vault-relative path.
-  --epic                Report findings only for records belonging to this epic.
-  --branch-policy       Include protected state-field diff checks.
-  --branch-policy-only  Run only protected state-field diff checks.
-  --staged              Check staged changes instead of branch diff.`)
-}
-
-func printReindexHelp() {
-	fmt.Println(`Usage:
-  tusker check --fix [--vault <path>] [--json] [--fix-links]
-
-Purpose:
-  Rebuild generated indexes, dashboard JSON, and epic roster output.
-
-Options:
-  --fix-links  Refresh record-id mirror fields from human-authored wikilinks before rebuilding indexes.`)
 }

@@ -144,10 +144,6 @@ func (s *serveServer) runSummaryCheckedWithFacts(snap serveSnapshot, run RunStat
 	}, facts, nil
 }
 
-func serveRunActivity(run RunStatus, attempts []RunAttempt, now time.Time) serveRunActivityFreshness {
-	return serveRunActivityFromTails(run, attempts, now, loadRunStateTails(run, attempts))
-}
-
 func serveRunActivityFromTails(run RunStatus, attempts []RunAttempt, now time.Time, tails runStateTails) serveRunActivityFreshness {
 	activity := serveRunActivityFreshness{CaptureState: "missing"}
 	var latest RunAttempt

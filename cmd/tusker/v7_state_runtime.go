@@ -445,17 +445,6 @@ func v7HumanActionsBase() string {
 	}, "\n")
 }
 
-func validateV7GeneratedDashboards(vaultPath string) ([]Issue, []Issue) {
-	if !hasV7DashboardProjection(vaultPath) {
-		return nil, nil
-	}
-	idx, err := loadV7Index(vaultPath)
-	if err != nil {
-		return []Issue{issue(errorInvalidField, "failed to load V7 index for generated dashboard validation: "+err.Error(), "", "", nil)}, nil
-	}
-	return validateV7GeneratedDashboardsWithIndex(vaultPath, idx)
-}
-
 func validateV7GeneratedDashboardsWithIndex(vaultPath string, idx v7Index) ([]Issue, []Issue) {
 	if !hasV7DashboardProjection(vaultPath) {
 		return nil, nil
@@ -791,56 +780,4 @@ func v7StaleLeases(leases []v7LeaseRecord) []v7LeaseRecord {
 		}
 	}
 	return stale
-}
-
-func v7StateBranch(vaultPath string) string {
-	cfg, _, err := readV7TuskerConfig(vaultPath)
-	if err == nil && strings.TrimSpace(cfg.Branches.StateBranch) != "" {
-		return strings.TrimSpace(cfg.Branches.StateBranch)
-	}
-	return "tusker/state"
-}
-
-func v7StateFiles(vaultPath string) ([]v7StateFile, error) {
-	leases, err := loadV7Leases(vaultPath)
-	if err != nil {
-		return nil, err
-	}
-	var files []v7StateFile
-	for _, lease := range leases {
-		lease.Path = ""
-		raw, err := json.MarshalIndent(lease, "", "  ")
-		if err != nil {
-			return nil, err
-		}
-		files = append(files, v7StateFile{
-			Path:    filepath.ToSlash(filepath.Join("leases", lease.Task+".json")),
-			Content: string(raw) + "\n",
-		})
-	}
-	index := map[string]any{
-		"schema":       "tusker.scheduler-index/v1",
-		"generated_at": time.Now().UTC().Format(time.RFC3339),
-		"lease_count":  len(leases),
-	}
-	raw, err := json.MarshalIndent(index, "", "  ")
-	if err != nil {
-		return nil, err
-	}
-	files = append(files, v7StateFile{Path: "scheduler/index.json", Content: string(raw) + "\n"})
-	sort.Slice(files, func(i, j int) bool { return files[i].Path < files[j].Path })
-	return files, nil
-}
-
-func exportV7StateDir(vaultPath, dir string) (int, error) {
-	files, err := v7StateFiles(vaultPath)
-	if err != nil {
-		return 0, err
-	}
-	for _, file := range files {
-		if err := writeText(filepath.Join(dir, filepath.FromSlash(file.Path)), file.Content); err != nil {
-			return 0, err
-		}
-	}
-	return len(files), nil
 }

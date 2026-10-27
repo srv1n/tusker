@@ -74,13 +74,5 @@ func TestDogfoodAuthoringStartBacklog(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertEqual(t, "backlog", stringField(note.Data, "status"), "canonical backlog status")
-	store, err := OpenRuntimeStore(DefaultStateRoot())
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer store.Close()
-	run, err := store.FindRunScoped(project.ProjectID, "APP-T-0001")
-	if err != nil || run == nil || run.LeaseState != string(LeaseStateClaimed) || run.WorkspacePath != project.RepoRoot {
-		t.Fatalf("current workspace claim: run=%#v err=%v", run, err)
-	}
+	assertEqual(t, "agent:author", stringField(note.Data, "owner"), "start records the owner")
 }

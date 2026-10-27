@@ -197,24 +197,6 @@ func (d *Daemon) departureProjectsDue(now time.Time) []string {
 	return due
 }
 
-func (d *Daemon) nextDepartureWait(now time.Time, fallback time.Duration) time.Duration {
-	if d == nil {
-		return fallback
-	}
-	d.departureMu.Lock()
-	defer d.departureMu.Unlock()
-	for _, schedule := range d.departureSchedules {
-		wait := schedule.Next.Sub(now)
-		if wait < 0 {
-			wait = 0
-		}
-		if fallback <= 0 || wait < fallback {
-			fallback = wait
-		}
-	}
-	return fallback
-}
-
 func (d *Daemon) planScheduledDeparture(project RegisteredProject, wf Workflow) (DepartureDecision, error) {
 	if d != nil && d.departurePlan != nil {
 		return d.departurePlan(project, wf)

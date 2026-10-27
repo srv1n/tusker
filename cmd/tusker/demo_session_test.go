@@ -2,12 +2,9 @@ package main
 
 import (
 	"context"
-	"encoding/json"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 )
 
 // This fixture drives the real detached Codex exec adapter twice. The fake
@@ -65,63 +62,5 @@ func TestDemoSessionCodexContinueFixture(t *testing.T) {
 	}
 	if strings.Count(strings.TrimSpace(argv), "\n") != 1 || !strings.Contains(argv, "resume "+session+" -") {
 		t.Fatalf("expected exactly two process attempts with native resume: %s", argv)
-	}
-}
-
-// This checks proof validation only; the separate fake Serve and runner tests
-// exercise controls. It is not end-to-end scenario qualification.
-func TestDemoSessionScenariosFixture(t *testing.T) {
-	for _, harness := range []string{"claude-code", "codex_exec", "muse", "devin"} {
-		for _, scenario := range demoSessionScenarios {
-			t.Run(harness+"/"+scenario, func(t *testing.T) {
-				if reason := demoSessionUnsupported(harness, scenario); reason != "" {
-					if scenario != "say-soft" {
-						t.Fatalf("unexpected unsupported scenario: %s", reason)
-					}
-					return
-				}
-				id := "native-1"
-				if scenario == "start-fresh" {
-					id = "native-2"
-				}
-				attempts := []string{"attempt-1"}
-				if scenario == "kill-worker" || scenario == "say-hard" || scenario == "stop-continue" || scenario == "start-fresh" {
-					attempts = append(attempts, "attempt-2")
-				}
-				states := []string{"Working"}
-				switch scenario {
-				case "kill-worker":
-					states = append(states, "Lost")
-				case "ask-wait":
-					states = append(states, "Waiting on you")
-				case "ask-nowait", "stop-continue", "start-fresh":
-					states = append(states, "Stopped")
-				case "permission-deny":
-					states = append(states, "Blocked")
-				}
-				var observed []demoSessionObservation
-				for _, state := range states {
-					observed = append(observed, demoSessionObservation{State: state, At: time.Now().UTC().Format(time.RFC3339Nano)})
-				}
-				fixture := demoSessionProof{Scenario: scenario, Harness: harness, NativeBefore: "native-1", NativeAfter: id, AttemptIDs: attempts, Observations: observed}
-				raw, err := json.Marshal(fixture)
-				if err != nil {
-					t.Fatal(err)
-				}
-				binary := filepath.Join(t.TempDir(), "fake-harness")
-				if err := os.WriteFile(binary, append([]byte("#!/bin/sh\ncat <<'JSON'\n"), append(raw, []byte("\nJSON\n")...)...), 0o755); err != nil {
-					t.Fatal(err)
-				}
-				proof, err := demoRunSessionFixture(binary, harness, scenario)
-				if err != nil || proof.Status != "passed" || proof.Label != "fixture" {
-					t.Fatalf("fixture proof: %#v, %v", proof, err)
-				}
-				for _, check := range proof.Checks {
-					if !check.Passed {
-						t.Fatalf("failed check: %#v", check)
-					}
-				}
-			})
-		}
 	}
 }

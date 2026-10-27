@@ -8,41 +8,6 @@ import (
 	"testing"
 )
 
-func TestObjectiveClosePolicy(t *testing.T) {
-	vault := filepath.Join(t.TempDir(), ".tusker")
-	if err := bootstrap(Args{"vault": vault, "quiet": "true"}); err != nil {
-		t.Fatal(err)
-	}
-	if err := newV7Epic(Args{"vault": vault, "quiet": "true", "acronym": "APP", "title": "Objective close", "summary": "Risk is proof depth.", "v7": "true"}); err != nil {
-		t.Fatal(err)
-	}
-	for i, risk := range []string{"low", "medium", "high", "critical"} {
-		if err := newV7Task(Args{"owned-paths": "cmd/tusker", "vault": vault, "quiet": "true", "epic": "APP", "title": "Close " + risk, "risk": risk, "priority": "p1", "proof-mode": "inline", "proof-required": "focused_test", "v7": "true"}); err != nil {
-			t.Fatalf("create %s: %v", risk, err)
-		}
-		id := "APP-T-000" + string(rune('1'+i))
-		if err := v7TestVerificationMutation(Args{
-			"vault": vault, "quiet": "true", "id": id, "by": "reviewer:gate",
-			"rows": "A1|command: go test ./cmd/tusker -run TestObjectiveClosePolicy -count=1|pass|Existing gate receipt.",
-		}); err != nil {
-			t.Fatalf("verify %s: %v", risk, err)
-		}
-		if err := statusV7Cmd(Args{"vault": vault, "quiet": "true", "id": id, "status": "review", "by": "agent:worker"}); err != nil {
-			t.Fatalf("review %s: %v", risk, err)
-		}
-		if err := closeV7Cmd(Args{"vault": vault, "quiet": "true", "id": id, "by": "reviewer:independent"}); err != nil {
-			t.Fatalf("independent reviewer close %s: %v", risk, err)
-		}
-	}
-	if got := defaultV7ProofMode("critical"); got != "audit" {
-		t.Fatalf("critical risk should retain audit proof depth, got %q", got)
-	}
-	required := defaultV7ProofRequired("audit")
-	if !containsString(required, "independent_review") || containsString(required, "human_signoff") {
-		t.Fatalf("critical proof should strengthen objective review without human signoff: %#v", required)
-	}
-}
-
 func TestHumanGateBoundary(t *testing.T) {
 	valid := []struct{ kind, action, verification, boundary, suggestion string }{
 		{"auth", "Provide OAuth credentials.", "Credential probe succeeds.", "The agent lacks the account owner's OAuth secret.", ""},

@@ -36,21 +36,11 @@ package main
 
 import (
 	"fmt"
-	"os"
-	"path/filepath"
-	"sort"
 	"strings"
 	"time"
 )
 
 const realWorkLifecycleSchema = "tusker.work-lifecycle/v1"
-
-// v7MissingAttemptError is the single "No attempt exists" contract shared by
-// the file-attempt lookup and the runtime bridge, so every path teaches the
-// same recognized replacement.
-func v7MissingAttemptError(taskID string) error {
-	return tuskerError(errorNotFound, "No attempt exists for "+taskID, withHint("attempts are runtime/session state; run `tusker start "+taskID+" --by <agent>`, then retry `tusker done "+taskID+"`"))
-}
 
 // realWorkStage derives the operator-visible stage from the run row and task
 // status. It is a projection, never a second state machine.
@@ -483,145 +473,4 @@ func workProfileCmd(args Args) error {
 		return afterResultEmitted(tuskerError(errorConfigInvalid, "work profile: no explicit lane profile configured for "+lane, withHint("select a global-config runner profile (automation.model_levels / default_profile) for lane "+lane)))
 	}
 	return nil
-}
-
-// ensureFileAttemptForWorkSession links the runtime work session to a file
-// attempt note so legacy `finish`/`handoff` commands recognize the session.
-// It is idempotent: an existing note bound to the active runtime attempt is
-// reused.
-func ensureFileAttemptForWorkSession(vault, taskID string) (string, error) {
-	store, err := OpenRuntimeStore(DefaultStateRoot())
-	if err != nil {
-		return "", err
-	}
-	defer store.Close()
-	note, err := resolveV7Note(vault, taskID, "task")
-	if err != nil {
-		return "", err
-	}
-	run, err := findRunForVault(store, vault, trackerRecordID(note))
-	if err != nil {
-		return "", err
-	}
-	if run == nil || strings.TrimSpace(run.ActiveAttemptID) == "" {
-		return "", tuskerError(errorNotFound, "no live work session for "+taskID)
-	}
-	idx, err := loadV7Index(vault)
-	if err != nil {
-		return "", err
-	}
-	for _, attempt := range idx.Attempts[taskID] {
-		if strings.EqualFold(strings.TrimSpace(stringField(attempt.Data, "runtime_attempt_id")), run.ActiveAttemptID) {
-			return stringField(attempt.Data, "id"), nil
-		}
-	}
-	attemptID := fmt.Sprintf("%s-A-%s", taskID, padNumber(nextV7AttemptSequence(vault, taskID)))
-	branch := currentGitBranch()
-	now := time.Now().UTC().Format(time.RFC3339)
-	data := map[string]any{
-		"schema": "tusker.attempt/v1", "kind": "attempt", "id": attemptID,
-		"runtime_attempt_id": run.ActiveAttemptID, "lane": run.Lane,
-		"project": v7ProjectID(vault), "task": taskID,
-		"task_state_rev": stringField(note.Data, "state_rev"),
-		"runner":         firstNonEmpty(run.Runner, "codex"),
-		"agent_model":    run.RunnerModel,
-		"workspace_kind": "work_session",
-		"workspace_path": run.WorkspacePath,
-		"branch":         firstNonEmpty(run.WorkspacePath, branch),
-		"status":         "started", "started_at": now,
-		"reconciled_from_runtime": true,
-		"evidence":                []string{},
-	}
-	body := fmt.Sprintf("# %s · Agent attempt summary\n\n## Outcome\n\nStarted via work session claim %s.\n\n## Changed areas\n\nPending.\n\n## Verification\n\nPending.\n\n## Handoff\n\nPending.\n\n## Follow-ups proposed\n\nNone.\n", attemptID, run.ActiveAttemptID)
-	data["state_rev"] = v7StateRev(data, body)
-	path := filepath.Join(vault, "attempts", taskID, attemptID+".md")
-	content, err := serializeDocument(data, body, v7FrontmatterOrder["attempt"])
-	if err != nil {
-		return "", err
-	}
-	if err := writeText(path, content); err != nil {
-		return "", err
-	}
-	_ = emitV7Event(vault, taskID, "task", "attempt_started", firstNonEmpty(run.LeaseOwner, "agent:"+defaultActorName()), map[string]any{"attempt": attemptID, "runtime_attempt_id": run.ActiveAttemptID})
-	return attemptID, nil
-}
-
-// ensureFileAttemptForHandoff materializes the bound file attempt when a live
-// runtime session exists but no file attempt note does. When file attempts
-// exist, it enforces the workspace binding: an unrelated worktree note is
-// refused instead of being treated as an import.
-func ensureFileAttemptForHandoff(vault, taskID, actor string) (string, error) {
-	idx, err := loadV7Index(vault)
-	if err != nil {
-		return "", err
-	}
-	if len(idx.Attempts[taskID]) > 0 {
-		return refuseUnrelatedFileAttempt(vault, taskID, idx)
-	}
-	store, err := OpenRuntimeStore(DefaultStateRoot())
-	if err != nil {
-		return "", err
-	}
-	defer store.Close()
-	note, err := resolveV7Note(vault, taskID, "task")
-	if err != nil {
-		return "", err
-	}
-	run, err := findRunForVault(store, vault, trackerRecordID(note))
-	if err != nil {
-		return "", err
-	}
-	if run == nil || strings.TrimSpace(run.ActiveAttemptID) == "" {
-		return "", v7MissingAttemptError(taskID)
-	}
-	if actor != "" && strings.HasPrefix(actor, "agent:") && run.LeaseOwner != "" && run.LeaseOwner != actor &&
-		LeaseState(run.LeaseState) != LeaseStateReleased {
-		return "", tuskerError("WORK_SESSION_REQUIRED", "agent mutation requires a live work session owned by "+actor, withHint("run `tusker start "+taskID+" --by "+actor+"` or use explicit human --break-glass"))
-	}
-	attemptID, err := ensureFileAttemptForWorkSession(vault, taskID)
-	if err != nil {
-		return "", err
-	}
-	fmt.Fprintf(os.Stderr, "linked live work session to file attempt %s\n", attemptID)
-	return attemptID, nil
-}
-
-// refuseUnrelatedFileAttempt keeps a new empty worktree note from silently
-// importing old implementation: when a live runtime session exists, the
-// handoff note must link to it (runtime_attempt_id) or share its workspace.
-func refuseUnrelatedFileAttempt(vault, taskID string, idx v7Index) (string, error) {
-	store, err := OpenRuntimeStore(DefaultStateRoot())
-	if err != nil {
-		return "", err
-	}
-	defer store.Close()
-	note, err := resolveV7Note(vault, taskID, "task")
-	if err != nil {
-		return "", err
-	}
-	run, err := findRunForVault(store, vault, trackerRecordID(note))
-	if err != nil {
-		return "", err
-	}
-	attempts := append([]Note(nil), idx.Attempts[taskID]...)
-	sort.Slice(attempts, func(i, j int) bool { return stringField(attempts[i].Data, "id") < stringField(attempts[j].Data, "id") })
-	latest := stringField(attempts[len(attempts)-1].Data, "id")
-	if run == nil || strings.TrimSpace(run.ActiveAttemptID) == "" {
-		return latest, nil
-	}
-	latestNote := attempts[len(attempts)-1]
-	if strings.EqualFold(strings.TrimSpace(stringField(latestNote.Data, "runtime_attempt_id")), run.ActiveAttemptID) {
-		return latest, nil
-	}
-	if workspacePathsCompatible(strings.TrimSpace(stringField(latestNote.Data, "workspace_path")), run.WorkspacePath) {
-		return latest, nil
-	}
-	if strings.TrimSpace(stringField(latestNote.Data, "workspace_path")) == "" && strings.TrimSpace(stringField(latestNote.Data, "runtime_attempt_id")) == "" {
-		// Legacy pre-runtime notes carry neither binding. They are usable only
-		// when the operator explicitly reconciles them through the supported
-		// path; refusing here would strand old history, so allow with the
-		// workspace check deferred to submit/review material verification.
-		return latest, nil
-	}
-	return "", tuskerError("WORKSPACE_MISMATCH", "handoff refused: file attempt "+latest+" is not bound to the live work session workspace", withHint("submit from the bound workspace with `tusker done "+taskID+"`, or cancel the stray session and reconcile with `tusker show "+taskID+" --by "+run.LeaseOwner+"`"))
 }

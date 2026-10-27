@@ -38,7 +38,6 @@ var (
 	v7GateKinds            = v7schema.GateKinds
 	v7GateStatuses         = v7schema.GateStatuses
 	v7ProofModes           = v7schema.ProofModes
-	v7ProofStatuses        = v7schema.ProofStatuses
 	v7EvidenceKinds        = v7schema.EvidenceKinds
 	v7EvidenceStatus       = v7schema.EvidenceStatus
 	v7AttemptStatus        = v7schema.AttemptStatus
@@ -84,11 +83,6 @@ type v7LeaseRecord struct {
 	Path        string `json:"path,omitempty"`
 }
 
-type v7StateFile struct {
-	Path    string
-	Content string
-}
-
 type v7ObjectKind string
 type v7ObjectID string
 type v7Rev string
@@ -123,12 +117,6 @@ type v7RuntimeStore interface {
 	ListLeases(context.Context, v7LeaseQuery) ([]v7LeaseRecord, error)
 }
 
-type v7StateBackend interface {
-	Sync(context.Context, v7StateSyncOptions) (string, error)
-	Import(context.Context, v7StateSyncOptions) (int, error)
-	Export(context.Context, v7StateSyncOptions) (int, error)
-}
-
 type v7Query struct {
 	Kind v7ObjectKind
 }
@@ -137,13 +125,6 @@ type v7LeaseQuery struct {
 	Task   string
 	Owner  string
 	Status string
-}
-
-type v7StateSyncOptions struct {
-	Branch  string
-	Remote  string
-	Message string
-	Dir     string
 }
 
 type v7ObjectRef struct {
@@ -176,10 +157,6 @@ type v7MarkdownStore struct {
 }
 
 type v7FileRuntimeStore struct {
-	VaultPath string
-}
-
-type v7GitStateBackend struct {
 	VaultPath string
 }
 
@@ -353,31 +330,6 @@ func (s v7FileRuntimeStore) writeLease(ctx context.Context, taskID, leaseID, own
 		return v7LeaseRecord{}, err
 	}
 	return lease, nil
-}
-
-func (b v7GitStateBackend) Sync(ctx context.Context, opts v7StateSyncOptions) (string, error) {
-	if err := ctx.Err(); err != nil {
-		return "", err
-	}
-	return syncV7GitStateBranch(b.VaultPath, fallback(opts.Branch, v7StateBranch(b.VaultPath)), opts.Remote, opts.Message)
-}
-
-func (b v7GitStateBackend) Import(ctx context.Context, opts v7StateSyncOptions) (int, error) {
-	if err := ctx.Err(); err != nil {
-		return 0, err
-	}
-	return importV7GitStateBranch(b.VaultPath, fallback(opts.Branch, v7StateBranch(b.VaultPath)), opts.Remote)
-}
-
-func (b v7GitStateBackend) Export(ctx context.Context, opts v7StateSyncOptions) (int, error) {
-	if err := ctx.Err(); err != nil {
-		return 0, err
-	}
-	dir := opts.Dir
-	if dir == "" {
-		dir = filepath.Join(filepath.Dir(b.VaultPath), ".tusker-runtime", "state")
-	}
-	return exportV7StateDir(b.VaultPath, dir)
 }
 
 func isV7StoreObject(data map[string]any) bool {
@@ -1276,37 +1228,6 @@ func validateV7ClosePolicyConfig(configPath, risk string, policy v7ClosePolicy) 
 	return nil
 }
 
-func attemptV7Cmd(args Args) error {
-	switch strings.ToLower(args.String("_pos0")) {
-	case "start":
-		args["id"] = firstNonEmpty(args.String("id"), args.String("_pos1"))
-		if vaultPath, err := resolveVaultPath(args, false); err == nil && !fileExists(workflowPath(vaultPath)) {
-			return attemptV7StartCmd(args)
-		}
-		args["owner"] = firstNonEmpty(args.String("owner"), args.String("by"), "agent:"+defaultActorName())
-		args["source"] = firstNonEmpty(args.String("source"), "tusker_cli")
-		if err := workSessionStartCmd(args); err != nil {
-			return err
-		}
-		// The runtime work session is the authority. Link a file attempt note
-		// bound to it so the next command in the chain (`finish`/`handoff`)
-		// recognizes the session instead of reporting "No attempt exists".
-		if vaultPath, vaultErr := resolveVaultPath(args, false); vaultErr == nil {
-			if taskID := strings.TrimSpace(args.String("id")); taskID != "" {
-				if _, linkErr := ensureFileAttemptForWorkSession(vaultPath, taskID); linkErr != nil {
-					return linkErr
-				}
-			}
-		}
-		return nil
-	case "handoff":
-		args["id"] = firstNonEmpty(args.String("id"), args.String("_pos1"))
-		return attemptV7HandoffCmd(args)
-	default:
-		return tuskerError(errorMissingArg, "Usage: tusker start <task-id> --by <agent>; hand back with tusker done <task-id>")
-	}
-}
-
 func attemptV7StartCmd(args Args) error {
 	vaultPath, err := resolveVaultPath(args, false)
 	if err != nil {
@@ -1359,135 +1280,16 @@ func attemptV7StartCmd(args Args) error {
 	return emitV7Event(vaultPath, taskID, "task", "attempt_started", "agent:"+defaultActorName(), map[string]any{"attempt": attemptID})
 }
 
-func attemptV7HandoffCmd(args Args) error {
-	vaultPath, err := resolveVaultPath(args, false)
-	if err != nil {
-		return err
-	}
-	taskID, err := requireArg(args, "id")
-	if err != nil {
-		return err
-	}
-	actor, err := v7AgentDefaultActor(args, "finish")
-	if err != nil {
-		return err
-	}
-	args["by"] = actor
-	if err := requireAgentWorkSession(vaultPath, taskID, actor, args); err != nil {
-		return err
-	}
-	// A live runtime work session without a file attempt note is the reported
-	// start/finish mismatch. Materialize the bound note (honestly marked)
-	// instead of failing, and refuse unrelated worktree notes.
-	if _, bridgeErr := ensureFileAttemptForHandoff(vaultPath, taskID, actor); bridgeErr != nil {
-		return bridgeErr
-	}
-	attemptID := args.String("attempt-id")
-	if attemptID == "" {
-		attemptID, err = latestV7AttemptID(vaultPath, taskID)
-		if err != nil {
-			return err
-		}
-	}
-	note, err := resolveV7Note(vaultPath, attemptID, "attempt")
-	if err != nil {
-		return err
-	}
-	data, body, err := parseFrontmatterMustRead(note.AbsolutePath)
-	if err != nil {
-		return err
-	}
-	baseRev := stringField(data, "state_rev")
-	summary, err := v7HandoffSummary(args)
-	if err != nil {
-		return err
-	}
-	if !args.Bool("no-review-proposal") {
-		if err := ensureV7FinishProofReady(vaultPath, taskID); err != nil {
-			return err
-		}
-		if err := updateV7TaskProofStatus(vaultPath, taskID, actor); err != nil {
-			return err
-		}
-	}
-	if strings.TrimSpace(summary) != "" {
-		body = replaceSection(body, "## Handoff", strings.TrimSpace(summary))
-	}
-	now := time.Now().UTC().Format(time.RFC3339)
-	data["status"] = "handoff"
-	data["ended_at"] = now
-	data["evidence"] = firstNonEmptyList(normalizeList(data["evidence"]), splitCSV(args.String("evidence")))
-	if _, err := saveV7DocumentCAS(note.AbsolutePath, data, body, v7FrontmatterOrder["attempt"], baseRev); err != nil {
-		return err
-	}
-	if !args.Bool("quiet") {
-		fmt.Printf("Attempt %s moved to handoff\n", attemptID)
-	}
-	if err := emitV7Event(vaultPath, taskID, "task", "attempt_handoff", actor, map[string]any{"attempt": attemptID}); err != nil {
-		return err
-	}
-	if args.Bool("no-review-proposal") {
-		return nil
-	}
-	return requestV7ReviewAfterHandoff(vaultPath, taskID, args)
-}
-
-func finishV7Cmd(args Args) error {
-	args["id"] = firstNonEmpty(args.String("id"), args.String("_pos0"))
-	args["finish"] = "true"
-	if attemptID := firstNonEmpty(args.String("attempt"), args.String("attempt-id")); attemptID != "" {
-		args["attempt-id"] = attemptID
-	}
-	vaultPath, err := resolveVaultPath(args, false)
-	if err != nil {
-		return err
-	}
-	taskID, err := requireArg(args, "id")
-	if err != nil {
-		return err
-	}
-	actor, err := v7AgentDefaultActor(args, "finish")
-	if err != nil {
-		return err
-	}
-	args["by"] = actor
-	if err := requireAgentWorkSession(vaultPath, taskID, actor, args); err != nil {
-		return err
-	}
-	if verify := strings.TrimSpace(args.String("verify")); verify != "" {
-		rows, err := parseV7FinishVerificationRows(verify)
-		if err != nil {
-			return err
-		}
-		for _, row := range rows {
-			if _, err := upsertV7Verification(vaultPath, taskID, row, actor); err != nil {
-				return err
-			}
-		}
-	}
-	if err := ensureV7FinishProofReady(vaultPath, taskID); err != nil {
-		return err
-	}
-	if err := updateV7TaskProofStatus(vaultPath, taskID, actor); err != nil {
-		return err
-	}
-	return attemptV7HandoffCmd(args)
-}
-
-// requireAgentWorkSession prevents model-facing finish/review mutations from
-// becoming a second active-work protocol. Humans retain their existing local
-// control path; a human may also state --break-glass explicitly for an
-// attributable emergency override.
-func requireAgentWorkSession(vaultPath, taskID, actor string, args Args) error {
-	return requireAgentWorkSessionWithDaemonOrigin(vaultPath, taskID, actor, args, false)
-}
-
 // requireAgentWorkSessionWithDaemonOrigin is requireAgentWorkSession plus the
 // daemonLifecycle in-process signal. daemonLifecycle is a typed provenance
 // parameter, never parsed from Args: only the daemon's applyWorkerLifecycle
 // seam sets it, so a CLI caller passing --by agent:tusker-daemon still faces
 // the normal authorization-actor comparison instead of the daemon exemption.
 func requireAgentWorkSessionWithDaemonOrigin(vaultPath, taskID, actor string, args Args, daemonLifecycle bool) error {
+	// Agents change task status without holding a session (lifecycle_thin.go).
+	if !args.Bool("break-glass") {
+		return nil
+	}
 	actor = strings.TrimSpace(actor)
 	if args.Bool("break-glass") {
 		canonical, ok := normalizeV7ProposalActor(actor)
@@ -1633,38 +1435,6 @@ func dispatchedWorkerWorkSessionMatches(vaultPath, taskID string, task Note, run
 	return true, ""
 }
 
-func ensureV7FinishProofReady(vaultPath, taskID string) error {
-	idx, err := loadV7Index(vaultPath)
-	if err != nil {
-		return err
-	}
-	task, ok := idx.Tasks[taskID]
-	if !ok {
-		return tuskerError(errorNotFound, "V7 task not found: "+taskID)
-	}
-	status := stringField(task.Data, "status")
-	if status == "review" || status == "done" || status == "cancelled" || status == "superseded" {
-		return nil
-	}
-	projected := v7ProjectedTaskState(vaultPath, task, idx)
-	switch stringField(projected, "readiness") {
-	case "blocked_by_gate", "blocked_by_dependency", "waiting_on_human", "waiting_on_ci", "held":
-		return nil
-	}
-	report := computeV7ProofReport(vaultPath, task, idx)
-	if len(v7PacketStubAcceptanceItems(task.Body)) > 0 && len(v7AcceptanceWaivers(task.Data)) == 0 {
-		return tuskerError(errorEvidenceGate, taskID+": finish blocked by placeholder acceptance", withHint("replace stub acceptance with observable outcomes and proof mapping, or record an explicit waiver"))
-	}
-	missing := v7PendingCommandProofGaps(task, report)
-	if len(missing) > 0 {
-		if len(report.OpenGates) > 0 {
-			return nil
-		}
-		return tuskerError(errorEvidenceGate, taskID+": finish proof incomplete: "+strings.Join(missing, ", "), withHint("remaining proof gaps: "+v7ProofRemainingGapSummary(report)+"; use `tusker edit` for inline proof, add required evidence, or create a blocking gate for human/device/env/CI proof"))
-	}
-	return nil
-}
-
 func requestV7ReviewAfterHandoff(vaultPath, taskID string, args Args) error {
 	idx, err := loadV7Index(vaultPath)
 	if err != nil {
@@ -1776,64 +1546,6 @@ func isV7ProtectedStateMutationError(err error) bool {
 		return false
 	}
 	return strings.Contains(te.Message, "protected Tusker state")
-}
-
-func v7HandoffSummary(args Args) (string, error) {
-	if summaryFile := strings.TrimSpace(args.String("summary-file")); summaryFile != "" {
-		return readText(summaryFile)
-	}
-	summary := args.String("summary")
-	if strings.TrimSpace(summary) == "" {
-		return "", nil
-	}
-	if info, err := os.Stat(summary); err == nil && !info.IsDir() {
-		return readText(summary)
-	}
-	return summary, nil
-}
-
-func heartbeatV7Cmd(args Args) error {
-	lease, err := updateExistingV7Lease(args, "active")
-	if err != nil {
-		return err
-	}
-	if !args.Bool("quiet") {
-		fmt.Printf("Active lease for %s\n", lease.Task)
-	}
-	return err
-}
-
-func releaseV7Cmd(args Args) error {
-	vaultPath, err := resolveVaultPath(args, false)
-	if err != nil {
-		return err
-	}
-	lease, err := updateExistingV7Lease(args, "released")
-	if err != nil {
-		return err
-	}
-	return emitV7Event(vaultPath, lease.Task, "task", "claim_released", lease.Owner, map[string]any{"lease": lease.ID})
-}
-
-func updateExistingV7Lease(args Args, status string) (v7LeaseRecord, error) {
-	vaultPath, err := resolveVaultPath(args, false)
-	if err != nil {
-		return v7LeaseRecord{}, err
-	}
-	leaseID := firstNonEmpty(args.String("id"), args.String("_pos0"))
-	if leaseID == "" {
-		return v7LeaseRecord{}, tuskerError(errorMissingArg, "Missing task id")
-	}
-	store := v7FileRuntimeStore{VaultPath: vaultPath}
-	lease, err := store.findActiveLease(context.Background(), leaseID)
-	if err != nil {
-		return v7LeaseRecord{}, err
-	}
-	updated, err := store.writeLease(context.Background(), lease.Task, lease.ID, lease.Owner, lease.Workspace, lease.Branch, status, 0)
-	if err != nil {
-		return v7LeaseRecord{}, err
-	}
-	return updated, nil
 }
 
 func writeV7Lease(args Args, status string) (v7LeaseRecord, error) {
@@ -2595,34 +2307,6 @@ func rebaseV7ContractFingerprint(vaultPath, filePath, relPath string) (bool, err
 	return true, nil
 }
 
-func briefV7Cmd(args Args) error {
-	vaultPath, err := resolveVaultPath(args, false)
-	if err != nil {
-		return err
-	}
-	idx, err := loadV7Index(vaultPath)
-	if err != nil {
-		return err
-	}
-	id := firstNonEmpty(args.String("id"), args.String("_pos0"))
-	if id != "" {
-		task, ok := idx.Tasks[id]
-		if !ok {
-			return tuskerError(errorNotFound, "V7 task not found: "+id)
-		}
-		fmt.Print(v7Brief(task, idx))
-		return nil
-	}
-	owner := args.String("owner")
-	for _, task := range sortedV7Tasks(idx) {
-		if owner != "" && stringField(task.Data, "next_owner") != owner {
-			continue
-		}
-		fmt.Print(v7Brief(task, idx))
-	}
-	return nil
-}
-
 func bootstrapV7Dirs(vaultPath string) error {
 	for _, relative := range []string{
 		"work/epics", "work/tasks", "work/gates", "work/waves", "work/decisions", "work/inbox", "work/closeouts", "work/archive",
@@ -2898,45 +2582,6 @@ func v7HumanWaitOwner(task Note, report v7ProofReport, idx v7Index) string {
 		return owner
 	}
 	return "human:" + defaultActorName()
-}
-
-func v7Brief(task Note, idx v7Index) string {
-	id := stringField(task.Data, "id")
-	var openGates []string
-	for _, gate := range idx.Gates {
-		if stringField(gate.Data, "status") == "open" && containsString(normalizeList(gate.Data["blocks"]), id) {
-			openGates = append(openGates, stringField(gate.Data, "id"))
-		}
-	}
-	sort.Strings(openGates)
-	attempt := fallback(v7LatestAttemptRuntimeSummary(idx, id), "none")
-	return fmt.Sprintf("%s · %s\nStatus: %s\nReadiness: %s\nNext owner: %s\nNext action: %s\nAttempt: %s\nOpen gates: %s\nAcceptance: %d item%s\nProof: %s/%s\nProof required: %s\nEvidence budget: %d\n\n",
-		id,
-		stringField(task.Data, "title"),
-		stringField(task.Data, "status"),
-		stringField(task.Data, "readiness"),
-		stringField(task.Data, "next_owner"),
-		stringField(task.Data, "next_action"),
-		attempt,
-		fallback(strings.Join(openGates, ", "), "none"),
-		v7AcceptanceCount(task.Body),
-		plural(v7AcceptanceCount(task.Body)),
-		fallback(stringField(task.Data, "proof_mode"), defaultV7ProofMode(stringField(task.Data, "risk"))),
-		fallback(stringField(task.Data, "proof_status"), "pending"),
-		fallback(strings.Join(normalizeList(task.Data["proof_required"]), ", "), "none"),
-		intField(task.Data, "evidence_budget"),
-	)
-}
-
-func v7TaskAttemptRuntimeLines(vaultPath string, task Note) []string {
-	if strings.TrimSpace(vaultPath) == "" || noteDisplayKind(task.Data) != "task" {
-		return nil
-	}
-	idx, err := loadV7Index(vaultPath)
-	if err != nil {
-		return nil
-	}
-	return v7TaskAttemptRuntimeLinesFromIndex(idx, task)
 }
 
 func v7TaskAttemptRuntimeLinesFromIndex(idx v7Index, task Note) []string {
@@ -3546,175 +3191,9 @@ func v7ClosePolicySummary(vaultPath string, task Note) string {
 	)
 }
 
-func syncV7GitStateBranch(vaultPath, branch, remote, message string) (string, error) {
-	repoRoot := filepath.Dir(vaultPath)
-	if err := exec.Command("git", "-C", repoRoot, "rev-parse", "--git-dir").Run(); err != nil {
-		return "", tuskerError(errorInvalidArg, "V7 state sync requires a Git repository", withPath(repoRoot))
-	}
-	remoteRef := ""
-	remoteRev := ""
-	hasRemoteRev := false
-	if remote != "" {
-		if err := fetchV7StateBranch(repoRoot, remote, branch); err != nil {
-			return "", err
-		}
-		remoteRef = "refs/remotes/" + remote + "/" + branch
-		remoteRev, hasRemoteRev = gitRevParse(repoRoot, remoteRef)
-	}
-	files, err := v7StateFiles(vaultPath)
-	if err != nil {
-		return "", err
-	}
-	tree, err := buildV7GitTree(repoRoot, files)
-	if err != nil {
-		return "", err
-	}
-	ref := "refs/heads/" + branch
-	oldRev, hasOld := gitRevParse(repoRoot, ref)
-	parentRev := oldRev
-	hasParent := hasOld
-	if hasRemoteRev {
-		parentRev = remoteRev
-		hasParent = true
-	}
-	commitArgs := []string{"-C", repoRoot, "commit-tree", tree, "-m", fallback(message, "tusker state sync")}
-	if hasParent {
-		commitArgs = append(commitArgs, "-p", parentRev)
-	}
-	commitOut, err := exec.Command("git", commitArgs...).Output()
-	if err != nil {
-		return "", err
-	}
-	commit := strings.TrimSpace(string(commitOut))
-	updateArgs := []string{"-C", repoRoot, "update-ref", ref, commit}
-	if hasOld {
-		updateArgs = append(updateArgs, oldRev)
-	}
-	if out, err := exec.Command("git", updateArgs...).CombinedOutput(); err != nil {
-		return "", tuskerError(errorInvalidTransition, "failed to update "+ref+": "+strings.TrimSpace(string(out)))
-	}
-	if remote != "" {
-		if err := pushV7StateBranch(repoRoot, remote, branch, commit, remoteRev, hasRemoteRev); err != nil {
-			return "", err
-		}
-	}
-	return commit, nil
-}
-
-func importV7GitStateBranch(vaultPath, branch, remote string) (int, error) {
-	repoRoot := filepath.Dir(vaultPath)
-	ref := branch
-	if remote != "" {
-		if err := fetchV7StateBranch(repoRoot, remote, branch); err != nil {
-			return 0, err
-		}
-		ref = "refs/remotes/" + remote + "/" + branch
-	}
-	filesOut, err := exec.Command("git", "-C", repoRoot, "ls-tree", "-r", "--name-only", ref, "--", "leases").Output()
-	if err != nil {
-		return 0, err
-	}
-	count := 0
-	for _, rel := range strings.Split(strings.TrimSpace(string(filesOut)), "\n") {
-		rel = strings.TrimSpace(rel)
-		if rel == "" || !strings.HasPrefix(rel, "leases/") || !strings.HasSuffix(rel, ".json") {
-			continue
-		}
-		raw, err := exec.Command("git", "-C", repoRoot, "show", ref+":"+rel).Output()
-		if err != nil {
-			return count, err
-		}
-		taskID := strings.TrimSuffix(filepath.Base(rel), ".json")
-		if err := writeText(filepath.Join(v7LeaseDir(vaultPath), taskID+".json"), string(raw)); err != nil {
-			return count, err
-		}
-		count++
-	}
-	return count, nil
-}
-
-func fetchV7StateBranch(repoRoot, remote, branch string) error {
-	refspec := fmt.Sprintf("refs/heads/%s:refs/remotes/%s/%s", branch, remote, branch)
-	if out, err := exec.Command("git", "-C", repoRoot, "fetch", "--quiet", remote, refspec).CombinedOutput(); err != nil {
-		trimmed := strings.TrimSpace(string(out))
-		if strings.Contains(trimmed, "couldn't find remote ref") || strings.Contains(trimmed, "could not find remote ref") {
-			return nil
-		}
-		return tuskerError(errorInvalidTransition, "failed to fetch "+remote+"/"+branch+": "+trimmed)
-	}
-	return nil
-}
-
-func pushV7StateBranch(repoRoot, remote, branch, commit, oldRemoteRev string, hasOldRemote bool) error {
-	args := []string{"-C", repoRoot, "push", remote, commit + ":refs/heads/" + branch}
-	if hasOldRemote {
-		args = append(args, "--force-with-lease=refs/heads/"+branch+":"+oldRemoteRev)
-	}
-	if out, err := exec.Command("git", args...).CombinedOutput(); err != nil {
-		return tuskerError(errorInvalidTransition, "failed to push "+remote+"/"+branch+": "+strings.TrimSpace(string(out)))
-	}
-	return nil
-}
-
 type v7GitTreeNode struct {
 	Files map[string]string
 	Dirs  map[string]*v7GitTreeNode
-}
-
-func buildV7GitTree(repoRoot string, files []v7StateFile) (string, error) {
-	root := &v7GitTreeNode{Files: map[string]string{}, Dirs: map[string]*v7GitTreeNode{}}
-	for _, file := range files {
-		parts := strings.Split(filepath.ToSlash(file.Path), "/")
-		node := root
-		for _, part := range parts[:len(parts)-1] {
-			if node.Dirs[part] == nil {
-				node.Dirs[part] = &v7GitTreeNode{Files: map[string]string{}, Dirs: map[string]*v7GitTreeNode{}}
-			}
-			node = node.Dirs[part]
-		}
-		blob, err := gitHashObject(repoRoot, file.Content)
-		if err != nil {
-			return "", err
-		}
-		node.Files[parts[len(parts)-1]] = blob
-	}
-	return writeV7GitTree(repoRoot, root)
-}
-
-func writeV7GitTree(repoRoot string, node *v7GitTreeNode) (string, error) {
-	var names []string
-	for name := range node.Dirs {
-		names = append(names, name)
-	}
-	for name := range node.Files {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-	var input strings.Builder
-	for _, name := range names {
-		if dir, ok := node.Dirs[name]; ok {
-			tree, err := writeV7GitTree(repoRoot, dir)
-			if err != nil {
-				return "", err
-			}
-			fmt.Fprintf(&input, "040000 tree %s\t%s\n", tree, name)
-			continue
-		}
-		fmt.Fprintf(&input, "100644 blob %s\t%s\n", node.Files[name], name)
-	}
-	out, err := gitCommandInput(repoRoot, input.String(), "mktree")
-	if err != nil {
-		return "", err
-	}
-	return strings.TrimSpace(out), nil
-}
-
-func gitHashObject(repoRoot, content string) (string, error) {
-	out, err := gitCommandInput(repoRoot, content, "hash-object", "-w", "--stdin")
-	if err != nil {
-		return "", err
-	}
-	return strings.TrimSpace(out), nil
 }
 
 func gitCommandInput(repoRoot, input string, args ...string) (string, error) {
@@ -3980,19 +3459,6 @@ func nextV7AttemptSequence(vaultPath, taskID string) int {
 	return maxSeq + 1
 }
 
-func latestV7AttemptID(vaultPath, taskID string) (string, error) {
-	idx, err := loadV7Index(vaultPath)
-	if err != nil {
-		return "", err
-	}
-	attempts := idx.Attempts[taskID]
-	if len(attempts) == 0 {
-		return "", v7MissingAttemptError(taskID)
-	}
-	sort.Slice(attempts, func(i, j int) bool { return stringField(attempts[i].Data, "id") < stringField(attempts[j].Data, "id") })
-	return stringField(attempts[len(attempts)-1].Data, "id"), nil
-}
-
 func sortedV7Tasks(idx v7Index) []Note {
 	var tasks []Note
 	for _, task := range idx.Tasks {
@@ -4124,10 +3590,6 @@ func v7TaskDispatchBlockersScoped(vaultPath string, task Note, includeAuthorizat
 	return v7TaskDispatchBlockersScopedWithSnapshot(vaultPath, task, includeAuthorizationState, includeWaveScope, triggerStates, nil, nil)
 }
 
-func v7TaskDispatchBlockersScopedWithIndex(vaultPath string, task Note, includeAuthorizationState, includeWaveScope bool, triggerStates []string, idx v7Index) []string {
-	return v7TaskDispatchBlockersScopedWithSnapshot(vaultPath, task, includeAuthorizationState, includeWaveScope, triggerStates, &idx, nil)
-}
-
 func v7TaskDispatchBlockersScopedWithSnapshot(vaultPath string, task Note, includeAuthorizationState, includeWaveScope bool, triggerStates []string, snapshot *v7Index, material *waveMaterialReadContext) []string {
 	if stringField(task.Data, "execution_mode") == "batch" {
 		return []string{"coordinator batch task; use tusker start " + stringField(task.Data, "batch_id")}
@@ -4189,12 +3651,6 @@ func v7TaskDispatchBlockersScopedWithSnapshot(vaultPath string, task Note, inclu
 	}
 	if bad := v7MalformedVerificationRows(task.Body); len(bad) > 0 {
 		reasons = append(reasons, v7MalformedVerificationReason(bad))
-	}
-	mode := strings.ToLower(strings.TrimSpace(stringField(task.Data, "proof_mode")))
-	if mode == "" {
-		reasons = append(reasons, "proof_mode missing")
-	} else if mode != "none" && len(normalizeList(task.Data["proof_required"])) == 0 {
-		reasons = append(reasons, "proof_required missing")
 	}
 	for _, warning := range v7PacketDomainRouteWarnings(vaultPath, task) {
 		reasons = append(reasons, warning)
@@ -4291,14 +3747,6 @@ func pickV7Next(vaultPath, epic, owner string) (Note, bool) {
 		return task, true
 	}
 	return Note{}, false
-}
-
-func validateV7DispatchableTasks(vaultPath string) []Issue {
-	idx, err := loadV7Index(vaultPath)
-	if err != nil {
-		return []Issue{issue("DISPATCHABLE_INDEX_FAILED", err.Error(), "", "", nil)}
-	}
-	return validateV7DispatchableTasksWithIndex(vaultPath, idx)
 }
 
 func validateV7DispatchableTasksWithIndex(vaultPath string, idx v7Index) []Issue {
@@ -4669,10 +4117,6 @@ func effectiveV7Kind(data map[string]any) string {
 
 func v7EpicFromTaskID(id string) string {
 	return v7schema.EpicFromTaskID(id)
-}
-
-func v7AcceptanceCount(body string) int {
-	return v7schema.AcceptanceCount(body)
 }
 
 func v7MaybeCodeBlock(value string) string {

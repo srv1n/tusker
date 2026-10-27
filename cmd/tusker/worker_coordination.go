@@ -1116,26 +1116,6 @@ func (s *RuntimeStore) listWorkerDeliveries(identity WorkerAttemptIdentity) ([]W
 	return scanWorkerDeliveries(rows)
 }
 
-func (s *RuntimeStore) workerPendingDeliveries(identity WorkerAttemptIdentity, states ...string) ([]WorkerDelivery, error) {
-	if len(states) == 0 {
-		return nil, nil
-	}
-	placeholders := make([]string, len(states))
-	args := []any{identity.ProjectID, identity.TaskID, identity.WorkRevision, identity.AttemptID, identity.AttemptGeneration, identity.Provider, identity.NativeSessionID}
-	for i, state := range states {
-		placeholders[i] = "?"
-		args = append(args, state)
-	}
-	rows, err := s.query(`SELECT delivery_id, idempotency_key, project_id, task_id, work_revision, attempt_id, attempt_generation, provider, native_session_id,
-		kind, body, state, stored_at, provider_accepted_at, worker_activity_observed_at, correlated_reply_event_id, correlated_reply_at, decision_applied_at, provider_receipt_json, last_error
-		FROM worker_deliveries WHERE project_id = ? AND task_id = ? AND work_revision = ? AND attempt_id = ? AND attempt_generation = ? AND provider = ? AND native_session_id = ? AND state IN (`+strings.Join(placeholders, ",")+`) ORDER BY stored_at, delivery_id`, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	return scanWorkerDeliveries(rows)
-}
-
 func scanWorkerDeliveries(rows *sql.Rows) ([]WorkerDelivery, error) {
 	var deliveries []WorkerDelivery
 	for rows.Next() {
@@ -1422,17 +1402,4 @@ func (s *RuntimeStore) WorkerProviderQualifications() ([]WorkerProviderQualifica
 		qualifications = append(qualifications, q)
 	}
 	return qualifications, rows.Err()
-}
-
-func (s *RuntimeStore) workerProviderQualification(provider string) (WorkerProviderQualification, bool, error) {
-	qualifications, err := s.WorkerProviderQualifications()
-	if err != nil {
-		return WorkerProviderQualification{}, false, err
-	}
-	for _, q := range qualifications {
-		if q.Provider == provider {
-			return q, true, nil
-		}
-	}
-	return WorkerProviderQualification{}, false, nil
 }

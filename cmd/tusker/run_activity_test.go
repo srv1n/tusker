@@ -217,18 +217,6 @@ func TestRunActivityCLIErrors(t *testing.T) {
 	}
 }
 
-func TestRunActivityTailOversizedLine(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "events.jsonl")
-	data := `{"type":"result","result":"earlier"}` + "\n" + `{"type":"item.completed","item":{"type":"agent_message","text":"` + strings.Repeat("x", 3<<20) + `"}}` + "\n"
-	if err := os.WriteFile(path, []byte(data), 0600); err != nil {
-		t.Fatal(err)
-	}
-	records := runActivityTail(path)
-	if len(records) != 2 || records[0]["type"] != "result" || records[1]["kind"] != "truncated" {
-		t.Fatalf("oversized tail = %#v", records)
-	}
-}
-
 func TestRunActivityRedaction(t *testing.T) {
 	text := "AWS_SECRET_ACCESS_KEY=abc123 https://u:p@host/x -----BEGIN RSA PRIVATE KEY-----\nabc\n-----END RSA PRIVATE KEY----- eyJhbGci.eyJzdWI.sig tokenizer"
 	redacted := runActivityText(text)

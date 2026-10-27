@@ -91,42 +91,6 @@ func TestV7WorkStreamsValidationWarnsOnUnknownWorkIDs(t *testing.T) {
 	}
 }
 
-func TestV7SpecRefsSurfaceInCapsulePacketAndAutomationPlan(t *testing.T) {
-	vault := v7TraceabilityTestVault(t)
-	writeTraceabilitySpec(t, vault, ".tusker/specs/linked.md", "---\nsubject: linked-spec\npart_of: overview\n---\n# Linked spec\n")
-	mustV7Proof(t, Args{"vault": vault, "quiet": "true", "epic": "APP", "title": "Trace decision", "decision": "Use linked canon."}, newV7Decision)
-	mustV7Proof(t, Args{"vault": vault, "quiet": "true", "epic": "APP", "title": "Linked task", "spec-refs": ".tusker/specs/linked.md,APP-D-0001", "owned-paths": "src"}, newV7Task)
-
-	capsule := captureStdout(t, func() {
-		if err := showCmd(Args{"vault": vault, "_pos0": "APP-T-0001", "capsule": "true"}); err != nil {
-			t.Fatal(err)
-		}
-	})
-	assertContainsIndexTest(t, capsule, "Read next spec refs")
-	assertContainsIndexTest(t, capsule, ".tusker/specs/linked.md")
-	assertContainsIndexTest(t, capsule, "APP-D-0001")
-
-	packet := captureStdout(t, func() {
-		if err := packetV7Cmd(Args{"vault": vault, "id": "APP-T-0001", "for": "agent", "force": "true"}); err != nil {
-			t.Fatal(err)
-		}
-	})
-	assertContainsIndexTest(t, packet, "## Governing specs / decisions")
-	assertContainsIndexTest(t, packet, "Read these governing specs/decisions before implementation")
-	assertContainsIndexTest(t, packet, ".tusker/specs/linked.md")
-	assertContainsIndexTest(t, packet, "APP-D-0001")
-	assertContainsIndexTest(t, packet, ".tusker/work/decisions/APP-D-0001.md")
-
-	taskData, taskBody, err := parseFrontmatterMustRead(filepath.Join(vault, "work", "tasks", "APP-T-0001.md"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	reads := automationPlanRequiredReads(vault, Note{Data: taskData, Body: taskBody, RelativePath: "work/tasks/APP-T-0001.md"})
-	if !containsString(reads, ".tusker/specs/linked.md") || !containsString(reads, ".tusker/work/decisions/APP-D-0001.md") {
-		t.Fatalf("expected spec refs in automation reads, got %#v", reads)
-	}
-}
-
 func v7TraceabilityTestVault(t *testing.T) string {
 	t.Helper()
 	repo := t.TempDir()

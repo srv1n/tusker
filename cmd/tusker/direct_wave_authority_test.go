@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -173,42 +172,6 @@ func waveAuthorizationState(t *testing.T, vault, waveID string) map[string]any {
 		t.Fatal(err)
 	}
 	return waveAuthorizationProjection(vault, idx, idx.Waves[waveID])
-}
-
-func TestDirectRunQueuesTask(t *testing.T) {
-	vault, store, project := authorityFixture(t)
-	writePendingDirectTask(t, vault, "APP-T-0001", "", map[string]any{"readiness": "ready"})
-
-	if err := directRunCmd(Args{"vault": vault, "_pos0": "APP-T-0001", "quiet": "true"}); err != nil {
-		t.Fatal(err)
-	}
-	directive, err := store.RunDirective(project.ProjectID, "APP-T-0001")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if directive == nil || directive.State != "queued" || !strings.HasPrefix(directive.Actor, "operator:") {
-		t.Fatalf("directive=%#v", directive)
-	}
-}
-
-func TestDirectRunReopensTerminalRuntimeRow(t *testing.T) {
-	vault, store, project := authorityFixture(t)
-	writePendingDirectTask(t, vault, "APP-T-0001", "", map[string]any{"readiness": "ready"})
-	if err := directRunCmd(Args{"vault": vault, "_pos0": "APP-T-0001", "quiet": "true"}); err != nil {
-		t.Fatal(err)
-	}
-	note, err := resolveNote(vault, "APP-T-0001")
-	if err != nil {
-		t.Fatal(err)
-	}
-	run := RunStatus{ProjectID: project.ProjectID, RecordID: "APP-T-0001", Runner: string(RunnerCodexExec), Lane: runLaneExecute, LeaseState: string(LeaseStateReleased), AttemptOutcome: string(AttemptOutcomeAbandoned), AttemptCount: 3, Terminal: true, LastError: "old failure"}
-	reopened, changed, err := reopenTerminalRunForDirective(vault, store, note, run, time.Now().UTC())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !changed || reopened.Terminal || reopened.LeaseState != string(LeaseStateUnclaimed) || reopened.AttemptOutcome != string(AttemptOutcomeNone) || reopened.AttemptCount != 0 || reopened.LastError != "" {
-		t.Fatalf("reopened=%#v changed=%t", reopened, changed)
-	}
 }
 
 func TestDirectWaveRetryRedrivesFailedMembers(t *testing.T) {
@@ -1036,196 +999,6 @@ func TestDirectStartAuthorityBackgroundRequiresRegistration(t *testing.T) {
 	}
 }
 
-func TestDirectStartAuthorityInteractiveClaimsPlannedTask(t *testing.T) {
-	vault := v7DirectTestVault(t)
-	repoRoot := v7RepoRoot(vault)
-	if out, err := gitCombined(repoRoot, "init", "-b", "main"); err != nil {
-		t.Skipf("git init unavailable: %v %s", err, out)
-	}
-	if _, err := gitCombined(repoRoot, "-c", "user.email=test@example.com", "-c", "user.name=test", "commit", "--allow-empty", "-m", "init"); err != nil {
-		t.Skipf("git commit unavailable: %v", err)
-	}
-	stateRoot := filepath.Join(t.TempDir(), "state")
-	t.Setenv("TUSKER_STATE_ROOT", stateRoot)
-	t.Setenv("TUSKER_ATTEMPT_ID", "")
-	t.Setenv("CODEX_SESSION_ID", "native-session")
-	writeDirectTask(t, vault, "APP-T-0001", "", nil)
-	writeDirectTask(t, vault, "APP-T-0002", "", map[string]any{"dependencies": []any{"APP-T-0003:hard"}})
-	writeDirectTask(t, vault, "APP-T-0003", "", nil)
-	cwd, err := os.Getwd()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Chdir(repoRoot); err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = os.Chdir(cwd) }()
-	if err := taskStartCmd(Args{"vault": vault, "_pos0": "APP-T-0001", "mode": "interactive", "current-workspace": "true", "by": "agent:codex", "quiet": "true", "embedded": "true"}); err != nil {
-		t.Fatal(err)
-	}
-	store, err := OpenRuntimeStore(stateRoot)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer store.Close()
-	projectID, err := resolveV7ProjectID(vault)
-	if err != nil {
-		t.Fatal(err)
-	}
-	run, err := store.FindRunScoped(projectID, "APP-T-0001")
-	if err != nil || run == nil || run.LeaseState != string(LeaseStateClaimed) && run.LeaseState != string(LeaseStateRunning) {
-		t.Fatalf("run=%#v err=%v", run, err)
-	}
-	data, _, err := parseFrontmatterMustRead(filepath.Join(vault, "work", "tasks", "APP-T-0001.md"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if stringField(data, "status") != "backlog" || stringField(data, "readiness") != "held" {
-		t.Fatal("interactive claim persisted a lifecycle edit")
-	}
-	// Interactive Start is allowed without a registered project. Register and
-	// enable this fixture only now so PollOnce reconciles the claim.
-	if _, err := setProjectLocalConfigWithReadback(vault, "automation.enabled", true); err != nil {
-		t.Fatal(err)
-	}
-	project := newRegisteredProject(repoRoot, vault)
-	project.ProjectID, project.Enabled, project.Health = projectID, true, projectHealthHealthy
-	if err := store.UpsertProject(project); err != nil {
-		t.Fatal(err)
-	}
-	task, err := resolveV7Note(vault, "APP-T-0001", "task")
-	if err != nil {
-		t.Fatal(err)
-	}
-	auth, err := store.LatestRunAuthorization(projectID, "APP-T-0001")
-	if err != nil || auth == nil {
-		t.Fatalf("interactive authorization missing: %#v err=%v", auth, err)
-	}
-	if !activeInteractiveBacklogClaim(store, vault, task, *run, time.Now().UTC()) {
-		t.Fatalf("fresh explicit claim failed continuity: run=%#v auth=%#v task_contract=%q task_rev=%q", run, auth, directWaveTaskContract(task), stringField(task.Data, "state_rev"))
-	}
-	frontmatter, err := listOperationalNotesFrontmatter(vault)
-	if err != nil {
-		t.Fatal(err)
-	}
-	foundFrontmatter := false
-	var staleHeader Note
-	for _, candidate := range frontmatter {
-		if stringField(candidate.Data, "id") != "APP-T-0001" {
-			continue
-		}
-		foundFrontmatter = true
-		staleHeader = candidate
-		if !activeInteractiveBacklogClaim(store, vault, candidate, *run, time.Now().UTC()) {
-			t.Fatal("frontmatter-only sentinel note lost a valid interactive claim")
-		}
-	}
-	if !foundFrontmatter {
-		t.Fatal("sentinel fixture did not load the task")
-	}
-	rewriteTaskFile(t, vault, "APP-T-0001", func(data map[string]any, body string) (map[string]any, string) {
-		data["status"] = "done"
-		return data, body
-	})
-	if activeInteractiveBacklogClaim(store, vault, staleHeader, *run, time.Now().UTC()) {
-		t.Fatal("stale backlog header concealed a newly terminal task")
-	}
-	rewriteTaskFile(t, vault, "APP-T-0001", func(data map[string]any, body string) (map[string]any, string) {
-		data["status"] = "backlog"
-		return data, body
-	})
-	daemon, err := NewDaemon(stateRoot)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer daemon.Close()
-	if err := daemon.PollOnce(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-	run, err = daemon.store.FindRunScoped(projectID, "APP-T-0001")
-	if err != nil || run == nil || run.Terminal || run.LeaseOwner != "agent:codex" || run.ActiveAttemptID == "" {
-		t.Fatalf("daemon retired an authorized interactive backlog claim: run=%#v err=%v", run, err)
-	}
-	if circuit, err := daemon.store.ReadInvariantCircuitStatus(); err != nil || circuit.Open || !containsString(circuit.Checks, invariantCheckHeldLeaseDispatchEligible) {
-		t.Fatalf("daemon did not evaluate valid interactive claim without opening the invariant circuit: %#v err=%v", circuit, err)
-	}
-	if err := taskStartCmd(Args{"vault": vault, "_pos0": "APP-T-0002", "mode": "interactive", "current-workspace": "true", "by": "agent:codex", "quiet": "true", "embedded": "true"}); err == nil {
-		t.Fatal("dependency-blocked task claimed interactively")
-	}
-	stale := task
-	stale.Body += "\nChanged contract.\n"
-	if activeInteractiveBacklogClaim(daemon.store, vault, stale, *run, time.Now().UTC()) {
-		t.Fatal("drifted task material retained interactive authority")
-	}
-	updated := task
-	updated.Data = cloneNoteData(task.Data)
-	updated.Body += "\nCanonically updated contract.\n"
-	updated.Data["contract_fingerprint"] = directWaveTaskContract(updated)
-	updated.Data["state_rev"] = v7StateRev(updated.Data, updated.Body)
-	if activeInteractiveBacklogClaim(daemon.store, vault, updated, *run, time.Now().UTC()) {
-		t.Fatal("new valid contract reused the old interactive claim")
-	}
-	expired := *run
-	expired.LeaseExpiresAt = time.Now().Add(-time.Minute).UTC().Format(time.RFC3339)
-	if activeInteractiveBacklogClaim(daemon.store, vault, task, expired, time.Now().UTC()) {
-		t.Fatal("expired lease retained interactive authority")
-	}
-	if _, err := daemon.store.exec(`UPDATE run_authorizations SET source='devin', trigger=replace(trigger, 'source=codex', 'source=devin') WHERE project_id=? AND record_id=?`, projectID, "APP-T-0001"); err != nil {
-		t.Fatal(err)
-	}
-	if !activeInteractiveBacklogClaim(daemon.store, vault, task, *run, time.Now().UTC()) {
-		t.Fatal("trusted Devin interactive authority was rejected")
-	}
-	if _, err := daemon.store.exec(`UPDATE run_authorizations SET trigger=replace(trigger, ';contract=' || ?, '') WHERE project_id=? AND record_id=?`, directWaveTaskContract(task), projectID, "APP-T-0001"); err != nil {
-		t.Fatal(err)
-	}
-	if activeInteractiveBacklogClaim(daemon.store, vault, task, *run, time.Now().UTC()) {
-		t.Fatal("legacy authorization without a claim-time contract gained backlog continuity")
-	}
-	if _, err := daemon.store.exec(`UPDATE run_authorizations SET source='invalid' WHERE project_id=? AND record_id=?`, projectID, "APP-T-0001"); err != nil {
-		t.Fatal(err)
-	}
-	if activeInteractiveBacklogClaim(daemon.store, vault, task, *run, time.Now().UTC()) {
-		t.Fatal("revoked authorization retained interactive authority")
-	}
-	if err := daemon.PollOnce(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-	run, err = daemon.store.FindRunScoped(projectID, "APP-T-0001")
-	if err != nil || run == nil || !run.Terminal || run.LeaseOwner != "" {
-		t.Fatalf("unauthorized backlog claim was not retired: run=%#v err=%v", run, err)
-	}
-}
-
-func TestDirectStartAuthorityInteractiveBlockedByGateAndOwner(t *testing.T) {
-	vault, store, project := authorityFixture(t)
-	repoRoot := v7RepoRoot(vault)
-	if out, err := gitCombined(repoRoot, "init", "-b", "main"); err != nil {
-		t.Skipf("git init unavailable: %v %s", err, out)
-	}
-	if _, err := gitCombined(repoRoot, "-c", "user.email=test@example.com", "-c", "user.name=test", "commit", "--allow-empty", "-m", "init"); err != nil {
-		t.Skipf("git commit unavailable: %v", err)
-	}
-	t.Setenv("TUSKER_ATTEMPT_ID", "")
-	t.Setenv("CODEX_SESSION_ID", "native-session")
-	writeDirectTask(t, vault, "APP-T-0001", "", nil)
-	writeHumanGate(t, vault, "APP-G-0001", "APP-T-0001")
-	writeDirectTask(t, vault, "APP-T-0002", "", nil)
-	if err := store.UpsertRun(RunStatus{ProjectID: project.ProjectID, RecordID: "APP-T-0002", ItemID: "APP-T-0002", LeaseState: string(LeaseStateRunning), LeaseOwner: "agent:other", LeaseExpiresAt: time.Now().Add(time.Hour).UTC().Format(time.RFC3339)}); err != nil {
-		t.Fatal(err)
-	}
-	cwd, _ := os.Getwd()
-	if err := os.Chdir(repoRoot); err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = os.Chdir(cwd) }()
-	for _, id := range []string{"APP-T-0001", "APP-T-0002"} {
-		if err := taskStartCmd(Args{"vault": vault, "_pos0": id, "mode": "interactive", "current-workspace": "true", "by": "agent:codex", "quiet": "true", "embedded": "true"}); err == nil {
-			t.Fatalf("%s claimed despite gate/owner blocker", id)
-		}
-	}
-}
-
 func TestDirectWaveAuthoritySoftEdgeFrontierOrdering(t *testing.T) {
 	vault, store, project := authorityFixture(t)
 	writeDirectTask(t, vault, "APP-T-0001", "W-0001", nil)
@@ -1590,15 +1363,6 @@ func TestDirectWaveAuthorityAmendmentInvalidatesPassedVerification(t *testing.T)
 	rows := parseV7VerificationRows(body)
 	if len(rows) != 1 || rows[0].Result != "pending" || !strings.Contains(rows[0].Notes, "invalidated by task contract amendment") {
 		t.Fatalf("amendment retained passed proof: %#v", rows)
-	}
-}
-
-func TestDirectStartAuthorityInteractiveRequiresBy(t *testing.T) {
-	vault := v7DirectTestVault(t)
-	writeDirectTask(t, vault, "APP-T-0001", "", nil)
-	err := taskStartCmd(Args{"vault": vault, "_pos0": "APP-T-0001", "mode": "interactive", "current-workspace": "true", "quiet": "true"})
-	if err == nil || !strings.Contains(err.Error(), "--by") {
-		t.Fatalf("missing --by accepted: %v", err)
 	}
 }
 

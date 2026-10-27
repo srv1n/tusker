@@ -17,19 +17,3 @@ func TestStateRevCanonicalizesNilSlicesLikeSerializedYAML(t *testing.T) {
 		t.Fatal("StateRev should treat nil slices as serialized empty sequences")
 	}
 }
-
-func TestPureHelpers(t *testing.T) {
-	if !TaskIDPattern.MatchString("VSD-T-0011") {
-		t.Fatal("expected task ID pattern to match V7 task ID")
-	}
-	if EpicFromTaskID("VSD-T-0011") != "VSD" {
-		t.Fatal("expected epic acronym from task ID")
-	}
-	if NormalizeMutationMode("Single User-Local") != "single_user_local" {
-		t.Fatal("expected mutation mode normalization")
-	}
-	body := "# T\n\n## Acceptance\n\n| ID | Outcome | Proof |\n|---|---|---|\n| A1 | Move code | tests |\n- [ ] keep cli behavior\n\n## Other\n"
-	if AcceptanceCount(body) != 2 {
-		t.Fatalf("expected 2 acceptance items, got %d", AcceptanceCount(body))
-	}
-}

@@ -31,11 +31,6 @@ type skillInstallResult struct {
 	mode string
 }
 
-func syncRepoContract(args Args) error {
-	_, err := syncRepoContractWithReport(args)
-	return err
-}
-
 func syncRepoContractWithReport(args Args) ([]string, error) {
 	repoPath, err := requirePathArg(args, "repo")
 	if err != nil {
@@ -447,65 +442,6 @@ func isRepoLocalSkillDestination(destination, repoRoot string) bool {
 	return false
 }
 
-func skillSyncCmd(args Args) error {
-	if args.Bool("help") {
-		printSkillSyncHelp()
-		return nil
-	}
-	repo := strings.TrimSpace(args.String("repo"))
-	if repo == "" {
-		repo = "."
-	}
-	mode := strings.TrimSpace(args.String("mode"))
-	if mode == "" {
-		mode = skillInstallModeLink
-	}
-	sourceArg := firstNonEmpty(args.String("source"), os.Getenv("TUSKER_SKILL_SOURCE"))
-	source := skillSourceReport{Kind: "embedded", Path: "embedded://tusker/skills/tusker"}
-	if mode != skillInstallModeCopy || strings.TrimSpace(sourceArg) != "" {
-		source = classifySkillSyncSource(sourceArg, "")
-	}
-	if source.Kind != "canonical" && source.Kind != "embedded" {
-		return tuskerError(errorInvalidArg, "skill sync source is "+source.Kind+": "+source.Path,
-			withHint("Pass --source <canonical-tusker-checkout>; generated installs are outputs, not editable source."),
-			withContext(map[string]any{"source_kind": source.Kind, "source": source.Path}))
-	}
-	mode, err := normalizeSkillInstallMode(mode)
-	if err != nil {
-		return err
-	}
-	repoRoot, err := filepath.Abs(repo)
-	if err != nil {
-		return err
-	}
-	// Sync is deliberately narrower than install/update. In particular it must
-	// not upsert AGENTS/CLAUDE pointers or create repo feedback files: callers
-	// use it as the safe repair for exactly these generated package paths.
-	destinations := []string{
-		filepath.Join(repoRoot, ".agents", "skills", currentSkillInstallDir),
-		filepath.Join(repoRoot, ".claude", "skills", currentSkillInstallDir),
-	}
-	for _, destination := range destinations {
-		copySource := ""
-		if source.Kind == "canonical" {
-			copySource = source.Path
-		}
-		if err := installSkillPayloadWithModeFrom(destination, mode, copySource); err != nil {
-			return err
-		}
-	}
-	if args.Bool("json") {
-		emitJSON(map[string]any{"ok": true, "repo": repoRoot, "mode": mode, "source_kind": source.Kind, "source": source.Path, "skill_source_kind": source.Kind, "skill_source": source.Path, "installed": destinations, "scope": "managed Tusker skill packages only"})
-		return nil
-	}
-	if !args.Bool("quiet") {
-		for _, destination := range destinations {
-			fmt.Printf("Synced Tusker skill at %s (%s)\n", destination, mode)
-		}
-	}
-	return nil
-}
-
 func skillBundleCmd(args Args) error {
 	if args.Bool("help") {
 		printSkillBundleHelp()
@@ -833,26 +769,6 @@ Examples:
   tusker install --repo . --repo-only --skills-only --mode copy`)
 }
 
-func printSkillSyncHelp() {
-	fmt.Println(`Usage:
-  tusker install --repo-only --skills-only [--repo <path>] [--mode symlink|copy] [--source <checkout>] [--json]
-
-Purpose:
-  Refresh repo-local generated skill installs for local agents. Local sync
-  defaults to symlink mode so canonical skill source remains the source of
-  truth. The command reports canonical source provenance and rejects generated
-  install output or invalid paths as source. Use --source when running from
-  outside the Tusker checkout. Use --mode copy only when the repo must be
-  self-contained. Sync overwrites only the exact managed
-  .agents/.claude skills/tusker package targets; it never rewrites project
-  knowledge, repo instructions, secrets, unrelated skills, or plugins.
-
-Examples:
-  tusker install --repo-only --skills-only --repo .
-  tusker install --repo-only --skills-only --repo . --source ~/src/tusker
-  tusker install --repo-only --skills-only --repo . --mode copy`)
-}
-
 func printSkillBundleHelp() {
 	fmt.Println(`Usage:
   tusker skill bundle [--repo <path>] [--out <path>] [--dereference-symlinks] [--json]
@@ -865,14 +781,6 @@ Purpose:
 Examples:
   tusker skill bundle --repo .
   tusker skill bundle --repo . --out .tusker/_generated/skill-bundle`)
-}
-
-func printSyncRepoContractHelp() {
-	fmt.Println(`Usage:
-  tusker init --yes --with-contract --repo <path> [--vault <path>] [--force]
-
-Purpose:
-  Install or refresh repo-local agent workflow files and Tusker pointers.`)
 }
 
 func initCmd(args Args) error {

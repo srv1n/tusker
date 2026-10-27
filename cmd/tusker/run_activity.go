@@ -65,12 +65,6 @@ func activityContentText(raw json.RawMessage) string {
 	return strings.Join(texts, "\n")
 }
 
-// Read complete records backwards, within a bounded byte budget.
-func runActivityTail(path string) []map[string]any {
-	budget := int64(8 << 20)
-	return runActivityTailWithBudget(path, &budget, 200)
-}
-
 // The shared budget is reduced by bytes read, so a list of runs can bound its
 // total log IO as well as each tail's record count.
 func runActivityTailWithBudget(path string, byteBudget *int64, recordLimit int) []map[string]any {
@@ -326,4 +320,22 @@ func cliToolActivityID(value any) string {
 		return "cli:tool:" + id
 	}
 	return ""
+}
+
+func museStringField(record map[string]any, keys ...string) string {
+	for _, key := range keys {
+		if value, ok := record[key].(string); ok {
+			return value
+		}
+	}
+	return ""
+}
+
+func musePayloadText(record map[string]any) string {
+	if payload, ok := record["payload"].(map[string]any); ok {
+		if text := museStringField(payload, "text", "output", "message"); text != "" {
+			return text
+		}
+	}
+	return museStringField(record, "text", "output", "message")
 }

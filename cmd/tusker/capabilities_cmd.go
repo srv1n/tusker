@@ -11,8 +11,7 @@ import (
 )
 
 const (
-	capabilitiesSchema             = "tusker.capabilities/v1"
-	errorCapabilityContractInvalid = "CAPABILITY_CONTRACT_INVALID"
+	capabilitiesSchema = "tusker.capabilities/v1"
 )
 
 // capabilitiesManifest is the installed-binary contract for an orchestrator.
@@ -79,20 +78,6 @@ type capabilityCompatibilityMaterial struct {
 	OptionalCapabilities []capabilityAvailability `json:"optional_capabilities"`
 	Deprecations         []capabilityDeprecation  `json:"deprecations"`
 	Contract             capabilityCompatibility  `json:"contract"`
-}
-
-func capabilitiesCmd(args Args) error {
-	if len(args) != 1 || !args.Bool("json") {
-		return tuskerError(errorInvalidArg, "capabilities is read-only and requires --json")
-	}
-	info, _ := debugReadBuildInfo()
-	executable, _ := executablePath()
-	manifest, err := buildCapabilitiesManifest(info, executable)
-	if err != nil {
-		return tuskerError(errorCapabilityContractInvalid, "capabilities compatibility is unavailable: "+err.Error())
-	}
-	emitJSON(manifest)
-	return nil
 }
 
 // Variables keep the command independently testable without relying on the
@@ -196,8 +181,4 @@ func sortCapabilitiesManifest(manifest *capabilitiesManifest) {
 		return manifest.OptionalCapabilities[i].Capability < manifest.OptionalCapabilities[j].Capability
 	})
 	sort.Slice(manifest.Deprecations, func(i, j int) bool { return manifest.Deprecations[i].Command < manifest.Deprecations[j].Command })
-}
-
-func printCapabilitiesHelp() {
-	fmt.Println("Usage: tusker version --json\n\nPrint the version plus the versioned installed-binary capability manifest under \"capabilities\". This query does not mutate state.")
 }

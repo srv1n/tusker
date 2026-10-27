@@ -60,11 +60,6 @@ var showTaskViews = []showView{
 	{"closeout", run0(closeoutV7StatusCmd)},
 }
 
-func showCmd(args Args) error {
-	_, err := showRun(args)
-	return err
-}
-
 // showRun is the `tusker show` entry point. It returns an exit code so
 // `--why` keeps doctor's 0/1/2 contract.
 func showRun(args Args) (int, error) {

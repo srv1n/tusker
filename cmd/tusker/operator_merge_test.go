@@ -16,7 +16,6 @@ func TestOperatorMergeRejectsConflictingFlags(t *testing.T) {
 	t.Setenv("TUSKER_STATE_ROOT", t.TempDir())
 	cases := map[string]func() error{
 		"daemon bogus":            func() error { return daemonCmd(Args{"_pos0": "bogus"}) },
-		"projects bogus":          func() error { return projectsCmd(Args{"_pos0": "bogus"}) },
 		"automation bogus":        func() error { return automationCmd(Args{"_pos0": "bogus"}) },
 		"models bogus":            func() error { return modelsRoute(Args{"_pos0": "bogus"}) },
 		"projects set on+off":     func() error { return projectsSetCmd(Args{"_pos0": "app", "on": "true", "off": "true"}) },

@@ -45,6 +45,9 @@ func docsStatusCmd(args Args) error {
 	if err != nil {
 		return err
 	}
+	if args.Bool("unbuilt") {
+		return docsUnbuiltCmd(vaultPath)
+	}
 	result, err := docgraph.DocsFreshness(v7RepoRoot(vaultPath))
 	if err != nil {
 		return err
@@ -104,6 +107,30 @@ func docsStatusCmd(args Args) error {
 			return afterResultEmitted(err)
 		}
 		return err
+	}
+	return nil
+}
+
+// docsUnbuiltCmd lists drift/partial decisions with their open owners so
+// decided-but-unbuilt work stays visible.
+func docsUnbuiltCmd(vaultPath string) error {
+	notes, err := listAllNotes(vaultPath)
+	if err != nil {
+		return err
+	}
+	unbuilt, err := v7UnbuiltDecisions(vaultPath, notes)
+	if err != nil {
+		return err
+	}
+	for _, item := range unbuilt {
+		age, owners := "age unknown", "NONE"
+		if item.AgeDays >= 0 {
+			age = fmt.Sprintf("%dd", item.AgeDays)
+		}
+		if len(item.Owners) > 0 {
+			owners = strings.Join(item.Owners, ", ")
+		}
+		fmt.Printf("%s  %s  owners: %s\n", item.Document.Path, age, owners)
 	}
 	return nil
 }

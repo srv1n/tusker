@@ -82,31 +82,6 @@ func saveWorkspaceVaultConfig(cfg WorkspaceVaultConfig) error {
 	return writeText(workspaceConfigPath(), string(raw))
 }
 
-func vaultSetCmd(args Args) error {
-	path, err := workspaceVaultPathArg(args, "path")
-	if err != nil {
-		return err
-	}
-	if err := ensureDir(path); err != nil {
-		return err
-	}
-	cfg, err := loadWorkspaceVaultConfig()
-	if err != nil {
-		return err
-	}
-	cfg.ObsidianVault = path
-	cfg.refreshMountPaths()
-	if err := saveWorkspaceVaultConfig(cfg); err != nil {
-		return err
-	}
-	if args.Bool("json") {
-		emitJSON(map[string]any{"ok": true, "obsidian_vault": path, "config": workspaceConfigPath()})
-		return nil
-	}
-	fmt.Printf("Obsidian vault set to %s\n", path)
-	return nil
-}
-
 func vaultStatusCmd(args Args) error {
 	cfg, err := loadWorkspaceVaultConfig()
 	if err != nil {

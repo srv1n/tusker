@@ -196,6 +196,13 @@ func StampDocumentAt(repoRoot, subject, date, commit string) (string, error) {
 			if err != nil {
 				return "", err
 			}
+			// Verifying a scoped decision confirms it is built, so it no longer
+			// counts as unbuilt drift.
+			if doc.Kind == KindDecision && len(doc.Describes) > 0 {
+				if updated, err = setFrontmatterKey(updated, "code_conformance", "matches"); err != nil {
+					return "", err
+				}
+			}
 			if err := writeDocsMapArtifact(root, doc.Path, []byte(updated)); err != nil {
 				return "", err
 			}
@@ -276,6 +283,12 @@ func isGitRepo(repoRoot string) bool {
 }
 
 func stampFrontmatter(content, date string) (string, error) {
+	return setFrontmatterKey(content, "last_verified", date)
+}
+
+// setFrontmatterKey replaces a top-level front matter key, or appends it when
+// absent.
+func setFrontmatterKey(content, key, value string) (string, error) {
 	content = strings.ReplaceAll(content, "\r\n", "\n")
 	if !strings.HasPrefix(content, "---\n") {
 		return "", &ParseError{Code: "DOC_HEADER_MISSING", Message: "missing YAML front matter (expected an opening --- line)"}
@@ -285,13 +298,12 @@ func stampFrontmatter(content, date string) (string, error) {
 		line := strings.TrimSuffix(lines[i], "\n")
 		if strings.TrimSpace(line) == "---" {
 			for j := 1; j < i; j++ {
-				key := strings.TrimSpace(strings.TrimSuffix(lines[j], "\n"))
-				if strings.HasPrefix(key, "last_verified:") {
-					lines[j] = "last_verified: " + date + "\n"
+				if strings.HasPrefix(strings.TrimSuffix(lines[j], "\n"), key+":") {
+					lines[j] = key + ": " + value + "\n"
 					return strings.Join(lines, ""), nil
 				}
 			}
-			lines = append(lines[:i], append([]string{"last_verified: " + date + "\n"}, lines[i:]...)...)
+			lines = append(lines[:i], append([]string{key + ": " + value + "\n"}, lines[i:]...)...)
 			return strings.Join(lines, ""), nil
 		}
 	}

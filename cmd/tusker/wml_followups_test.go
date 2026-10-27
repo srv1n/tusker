@@ -3,44 +3,7 @@ package main
 import (
 	"strings"
 	"testing"
-	"time"
 )
-
-// F1: stop --all records an operator stop on the run whose agent it killed,
-// so a restarted daemon treats it as stopped, not crashed.
-func TestStopAllMarksRunsOperatorStopped(t *testing.T) {
-	root := t.TempDir()
-	t.Setenv("TUSKER_STATE_ROOT", root)
-	store, err := OpenRuntimeStore(root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer store.Close()
-
-	agent := startJanitorTestGroup(t)
-	start, _ := processStartTime(agent.pid)
-	run := RunStatus{ProjectID: "app", RecordID: "APP-T-0001", ItemID: "APP-T-0001", Lane: runLaneExecute,
-		ActiveAttemptID: "att-1", LeaseOwner: "att-1", LeaseGeneration: 1, LeaseState: string(LeaseStateRunning),
-		ProcessPID: agent.pid, ProcessPGID: agent.pid, ProcessStartedAt: start, LastEventAt: time.Now().UTC().Format(time.RFC3339Nano)}
-	if err := store.UpsertRun(run); err != nil {
-		t.Fatal(err)
-	}
-	recordJanitorTestRow(t, store, "att-1", processKindAgentSession, agent, "", currentProcessStarter())
-
-	if err := stopCmd(Args{"all": "true", "json": "true"}); err != nil {
-		t.Fatal(err)
-	}
-	if !agent.stopped(3 * time.Second) {
-		t.Fatal("agent group still running after stop --all")
-	}
-	intent, err := loadRunSessionControlIntent(store, "app", "APP-T-0001")
-	if err != nil || intent == nil || intent.Action != runSessionControlStop || intent.LeaseGeneration != 1 {
-		t.Fatalf("stop intent = %+v, %v; want an operator stop for generation 1", intent, err)
-	}
-	if got := serveProcessStopReasons[endReasonOperatorStoppedAll]; got == "" {
-		t.Fatal("operator_stopped_all has no Serve label")
-	}
-}
 
 // F2: a changes_requested result reviewed against an older task revision is
 // not applied again; the task waits in review for its new review.

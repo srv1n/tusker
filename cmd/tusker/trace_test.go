@@ -135,46 +135,6 @@ func TestTraceCLIListShowEmptyAttempt(t *testing.T) {
 	}
 }
 
-func TestTraceReplayMock(t *testing.T) {
-	vault := filepath.Join(t.TempDir(), ".tusker")
-	writeReplayTraceFixture(t, vault, []TraceRecord{
-		replayTraceRecord("trace-replay-model", "turn-1", "model", "", `{
-			"expected_transitions":[{"type":"lease_change","subject":"APP-T-0001","from":"ready","to":"review"}],
-			"state_transitions":[{"type":"lease_change","subject":"APP-T-0001","from":"ready","to":"review"}],
-			"text":"model text is not the comparison target"
-		}`),
-		replayTraceRecord("trace-replay-tool", "tool-1", "tool", `{"command":"printf should-not-run"}`, `{
-			"expected_transitions":[{"type":"file_touch_set","files":["cmd/tusker/trace.go","cmd/tusker/trace_test.go"]}],
-			"state_transitions":[{"type":"file_touch_set","files":["cmd/tusker/trace_test.go","cmd/tusker/trace.go"]}]
-		}`),
-	})
-
-	report, err := ReplayTrace(context.Background(), TraceReplayOptions{
-		VaultPath: vault,
-		TraceID:   "trace-replay-model",
-		Mode:      traceReplayModeMock,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !report.Passed {
-		t.Fatalf("expected mock replay pass, got %#v", report)
-	}
-	assertEqual(t, 0, report.ModelCalls, "mock model calls")
-	assertEqual(t, 0, report.LiveToolCalls, "mock live tool calls")
-	assertEqual(t, 0, report.NetworkCalls, "mock network calls")
-	assertEqual(t, 2, len(report.ActualTransitions), "mock transition count")
-
-	output := captureStdout(t, func() {
-		if err := traceReplayCmd(Args{"vault": vault, "id": "trace-replay-model", "mode": traceReplayModeMock}); err != nil {
-			t.Fatal(err)
-		}
-	})
-	if !strings.Contains(output, "trace replay trace-replay-model mode=mock PASS") {
-		t.Fatalf("trace replay CLI did not report PASS:\n%s", output)
-	}
-}
-
 func TestTraceReplayLiveTools(t *testing.T) {
 	vault := filepath.Join(t.TempDir(), ".tusker")
 	writeReplayTraceFixture(t, vault, []TraceRecord{
@@ -456,33 +416,6 @@ func TestReplayRefusesTruncatedTraceWithoutSentinel(t *testing.T) {
 	}
 	if !strings.Contains(tuskerErr.Message, "recording ends mid-attempt") {
 		t.Fatalf("expected a clear mid-attempt message, got %q", tuskerErr.Message)
-	}
-}
-
-func TestReplayReportsZeroModelCalls(t *testing.T) {
-	vault := filepath.Join(t.TempDir(), ".tusker")
-	writeReplayTraceFixture(t, vault, []TraceRecord{
-		replayTraceRecord("trace-zero-model", "turn-1", "model", "", `{"state_transitions":[]}`),
-		replayTraceSentinel(),
-	})
-
-	report, err := ReplayForAdjudication(context.Background(), TraceReplayOptions{
-		VaultPath: vault,
-		TraceID:   "trace-zero-model",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	assertEqual(t, 0, report.ModelCalls, "adjudication model calls")
-	assertEqual(t, 0, report.NetworkCalls, "adjudication network calls")
-
-	output := captureStdout(t, func() {
-		if err := traceReplayCmd(Args{"vault": vault, "id": "trace-zero-model", "adjudicate": "true"}); err != nil {
-			t.Fatal(err)
-		}
-	})
-	if !strings.Contains(output, "adjudication: replayed from recording, 0 new model calls") {
-		t.Fatalf("adjudication replay did not plainly report zero model calls:\n%s", output)
 	}
 }
 

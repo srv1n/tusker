@@ -260,18 +260,6 @@ func TestFeedbackValidationIgnoresAgentGuidanceMigrationDrafts(t *testing.T) {
 	}
 }
 
-func TestSyncRepoContractCreatesFeedbackReadmeAtExplicitVault(t *testing.T) {
-	repo := filepath.Join(t.TempDir(), "repo")
-	customVault := filepath.Join(t.TempDir(), "custom-vault")
-	if err := syncRepoContract(Args{"repo": repo, "vault": customVault, "force": "true"}); err != nil {
-		t.Fatal(err)
-	}
-	assertExists(t, filepath.Join(customVault, "feedback", "agents", "README.md"))
-	if fileExists(filepath.Join(repo, "tusker", "feedback", "agents", "README.md")) {
-		t.Fatal("sync-repo-contract ignored --vault and created feedback README in repo default vault")
-	}
-}
-
 func TestEnsureFeedbackReadmeForRepoIsIdempotent(t *testing.T) {
 	root := t.TempDir()
 	for _, tc := range []struct {

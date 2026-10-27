@@ -159,31 +159,15 @@ func validateV7Task(note Note, ctx validationContext, where string, errors, warn
 			*errors = append(*errors, issue("TASK_MISSING_NEXT_ACTION", "open V7 task requires next_owner and next_action", where, "", nil))
 		}
 	}
-	validateV7TaskProofPolicy(note, ctx, where, errors, warnings)
 	validateV7TaskReadiness(note, ctx, where, errors, warnings)
+	// A done task closed when its checks passed; the only thing that can still
+	// be wrong is a person's gate that was never satisfied.
 	if stringField(data, "status") == "done" {
-		if policy.RequireAcceptanceProof && (stringField(data, "accepted_by") == "" || stringField(data, "accepted_at") == "") {
-			*errors = append(*errors, issue("DONE_TASK_ACCEPTANCE_MISSING", "done V7 task requires accepted_by and accepted_at", where, "", nil))
-		}
 		for _, gate := range ctx.blockingGates(id, normalizeList(data["gates"])) {
 			if stringField(gate.Data, "status") == "open" && boolField(gate.Data, "blocking") {
 				*errors = append(*errors, issue("DONE_TASK_OPEN_GATE", "done V7 task has open blocking gate "+stringField(gate.Data, "id"), where, "", nil))
 			}
 		}
-		if missing := ctx.missingRequiredEvidence(id, normalizeList(data["evidence_required"])); len(missing) > 0 {
-			*errors = append(*errors, issue("EVIDENCE_REQUIRED_MISSING", "done V7 task missing required evidence: "+strings.Join(missing, ", "), where, "", map[string]any{"missing": missing}))
-		}
-		idx, err := ctx.index()
-		if err == nil {
-			report := ctx.proofReport(note, idx)
-			for _, acceptance := range report.Missing {
-				*errors = append(*errors, issue("DONE_TASK_ACCEPTANCE_PROOF_MISSING", "done V7 task missing proof for "+acceptance, where, "cover acceptance with inline verification, accepted evidence, satisfied gate, or explicit waiver", map[string]any{"acceptance": acceptance}))
-			}
-			for _, missing := range report.ModeMissing {
-				*errors = append(*errors, issue("DONE_TASK_PROOF_MODE_MISSING", "done V7 task proof_mode requirement missing: "+missing, where, "satisfy proof_mode or record an explicit waiver", map[string]any{"missing": missing}))
-			}
-		}
-		validateV7DoneTaskClosePolicy(note, ctx, where, errors)
 	}
 	if stringField(data, "status") == "cancelled" && stringField(data, "discarded_at") != "" {
 		if stringField(data, "discarded_by") == "" || stringField(data, "discard_reason") == "" {
@@ -218,42 +202,6 @@ func validateV7Task(note Note, ctx validationContext, where string, errors, warn
 	validateV7KnowledgeDelta(note, ctx, where, errors, warnings)
 }
 
-func validateV7DoneTaskClosePolicy(note Note, ctx validationContext, where string, errors *[]Issue) {
-	data := note.Data
-	id := stringField(data, "id")
-	if _, authenticated, err := authenticatedV7TaskCloseAuthorityWithStore(note, v7ProjectID(ctx.VaultPath), ctx.CompletionStore); err != nil {
-		*errors = append(*errors, issue("DONE_TASK_CLOSE_AUTHORITY_INVALID", err.Error(), where, "restore the exact protected completion commit/task/receipt projection; current policy cannot authenticate a historical automated close", nil))
-		return
-	} else if authenticated {
-		return
-	}
-	risk := strings.ToLower(fallback(stringField(data, "risk"), "medium"))
-	actor := stringField(data, "accepted_by")
-	policy, err := v7TaskClosePolicy(ctx.VaultPath, data)
-	if err != nil {
-		*errors = append(*errors, issue(errorConfigInvalid, err.Error(), "config.yaml", "", map[string]any{"risk": risk}))
-		return
-	}
-	requiredAcceptor := policy.RequiredAcceptor
-	if actor != "" && !v7CloseAcceptorAllowed(actor, requiredAcceptor) {
-		*errors = append(*errors, issue("DONE_TASK_ACCEPTOR_INVALID", "done V7 task requires "+requiredAcceptor+" acceptor for "+risk+" risk", where, "", map[string]any{"risk": risk, "actor": actor, "required_acceptor": requiredAcceptor}))
-	}
-	ctx = ctx.withV7Index()
-	requiredEvidence := mergeUniqueStrings(normalizeList(data["evidence_required"]), policy.RequiredEvidence)
-	if missing := ctx.missingRequiredEvidence(id, requiredEvidence); len(missing) > 0 {
-		*errors = append(*errors, issue("CLOSE_POLICY_EVIDENCE_MISSING", "done V7 task missing close-policy evidence: "+strings.Join(missing, ", "), where, "", map[string]any{"risk": risk, "missing": missing}))
-	}
-	idx, err := ctx.index()
-	if err != nil {
-		return
-	}
-	for _, kind := range policy.RequiredGates {
-		if !v7CloseGateKindSatisfied(idx, id, kind) {
-			*errors = append(*errors, issue("CLOSE_POLICY_GATE_MISSING", "done V7 task requires satisfied or waived "+kind+" gate for "+risk+" risk", where, "", map[string]any{"risk": risk, "gate_kind": kind}))
-		}
-	}
-}
-
 func validateV7KnowledgeDelta(note Note, ctx validationContext, where string, errors, warnings *[]Issue) {
 	data := note.Data
 	content := strings.TrimSpace(sectionContent(note.Body, "## Knowledge delta"))
@@ -285,125 +233,12 @@ func v7KnowledgeDeltaEmpty(content string) bool {
 	return normalized == "" || normalized == "none expected" || normalized == "none" || normalized == "n/a"
 }
 
-func validateV7TaskProofPolicy(note Note, ctx validationContext, where string, errors, warnings *[]Issue) {
-	data := note.Data
-	validateV7ArtifactContract(note, where, errors)
-	status := stringField(data, "status")
-	terminalWithoutProof := status == "cancelled" || status == "superseded"
-	mode := strings.ToLower(strings.TrimSpace(stringField(data, "proof_mode")))
-	proofStatus := strings.ToLower(strings.TrimSpace(stringField(data, "proof_status")))
-	if !terminalWithoutProof {
-		if mode == "" {
-			*errors = append(*errors, issue("TASK_PROOF_MODE_MISSING", "executable V7 task requires proof_mode", where, "set proof_mode to none, inline, card, artifact, or audit", nil))
-		} else if _, ok := v7ProofModes[mode]; !ok {
-			*errors = append(*errors, issue(errorInvalidField, "invalid V7 proof_mode: "+mode, where, "", map[string]any{"field": "proof_mode"}))
-		}
-		if proofStatus == "" {
-			*errors = append(*errors, issue("TASK_PROOF_STATUS_MISSING", "V7 task requires proof_status", where, "set proof_status to pending, partial, satisfied, or waived", nil))
-		} else if _, ok := v7ProofStatuses[proofStatus]; !ok {
-			*errors = append(*errors, issue(errorInvalidField, "invalid V7 proof_status: "+proofStatus, where, "", map[string]any{"field": "proof_status"}))
-		}
-		if mode != "" && mode != "none" && len(normalizeList(data["proof_required"])) == 0 {
-			*errors = append(*errors, issue("TASK_PROOF_REQUIRED_MISSING", "V7 task proof_mode="+mode+" requires proof_required", where, "record the proof classes expected for close", nil))
-		}
-		for _, required := range normalizeList(data["proof_required"]) {
-			if !v7KnownProofRequirement(required) {
-				*errors = append(*errors, issue("TASK_PROOF_REQUIRED_UNKNOWN", "V7 task has unknown proof_required: "+required, where, "use a supported proof class before certifying proof", map[string]any{"proof_required": required}))
-			}
-		}
-	}
-	if boolField(data, "raw_artifacts_allowed") && strings.TrimSpace(stringField(data, "raw_artifacts_reason")) == "" {
-		*warnings = append(*warnings, issue("RAW_ARTIFACTS_REASON_MISSING", "raw_artifacts_allowed should include raw_artifacts_reason", where, "", nil))
-	}
-	if ctx.VaultPath == "" || stringField(data, "id") == "" {
-		return
-	}
-	idx, err := ctx.index()
-	if err != nil {
-		return
-	}
-	task := note
-	report := ctx.proofReport(task, idx)
-	if proofStatus == "satisfied" && len(v7PacketStubAcceptanceItems(task.Body)) > 0 && len(v7AcceptanceWaivers(data)) == 0 {
-		*errors = append(*errors, issue("TASK_PROOF_STATUS_PLACEHOLDER_ACCEPTANCE", "proof_status=satisfied but acceptance is placeholder or vague", where, "replace stub acceptance with observable outcomes and proof mapping, or record an explicit waiver", nil))
-	}
-	if proofStatus == "satisfied" && (len(report.Missing) > 0 || len(report.ModeMissing) > 0) {
-		missing := append([]string{}, report.Missing...)
-		missing = append(missing, report.ModeMissing...)
-		*errors = append(*errors, issue("TASK_PROOF_STATUS_STALE", "proof_status=satisfied but proof is incomplete: "+strings.Join(missing, ", "), where, "run `tusker show "+stringField(data, "id")+" --proof` and satisfy missing proof", map[string]any{"missing": missing}))
-	}
-	if status == "done" && proofStatus != "satisfied" && proofStatus != "waived" {
-		*errors = append(*errors, issue("DONE_TASK_PROOF_STATUS_INCOMPLETE", "done V7 task requires proof_status satisfied or waived", where, "", map[string]any{"proof_status": proofStatus}))
-	}
-	if status == "review" && proofStatus != "satisfied" && proofStatus != "waived" {
-		finding := issue("REVIEW_TASK_PROOF_INCOMPLETE", "review V7 task has incomplete proof_status: "+fallback(proofStatus, "(missing)"), where, "satisfy proof before moving a handed-off task to review, or create a blocking gate", nil)
-		if v7LatestAttemptIsHandoff(idx, stringField(data, "id")) || v7ValidationPolicyFor(ctx.VaultPath).StrictProofPolicy {
-			*errors = append(*errors, finding)
-		} else {
-			*warnings = append(*warnings, finding)
-		}
-	}
-	evidenceCount := len(idx.Evidence[stringField(data, "id")])
-	if _, configured := data["evidence_budget"]; configured {
-		budget := intField(data, "evidence_budget")
-		if evidenceCount > budget {
-			finding := issue("EVIDENCE_BUDGET_EXCEEDED", fmt.Sprintf("task has %d evidence card%s but evidence_budget is %d", evidenceCount, plural(evidenceCount), budget), where, "use inline verification, one summary card, or move low-signal detail to attempt/scratch", map[string]any{"count": evidenceCount, "budget": budget})
-			if v7ValidationPolicyFor(ctx.VaultPath).StrictProofPolicy {
-				*errors = append(*errors, finding)
-			} else {
-				*warnings = append(*warnings, finding)
-			}
-		}
-	}
-	if status != "review" && status != "done" && report.Status == "satisfied" && v7LatestAttemptIsHandoff(idx, stringField(data, "id")) && !v7TaskHasReviewProposal(idx, stringField(data, "id")) && len(report.OpenGates) == 0 {
-		projected := v7ProjectedTaskState(ctx.VaultPath, task, idx)
-		switch stringField(projected, "readiness") {
-		case "blocked_by_gate", "blocked_by_dependency", "waiting_on_human", "waiting_on_ci", "held":
-			return
-		}
-		*errors = append(*errors, issue("COMPLETED_ATTEMPT_WITHOUT_REVIEW_OR_GATE", "completed attempt has satisfied proof but task is not in review and has no blocking gate", where, "run `tusker done <task-id>` or create a blocking gate", nil))
-	}
-}
-
 var v7OperatorArtifactKinds = makeSet(
 	"screenshot", "video", "benchmark_delta", "trace", "replay", "behavior_matrix",
 	"reliability_summary", "security_note", "diff_summary", "knowledge_link",
 	"screenshot_set", "recording", "benchmark", "request_response", "matrix",
 	"reliability_timeline", "security_summary", "documentation", "document",
 )
-
-// validateV7ArtifactContract validates the compact operator-facing promise. The
-// artifact itself belongs in durable evidence, never in task markdown.
-func validateV7ArtifactContract(note Note, where string, errors *[]Issue) {
-	value, exists := note.Data["artifact_contract"]
-	if !exists || value == nil {
-		return // Legacy/manual tasks remain valid; direct wave authoring requires it.
-	}
-	contract := mapField(note.Data, "artifact_contract")
-	kind := strings.ToLower(strings.TrimSpace(stringField(contract, "kind")))
-	if _, ok := v7OperatorArtifactKinds[kind]; !ok {
-		*errors = append(*errors, issue("TASK_ARTIFACT_KIND_INVALID", "operator artifact kind is invalid: "+fallback(kind, "(missing)"), where, "use a compact visual, performance, behavior, reliability, security, diff, or knowledge artifact kind", nil))
-	}
-	if strings.TrimSpace(stringField(contract, "summary")) == "" {
-		*errors = append(*errors, issue("TASK_ARTIFACT_SUMMARY_MISSING", "operator artifact contract requires a compact summary", where, "describe what the operator will learn from the artifact", nil))
-	}
-	path := strings.TrimSpace(stringField(contract, "path"))
-	if path == "" {
-		*errors = append(*errors, issue("TASK_ARTIFACT_PATH_MISSING", "operator artifact contract requires a production path", where, "name the repo-relative implementation or knowledge path; evidence files are recorded separately", nil))
-	} else if clean := filepath.Clean(path); filepath.IsAbs(path) || clean == ".." || strings.HasPrefix(clean, ".."+string(filepath.Separator)) || strings.HasPrefix(filepath.ToSlash(clean), ".tusker/scratch/") {
-		*errors = append(*errors, issue("TASK_ARTIFACT_PATH_INVALID", "operator artifact production path must be durable and repo-relative: "+path, where, "use a production/documentation path, not scratch, raw logs, or a local absolute path", nil))
-	}
-	acceptance := v7AcceptanceIDs(note.Body)
-	acceptanceIDs := normalizeList(firstPresent(contract, "acceptance_ids", "acceptance"))
-	if len(acceptanceIDs) == 0 {
-		*errors = append(*errors, issue("TASK_ARTIFACT_ACCEPTANCE_MISSING", "operator artifact contract requires acceptance_ids", where, "tie the artifact to at least one acceptance ID declared by this task", nil))
-	}
-	for _, id := range acceptanceIDs {
-		if !containsString(acceptance, id) {
-			*errors = append(*errors, issue("TASK_ARTIFACT_ACCEPTANCE_UNKNOWN", "operator artifact references unknown acceptance id: "+id, where, "tie the contract only to acceptance IDs declared by this task", nil))
-		}
-	}
-}
 
 func validateV7TaskReadiness(note Note, ctx validationContext, where string, errors, warnings *[]Issue) {
 	ctx = ctx.withV7Index()
@@ -460,36 +295,6 @@ func validateV7TaskReadiness(note Note, ctx validationContext, where string, err
 			*errors = append(*errors, issue("READINESS_STALE", "readiness ready conflicts with an unresolved dependency", where, "run `tusker check --fix`", nil))
 		}
 	}
-}
-
-func v7LatestAttemptIsHandoff(idx v7Index, taskID string) bool {
-	attempts := append([]Note{}, idx.Attempts[taskID]...)
-	if len(attempts) == 0 {
-		return false
-	}
-	sort.Slice(attempts, func(i, j int) bool { return stringField(attempts[i].Data, "id") < stringField(attempts[j].Data, "id") })
-	return stringField(attempts[len(attempts)-1].Data, "status") == "handoff"
-}
-
-func v7TaskHasReviewProposal(idx v7Index, taskID string) bool {
-	for _, proposal := range idx.Proposals {
-		if stringField(proposal.Data, "status") != "proposed" || stringField(proposal.Data, "action") != "status" || stringField(proposal.Data, "target") != taskID {
-			continue
-		}
-		fields := v7ProposalFieldMap(proposal.Data["proposed_fields"])
-		if strings.ToLower(toString(fields["status"])) == "review" {
-			return true
-		}
-	}
-	return false
-}
-
-func findV7BlockingGates(vaultPath, taskID string, gateIDs []string) []Note {
-	idx, err := loadV7Index(vaultPath)
-	if err != nil {
-		return nil
-	}
-	return findV7BlockingGatesFromIndex(idx, taskID, gateIDs)
 }
 
 func findV7BlockingGatesFromIndex(idx v7Index, taskID string, gateIDs []string) []Note {

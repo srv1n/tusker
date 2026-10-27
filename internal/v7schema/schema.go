@@ -391,18 +391,6 @@ func EpicFromTaskID(id string) string {
 	return match[1]
 }
 
-func AcceptanceCount(body string) int {
-	content := sectionContent(body, "## Acceptance")
-	count := 0
-	for _, line := range strings.Split(content, "\n") {
-		trimmed := strings.TrimSpace(line)
-		if strings.HasPrefix(trimmed, "| A") || strings.HasPrefix(trimmed, "- [") {
-			count++
-		}
-	}
-	return count
-}
-
 func MaybeCodeBlock(value string) string {
 	if strings.TrimSpace(value) == "" {
 		return "Not recorded."
@@ -473,17 +461,4 @@ func jsonMarshal(value any) string {
 		return ""
 	}
 	return string(raw)
-}
-
-func sectionContent(body, heading string) string {
-	start := strings.Index(body, heading)
-	if start == -1 {
-		return ""
-	}
-	rest := body[start+len(heading):]
-	next := strings.Index(rest, "\n## ")
-	if next == -1 {
-		return strings.TrimSpace(rest)
-	}
-	return strings.TrimSpace(rest[:next])
 }

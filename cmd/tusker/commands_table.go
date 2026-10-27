@@ -1,9 +1,6 @@
 package main
 
-import (
-	"fmt"
-	"strings"
-)
+import ()
 
 // commandRows is the whole Tusker CLI. See cliCommand in commands.go. Rows are
 // listed by group, in the order help prints them. Handlers reach back into the
@@ -90,7 +87,7 @@ func commandRows() []cliCommand {
 			Summary: "List records of one kind, with filters, text search, and the next pickable task.",
 			Use:     "Use when you need many records or want to search. Kinds: tasks, epics, waves, docs, runs, executions, messages, approvals, forks, flaky, projects, queue, escalations. --grep searches text; --next shows the top pickable task.",
 			Avoid:   "Not for one record; use `tusker show <ID>`.",
-			Usage:   "tusker list [tasks|epics|waves|docs|runs|executions|messages|approvals|forks|flaky|projects|queue|escalations] [--json]\ntusker list [<EPIC>] [--status s] [--epic ACR] [--wave W-0001] [--open|--closed|--all] [--ready|--running|--review|--mine] [--owner <who>] [--format table|ids] [--limit n]\ntusker list [tasks|epics] --grep <text>\ntusker list --next [--owner o] [--epic ACR] [--lane l] [--explain]\ntusker list docs [--grep <text>|--dir <path>|--stale [--strict]]\ntusker list runs [--active]\ntusker list executions [--unbound]\ntusker list messages [--for <addr>] [--pending]\ntusker list forks --epic <ACR>\ntusker list escalations [--open]",
+			Usage:   "tusker list [tasks|epics|waves|docs|runs|executions|messages|approvals|forks|flaky|projects|queue|escalations] [--json]\ntusker list [<EPIC>] [--status s] [--epic ACR] [--wave W-0001] [--open|--closed|--all] [--ready|--running|--review|--mine] [--owner <who>] [--format table|ids] [--limit n]\ntusker list [tasks|epics] --grep <text>\ntusker list --next [--owner o] [--epic ACR] [--lane l] [--explain]\ntusker list docs [--grep <text>|--dir <path>|--stale [--strict]|--unbuilt]\ntusker list runs [--active]\ntusker list executions [--unbound]\ntusker list messages [--for <addr>] [--pending]\ntusker list forks --epic <ACR>\ntusker list escalations [--open]",
 			Run:     run0(listCmd)},
 		{Name: "new", Group: "author",
 			Summary: "Create a record: epic, task, gate, decision, wave, batch, fork, flaky, or doc.",
@@ -105,28 +102,28 @@ func commandRows() []cliCommand {
 			Usage:   "tusker edit <TASK-ID> [--title <t>] [--body-file <path|->] [--owned-paths <csv>] [--dependencies <csv>] [--work-level <l>] [--if-revision <rev>] --by <actor>\ntusker edit <TASK-ID> --verify \"A1|command: go test ./pkg|pending|note\" [--verify-remove <row>[,<row>...]] [--proof-mode none|inline|card|artifact|audit [--required <csv>]]\ntusker edit <TASK-ID> --status idea|backlog|ready|review|rework|superseded [--reason <text>]\ntusker edit <W-ID> [--add <TASK-IDs>] [--remove <TASK-IDs>] [--outcome <text>]\ntusker edit <GATE-ID> --status satisfied --evidence <summary> | --status waived|obsolete --reason <text>",
 			Ref:     printVerifyHelp, Run: run0(editCmd), Mutates: true},
 		{Name: "start", Group: "work",
-			Summary: "Start a task in your session, or queue a task, wave, or batch for agents.",
-			Use:     "Use when work should begin. A task starts in your own session here (rerunning renews your lease); --background queues it for the daemon. A W- wave is authorized and queued, or resumed if paused. A B- batch runs in the foreground.",
-			Avoid:   "Not for recording finished work; use `tusker done`. Not for a review; use `tusker review`.",
-			Usage:   "tusker start <TASK-ID> --by <actor> [--current-workspace] [--json]\ntusker start <TASK-ID> --background [--by human:<name>]\ntusker start <W-ID> [--by human:<name>]\ntusker start <B-ID> [--max-parallel N]",
-			Ref:     printWorkSessionHelp, Run: run0(startCmd), Mutates: true},
+			Summary: "Mark a task as yours before you work on it.",
+			Use:     "Use when you begin a task. It records you as owner so another session does not take overlapping paths. Refused only for an open blocking gate, an unfinished hard dependency, or overlapping paths someone else owns.",
+			Avoid:   "Not for recording finished work; use `tusker done`. Optional: done works without it.",
+			Usage:   "tusker start <TASK-ID> --by <actor>",
+			Run:     run0(startCmd), Mutates: true},
 		{Name: "done", Group: "work",
-			Summary: "Record finished work: Tusker reruns the proof, then moves tasks to review or done.",
-			Use:     "Use whenever work is finished, however it was done: your own session, parallel agents, another harness, or hand edits. Select by IDs, --wave <W-ID>, or --since <git-ref> (open tasks whose owned paths changed). An agent lands tasks in review; a person closes them, including tasks already in review.",
-			Avoid:   "Not for giving up; use `tusker stop`. Not for a reviewer verdict; use `tusker review`. Never claim a task afterwards just to record it.",
-			Usage:   "tusker done <TASK-ID> [<TASK-ID> ...] --by <actor> [--summary <text>] [--json]\ntusker done --wave <W-ID> --by <actor>\ntusker done --since <git-ref> --by <actor>",
+			Summary: "Run a task's checks; tasks whose checks pass close.",
+			Use:     "Use whenever work is finished and committed, by whoever did it. Each `command:` check runs once at HEAD; when all exit 0 the task closes as done. A failing check prints its tail and keeps the log under .tusker/scratch/<ID>/. Select by IDs, --wave <W-ID>, or --since <git-ref> (open tasks whose owned paths changed).",
+			Avoid:   "Not for giving up; use `tusker stop`. A task with an open blocking gate waits for the person named on it.",
+			Usage:   "tusker done <TASK-ID> [<TASK-ID> ...] --by <actor>\ntusker done --wave <W-ID> --by <actor>\ntusker done --since <git-ref> --by <actor>",
 			Run:     run0(doneCmd), Mutates: true},
 		{Name: "review", Group: "work",
-			Summary: "Claim a task's review, or record the reviewer's verdict.",
-			Use:     "Use when you are the task's reviewer. Without --verdict it claims the review session and prints the review packet. With --verdict it records pass, changes_requested, or blocked against the exact revision; batch tasks take accept, accept-with-followups, or reject.",
-			Avoid:   "Not for the implementer's handback; use `tusker done`. Not for checking whether a wave can start; use `tusker show <W-ID>`.",
-			Usage:   "tusker review <TASK-ID> --by reviewer:<name>\ntusker review <TASK-ID> --verdict pass|changes_requested|blocked --attempt <ATTEMPT-ID> --covers A1[,A2] --task-rev <rev> --source-sha <sha> --work-rev <n> [--summary <text>] [--finding <json>] [--blocker machine|infrastructure|human] [--by reviewer:<name>]\ntusker review <TASK-ID> --verdict accept|accept-with-followups|reject [--reason <text>]",
-			Ref:     printReviewHelp, Run: run0(reviewCmd), Mutates: true},
+			Summary: "Record a reviewer's verdict on a task.",
+			Use:     "Use when you reviewed a task and it needs more work (changes_requested, sends it to rework with your summary) or a task waiting in review is fine (pass, closes it). Review is optional; done closes tasks on its own.",
+			Avoid:   "Not for finishing your own work; use `tusker done`.",
+			Usage:   "tusker review <TASK-ID> --verdict pass|changes_requested --by <actor> [--summary <text>]",
+			Run:     run0(reviewCmd), Mutates: true},
 		{Name: "stop", Group: "work",
-			Summary: "Stop work without finishing: release, fail, or cancel a task; pause a wave; stop a batch.",
-			Use:     "Use when work should end unfinished. On a task you hold it releases the session, or records failure with --failed; --cancel cancels the task for good; on a daemon run you do not own it stops the run. A W- wave stops admitting new work; a B- batch stops its workers (--drain lets them finish). --all stops the daemon and every process Tusker started (agent sessions and checks).",
+			Summary: "Stop work without finishing: release, fail, or cancel a task; pause a wave.",
+			Use:     "Use when work should end unfinished. On a task it releases your ownership, sends it to rework with --failed, or cancels it for good with --cancel. A W- wave stops admitting new work. --all stops every process Tusker started.",
 			Avoid:   "Not for finished work; use `tusker done`.",
-			Usage:   "tusker stop <TASK-ID> --by <actor> --reason <text> [--failed|--cancel [--dependents detach|discard]]\ntusker stop <W-ID> [--by human:<name>]\ntusker stop <B-ID> [--drain]\ntusker stop --all [--json]",
+			Usage:   "tusker stop <TASK-ID> --by <actor> [--failed|--cancel [--dependents detach|discard] --reason <text>]\ntusker stop <W-ID> [--by human:<name>]\ntusker stop --all [--json]",
 			Run:     run0(stopCmd), Mutates: true},
 		{Name: "work wait", Group: "work",
 			Summary: "Wait until a task's run releases, up to 600 seconds.",
@@ -358,41 +355,6 @@ func commandRows() []cliCommand {
 			Use:     "Use when reviewing accumulated feedback notes for one or more repos since a date, optionally writing the digest file with --write.",
 			Avoid:   "Not for the operator state digest of landings, escalations, and gates — use `tusker digest`.",
 			Ref:     printFeedbackHelp, Run: feedback("digest")},
-		{Name: "demo seed", Group: "maintain", Hidden: true,
-			Summary: "Create a disposable demo project with a smoke task and three waves.",
-			Use:     "Use when you need a deterministic demo repo to exercise Tusker; seeding is inert and leaves waves unstarted.",
-			Avoid:   "Not for real projects — use `tusker init`. Not for executing — use `tusker demo run`.",
-			Ref:     printDemoHelp, Run: demoSeedCmd, Mutates: true},
-		{Name: "demo status", Group: "maintain", Hidden: true,
-			Summary: "Show the state of a seeded demo project.",
-			Use:     "Use when checking a demo repo's waves, tasks, and runs.",
-			Avoid:   "Not for real projects — use `tusker list` or `tusker status`.",
-			Ref:     printDemoHelp, Run: demoStatusCmd},
-		{Name: "demo run", Group: "maintain", Hidden: true,
-			Summary: "Authorize and execute named demo waves, offline or with a real harness.",
-			Use:     "Use when driving demo waves through the CLI: offline timer executor by default, or --mode real --require-harness to test a real runner.",
-			Avoid:   "Not for real work — use `tusker run <TASK-ID|WAVE-ID>`. Not for runner conformance — use `tusker runner test`.",
-			Ref:     printDemoHelp, Run: demoRunCmd, Mutates: true},
-		{Name: "demo session", Group: "maintain", Hidden: true,
-			Summary: "Run one scripted interactive-session scenario against a harness.",
-			Use:     "Use when testing harness session control in a demo: restart, kill-worker, say, ask, stop-continue, permission-deny.",
-			Avoid:   "Not for real run control — use `tusker runs say|stop|continue <run-id>`.",
-			Ref:     printDemoHelp, Run: demoSessionCmd, Mutates: true},
-		{Name: "demo wait", Group: "maintain", Hidden: true,
-			Summary: "Wait until the demo reaches a terminal state or times out.",
-			Use:     "Use when a script must block until demo runs finish: `--until terminal --timeout 120s`.",
-			Avoid:   "Not for real work — use `tusker work wait`.",
-			Ref:     printDemoHelp, Run: demoWaitCmd},
-		{Name: "demo check", Group: "maintain", Hidden: true,
-			Summary: "Assert the demo's final state matches expectations.",
-			Use:     "Use when verifying a demo run produced the expected attempts, evidence, and closes.",
-			Avoid:   "Not for real vault invariants — use `tusker validate`.",
-			Ref:     printDemoHelp, Run: demoCheckCmd},
-		{Name: "demo reset", Group: "maintain", Hidden: true,
-			Summary: "Preview or delete demo-owned state in a demo repo.",
-			Use:     "Use when a demo repo should be returned to empty; previews by default, refuses active runs.",
-			Avoid:   "Not for real repos — use `tusker reset` or `tusker purge`.",
-			Ref:     printDemoHelp, Run: demoResetCmd, Mutates: true},
 
 		// internal: plumbing the binary calls on itself, and pipelines being retired
 		{Name: "mcp serve", Group: "internal", Hidden: true,
@@ -414,10 +376,6 @@ func commandRows() []cliCommand {
 	}
 }
 
-func workSession(action string) func(Args) (int, error) {
-	return func(a Args) (int, error) { return 0, workSessionCmd(a, action) }
-}
-
 func workLifecycle(action string) func(Args) (int, error) {
 	return func(a Args) (int, error) { return 0, workRealLifecycleCmd(a, action) }
 }
@@ -434,38 +392,9 @@ func docs(action string) func(Args) (int, error) {
 	return func(a Args) (int, error) { return 0, docsCmd(action, a) }
 }
 
-func modelsProfileLifecycle(command string) func(Args) (int, error) {
-	return func(a Args) (int, error) { return 0, modelsProfileLifecycleCmd(a, command) }
-}
-
-func daemonService(action string) func(Args) (int, error) {
-	return func(a Args) (int, error) {
-		a["_pos0"] = action
-		return 0, daemonServiceCmd(a)
-	}
-}
-
 func feedback(action string) func(Args) (int, error) {
 	return func(a Args) (int, error) {
 		a["_pos0"] = action
 		return 0, feedbackV7Cmd(a)
 	}
-}
-
-// verifyCmd routes the verify subcommands that share one positional parser.
-func verifyCmd(a Args) error {
-	switch strings.ToLower(a.String("_pos0")) {
-	case "add":
-		return verifyV7AddCmd(a)
-	case "remove":
-		return verifyV7RemoveCmd(a)
-	case "recipe":
-		return verifyV7RecipeCmd(a)
-	}
-	printVerifyHelp()
-	return nil
-}
-
-func printModelsHelp() {
-	fmt.Println("Usage:\n  tusker models show [--json] [--compact]\n  tusker models profile-set [--scope global] --name <stable-id> [--display-name <name>] [--eligible-tiers <light,standard,demanding>] --harness <harness> --model <id> --effort <effort> --preset <preset> [--command <path>] [--if-revision <sha256>] [--json]\n  tusker models profile-disable|profile-enable|profile-remove [--scope global] --name <name> [--if-revision <sha256>] [--json]\n  tusker models set --scope global|project --level light|standard|demanding --lane execute|review --profiles <ordered,csv> [--if-revision <sha256>] [--json]\n  tusker models reset --scope global|project --level <level> --lane execute|review [--if-revision <sha256>] [--json]\n\nProfiles are defined only in the global config; a project selects them with models set/reset.")
 }

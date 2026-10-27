@@ -699,26 +699,7 @@ func warnV7UnsatisfiableVerificationRows(id string, task Note, idx v7Index) {
 			}
 		}
 		if len(uncovered) > 0 {
-			fmt.Fprintf(os.Stderr, "warning: %s acceptance %s is not in any check row's Covers column; done will refuse it as unproven unless a gate covers it (the Acceptance table's Proof column is not read).\n", id, strings.Join(uncovered, ", "))
-		}
-	}
-	for _, required := range v7TaskProofRequired(task) {
-		if required == "none" || classifyProofRequirement(required, task, idx) != "machine" {
-			continue
-		}
-		satisfied := false
-		for _, row := range rows {
-			if v7InlineVerificationSatisfies(task, required, row) {
-				satisfied = true
-				break
-			}
-		}
-		if required == "broad_test" && len(v7DistinctTestCommands(task, rows, false)) < 2 {
-			fmt.Fprintf(os.Stderr, "warning: %s proof_required broad_test needs two distinct test commands (for example a focused test and the package's wider test run); the review will be refused.\n", id)
-			continue
-		}
-		if !satisfied {
-			fmt.Fprintf(os.Stderr, "warning: %s proof_required %s has no verification command that can satisfy it (for example `go test ...`; list a wrapped test runner in WORKFLOW.md verification.test_commands); the review will be refused.\n", id, required)
+			fmt.Fprintf(os.Stderr, "warning: %s acceptance %s is not in any check row's Covers column, so no check proves it.\n", id, strings.Join(uncovered, ", "))
 		}
 	}
 }
@@ -1255,7 +1236,7 @@ func waveV7DirectAuthoringCmd(vaultPath string, args Args) error {
 		data := map[string]any{
 			"schema": "tusker.task/v7", "kind": "task", "id": id, "project": v7ProjectID(vaultPath),
 			"title": strings.TrimSpace(task.Title), "status": "backlog", "readiness": "held",
-			"proof_mode": "inline", "proof_status": "pending", "proof_required": []string{"focused_test"}, "evidence_budget": 0,
+			"proof_mode": "inline", "proof_status": "pending", "evidence_budget": 0,
 			"raw_artifacts_allowed": false, "next_owner": "agent", "next_source": "task", "next_ref": id,
 			"next_action": "Execute the task contract and satisfy proof mode.",
 			"work_level":  strings.ToLower(strings.TrimSpace(task.WorkLevel)),

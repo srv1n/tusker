@@ -2,15 +2,11 @@ package main
 
 import (
 	"fmt"
-	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 
 	"charm.land/glamour/v2"
-	"charm.land/lipgloss/v2"
 )
 
 type resolvedRecord struct {
@@ -50,53 +46,6 @@ func printCmd(args Args) error {
 		return err
 	}
 	fmt.Print(ensureTrailingNewline(rendered))
-	return nil
-}
-
-func openCmd(args Args) error {
-	id := firstNonEmpty(args.String("id"), args.String("_pos0"))
-	record, err := resolveRecordForCLI(args, id)
-	if err != nil {
-		return err
-	}
-	target := record.Note.AbsolutePath
-	targetKind := "file"
-	if args.Bool("obsidian") {
-		target = obsidianOpenURI(record.Note.AbsolutePath)
-		targetKind = "obsidian"
-	}
-	if args.Bool("json") {
-		emitJSON(map[string]any{
-			"ok":          true,
-			"id":          stringField(record.Note.Data, "id"),
-			"path":        record.Note.AbsolutePath,
-			"target":      target,
-			"target_kind": targetKind,
-			"vault":       record.VaultPath,
-			"project":     record.ProjectLabel,
-		})
-		return nil
-	}
-	if args.Bool("path") || args.Bool("print") {
-		fmt.Println(target)
-		return nil
-	}
-	if args.Bool("editor") {
-		if args.Bool("obsidian") {
-			return tuskerError(errorInvalidArg, "--editor cannot be combined with --obsidian")
-		}
-		return openWithEditor(target)
-	}
-	if app := strings.TrimSpace(args.String("app")); app != "" {
-		if err := openWithApp(target, app); err != nil {
-			return err
-		}
-	} else if err := openNative(target); err != nil {
-		return err
-	}
-	if !args.Bool("quiet") {
-		fmt.Println(cliMuted("Opened " + target))
-	}
 	return nil
 }
 
@@ -319,70 +268,6 @@ func registeredProjectMatches(project RegisteredProject, selector string) bool {
 
 func registeredProjectLabel(project RegisteredProject) string {
 	return firstNonEmpty(project.ProjectKey, project.Name, project.ProjectID)
-}
-
-func obsidianOpenURI(path string) string {
-	values := url.Values{}
-	values.Set("path", path)
-	return "obsidian://open?" + values.Encode()
-}
-
-func openNative(target string) error {
-	var cmd *exec.Cmd
-	switch runtime.GOOS {
-	case "darwin":
-		cmd = exec.Command("open", target)
-	case "windows":
-		cmd = exec.Command("cmd", "/c", "start", "", target)
-	default:
-		cmd = exec.Command("xdg-open", target)
-	}
-	return runOpenCommand(cmd)
-}
-
-func openWithApp(target, app string) error {
-	var cmd *exec.Cmd
-	if runtime.GOOS == "darwin" {
-		cmd = exec.Command("open", "-a", app, target)
-	} else {
-		cmd = exec.Command(app, target)
-	}
-	return runOpenCommand(cmd)
-}
-
-func openWithEditor(target string) error {
-	editor := strings.TrimSpace(firstNonEmpty(os.Getenv("VISUAL"), os.Getenv("EDITOR")))
-	if editor == "" {
-		return tuskerError(errorMissingArg, "no editor configured", withHint("set VISUAL or EDITOR, or use `tusker show <ID> --styled --path`"))
-	}
-	if runtime.GOOS == "windows" {
-		return runEditorCommand(exec.Command("cmd", "/c", editor, target))
-	}
-	return runEditorCommand(exec.Command("sh", "-c", editor+" \"$1\"", "tusker-open", target))
-}
-
-func runOpenCommand(cmd *exec.Cmd) error {
-	cmd.Stdin = os.Stdin
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
-	if err := cmd.Start(); err != nil {
-		return err
-	}
-	return cmd.Process.Release()
-}
-
-func runEditorCommand(cmd *exec.Cmd) error {
-	cmd.Stdin = os.Stdin
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
-	return cmd.Run()
-}
-
-func cliMuted(text string) string {
-	if os.Getenv("TUSKER_COLOR") != "1" || os.Getenv("NO_COLOR") != "" {
-		return text
-	}
-	return lipgloss.NewStyle().Faint(true).Render(text)
 }
 
 func ensureTrailingNewline(text string) string {

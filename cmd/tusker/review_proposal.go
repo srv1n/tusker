@@ -322,15 +322,6 @@ func rawLogToolResultText(line string) (string, bool) {
 	return text.String(), text.Len() > 0
 }
 
-func firstNonNilError(errs ...error) error {
-	for _, err := range errs {
-		if err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 func (d *Daemon) validateReviewProposal(project RegisteredProject, note Note, run RunStatus, proposal reviewProposal) (ReviewResult, error) {
 	if strings.TrimSpace(proposal.Schema) != reviewProposalSchema || strings.TrimSpace(proposal.AttemptID) != run.ActiveAttemptID {
 		return ReviewResult{}, fmt.Errorf("proposal attempt identity is not the active review attempt")

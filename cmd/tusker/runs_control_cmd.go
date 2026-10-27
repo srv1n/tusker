@@ -14,10 +14,6 @@ func runsStopCmd(args Args) error {
 	return runSessionControlCmd(args, runSessionControlStop, "stop")
 }
 
-func runsPauseCmd(args Args) error {
-	return runSessionControlCmd(args, runSessionControlPause, "pause")
-}
-
 func runsFreshCmd(args Args) error {
 	return runSessionControlCmd(args, runSessionControlFresh, "fresh")
 }

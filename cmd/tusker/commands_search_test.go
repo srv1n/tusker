@@ -126,21 +126,6 @@ status: "ready"
 	}
 }
 
-func TestSearchHelpExplainsBoundedScope(t *testing.T) {
-	t.Parallel()
-	output := captureStdout(t, printSearchHelp)
-	for _, expected := range []string{
-		"tusker list --grep <text>",
-		"without reading generated indexes",
-		"Attachments",
-		"--limit <n>",
-	} {
-		if !strings.Contains(output, expected) {
-			t.Fatalf("search help missing %q:\n%s", expected, output)
-		}
-	}
-}
-
 func writeSearchFixture(t *testing.T, vault, rel, content string) {
 	t.Helper()
 	path := filepath.Join(vault, filepath.FromSlash(rel))

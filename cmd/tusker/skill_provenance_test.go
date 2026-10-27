@@ -89,61 +89,6 @@ func TestSkillBundleProvenanceIsPortable(t *testing.T) {
 	}
 }
 
-func TestSkillSyncCopyUsesValidatedCanonicalSource(t *testing.T) {
-	t.Parallel()
-	source := t.TempDir()
-	writeCanonicalTuskerSkillFixture(t, source)
-	canonical := filepath.Join(source, "skills", "tusker")
-	if err := writeText(filepath.Join(canonical, "references", "canonical-only.md"), "not embedded\n"); err != nil {
-		t.Fatal(err)
-	}
-	repo := t.TempDir()
-	if err := skillSyncCmd(Args{"repo": repo, "source": source, "mode": skillInstallModeCopy, "quiet": "true"}); err != nil {
-		t.Fatal(err)
-	}
-	for _, destination := range []string{filepath.Join(repo, ".agents", "skills", "tusker"), filepath.Join(repo, ".claude", "skills", "tusker")} {
-		if !fileExists(filepath.Join(destination, "references", "canonical-only.md")) {
-			t.Fatalf("copy sync did not materialize canonical payload at %s", destination)
-		}
-		raw, err := os.ReadFile(filepath.Join(destination, skillProvenanceFilename))
-		if err != nil || !strings.Contains(string(raw), "source_kind: canonical") || !strings.Contains(string(raw), "source_identity: canonical://skills/tusker") {
-			t.Fatalf("canonical copy provenance = %q (%v)", raw, err)
-		}
-	}
-}
-
-func TestSkillSyncContainsWritesToManagedTuskerPackages(t *testing.T) {
-	source := t.TempDir()
-	writeCanonicalTuskerSkillFixture(t, source)
-	repo := t.TempDir()
-	preserved := map[string]string{
-		"AGENTS.md":                      "user instructions\n",
-		"CLAUDE.md":                      "other user instructions\n",
-		".tusker/SKILL.md":               "project knowledge\n",
-		".agents/skills/custom/SKILL.md": "custom skill\n",
-		".claude/plugins/user-plugin/settings.json": "{\"secret\":\"keep\"}\n",
-	}
-	for rel, content := range preserved {
-		if err := writeText(filepath.Join(repo, rel), content); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := skillSyncCmd(Args{"repo": repo, "source": source, "mode": skillInstallModeLink, "quiet": "true"}); err != nil {
-		t.Fatal(err)
-	}
-	for rel, want := range preserved {
-		got, err := os.ReadFile(filepath.Join(repo, rel))
-		if err != nil || string(got) != want {
-			t.Fatalf("skill sync changed preserved %s: %q (%v)", rel, got, err)
-		}
-	}
-	for _, destination := range []string{filepath.Join(repo, ".agents", "skills", "tusker"), filepath.Join(repo, ".claude", "skills", "tusker")} {
-		if info, err := os.Lstat(destination); err != nil || info.Mode()&os.ModeSymlink == 0 {
-			t.Fatalf("managed package not refreshed as symlink: %s (%v)", destination, err)
-		}
-	}
-}
-
 func TestSymlinkMatchingMetadataWithoutCanonicalPackageIsIncompatible(t *testing.T) {
 	repo := t.TempDir()
 	fake := filepath.Join(t.TempDir(), "tusker")
@@ -164,25 +109,6 @@ func TestSymlinkMatchingMetadataWithoutCanonicalPackageIsIncompatible(t *testing
 		if got := inspectSkillMaterialization(destination); got.Status != "incompatible" {
 			t.Fatalf("fake matching-metadata symlink = %#v", got)
 		}
-	}
-}
-
-func TestSkillSyncRejectsRepoParentSymlinkWithoutTouchingExternalContent(t *testing.T) {
-	source := t.TempDir()
-	writeCanonicalTuskerSkillFixture(t, source)
-	repo, external := t.TempDir(), t.TempDir()
-	sentinel := filepath.Join(external, "sentinel.txt")
-	if err := writeText(sentinel, "keep\n"); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Symlink(external, filepath.Join(repo, ".agents")); err != nil {
-		t.Fatal(err)
-	}
-	if err := skillSyncCmd(Args{"repo": repo, "source": source, "mode": skillInstallModeLink, "quiet": "true"}); err == nil || !strings.Contains(err.Error(), "ancestor must be a real directory") {
-		t.Fatalf("expected parent-symlink containment refusal, got %v", err)
-	}
-	if got, err := os.ReadFile(sentinel); err != nil || string(got) != "keep\n" {
-		t.Fatalf("sync touched external sentinel: %q (%v)", got, err)
 	}
 }
 

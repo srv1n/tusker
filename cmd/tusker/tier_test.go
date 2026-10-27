@@ -307,20 +307,6 @@ func TestTierDerivesServeAndReviewerDefaultsWhileWorkflowKeysWin(t *testing.T) {
 	}
 }
 
-func TestTierOneValidateHasNoDispatchabilityErrorsForPlaceholder(t *testing.T) {
-	vault := v7DispatchTestVault(t)
-	if _, err := setProjectLocalConfigWithReadback(vault, "tier", 1); err != nil {
-		t.Fatal(err)
-	}
-	if err := newV7Task(Args{"owned-paths": "cmd/tusker", "vault": vault, "quiet": "true", "epic": "APP", "title": "Tier one placeholder", "status": "ready"}); err != nil {
-		t.Fatal(err)
-	}
-	issues := validateV7DispatchableTasks(vault)
-	if issuesContainCode(issues, "TASK_NOT_DISPATCHABLE") {
-		t.Fatalf("tier one validation reported dispatchability error: %#v", issues)
-	}
-}
-
 func TestFactoryOperationsReportsTier(t *testing.T) {
 	vault := pickupV7TestVault(t)
 	if _, err := setProjectLocalConfigWithReadback(vault, "tier", 1); err != nil {

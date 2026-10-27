@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/json"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -52,103 +51,6 @@ func TestCapsuleSpecValidationScansCanonicalSpecs(t *testing.T) {
 	errs, warns := validateSpecCapsules(vault)
 	if len(errs) != 0 || !issuesContainCode(warns, "CAPSULE_MISSING") {
 		t.Fatalf("expected missing spec capsule warning, errs=%#v warns=%#v", errs, warns)
-	}
-}
-
-func setCapsuleForTest(t *testing.T, path string, order []string, capsule map[string]any) {
-	t.Helper()
-	data, body, err := parseFrontmatterMustRead(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	data["capsule"] = capsule
-	data["state_rev"] = v7StateRev(data, body)
-	content, err := serializeDocument(data, body, order)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := writeText(path, content); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func TestCapsuleTriageSurfacesAndPackets(t *testing.T) {
-	vault := filepath.Join(t.TempDir(), "vault")
-	if err := bootstrapV7Profile(vault, "v7"); err != nil {
-		t.Fatal(err)
-	}
-	if err := newV7Epic(Args{"vault": vault, "quiet": "true", "acronym": "APP", "title": "App", "summary": "App work.", "v7": "true"}); err != nil {
-		t.Fatal(err)
-	}
-	if err := newV7Domain(Args{"vault": vault, "quiet": "true", "v7": "true", "id": "providers", "title": "Providers", "summary": "Provider integrations."}); err != nil {
-		t.Fatal(err)
-	}
-	setCapsuleForTest(t, filepath.Join(vault, "knowledge", "domains", "providers", "INDEX.md"), v7FrontmatterOrder["domain"], capsuleBlock(
-		"Provider routes for external integrations.",
-		[]string{"triaging provider domain work"},
-		[]string{"task proof or generated packets"},
-	))
-	setCapsuleForTest(t, filepath.Join(vault, "knowledge", "domains", "providers", "CANON.md"), v7FrontmatterOrder["domain_canon"], capsuleBlock(
-		"Provider truths and invariants.",
-		[]string{"changing provider integration behavior"},
-		[]string{"only checking task status"},
-	))
-	if err := newV7Task(Args{"owned-paths": "cmd/tusker", "vault": vault, "quiet": "true", "epic": "APP", "title": "Provider task", "risk": "low", "priority": "p2", "domains": "providers", "v7": "true"}); err != nil {
-		t.Fatal(err)
-	}
-	makeV7TaskDispatchableForTest(t, vault, "APP-T-0001")
-
-	listJSON := captureStdout(t, func() {
-		if err := listCmd(Args{"vault": vault, "json": "true"}); err != nil {
-			t.Fatal(err)
-		}
-	})
-	assertContainsIndexTest(t, listJSON, `"capsule"`)
-	assertContainsIndexTest(t, listJSON, "Provider routes for external integrations.")
-
-	searchJSON := captureStdout(t, func() {
-		if err := searchCmd(Args{"vault": vault, "query": "triaging provider domain work", "json": "true"}); err != nil {
-			t.Fatal(err)
-		}
-	})
-	assertContainsIndexTest(t, searchJSON, "Provider routes for external integrations.")
-
-	showOutput := captureStdout(t, func() {
-		if err := showCmd(Args{"vault": vault, "_pos0": "providers", "capsule": "true"}); err != nil {
-			t.Fatal(err)
-		}
-	})
-	assertContainsIndexTest(t, showOutput, "What: Provider routes for external integrations.")
-
-	task, err := resolveNote(vault, "APP-T-0001")
-	if err != nil {
-		t.Fatal(err)
-	}
-	idx, err := loadV7Index(vault)
-	if err != nil {
-		t.Fatal(err)
-	}
-	packet := v7Packet(vault, task, idx, "agent")
-	assertContainsIndexTest(t, packet, "`providers` INDEX capsule: Provider routes for external integrations.")
-	assertContainsIndexTest(t, packet, "- CANON: Provider truths and invariants.")
-
-	var decoded struct {
-		Items []struct {
-			ID      string         `json:"id"`
-			Capsule map[string]any `json:"capsule"`
-		} `json:"items"`
-	}
-	if err := json.Unmarshal([]byte(listJSON), &decoded); err != nil {
-		t.Fatal(err)
-	}
-	found := false
-	for _, item := range decoded.Items {
-		if item.ID == "providers" && strings.Contains(stringValue(item.Capsule["what"]), "Provider routes") {
-			found = true
-		}
-	}
-	if !found {
-		t.Fatalf("list JSON did not expose providers capsule: %s", listJSON)
 	}
 }
 

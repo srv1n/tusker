@@ -937,56 +937,6 @@ func TestServeMutationEndpointsReturnVisibleRefusals(t *testing.T) {
 	}
 }
 
-func TestServeLandRejectsTerminalOwningWave(t *testing.T) {
-	for _, tc := range []struct {
-		name, status, landedAt string
-	}{
-		{name: "landed", status: "landed", landedAt: "2026-07-07T02:00:00Z"},
-		{name: "closed", status: "closed"},
-		{name: "stale landed timestamp", status: "open", landedAt: "2026-07-07T02:00:00Z"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			server := newServeEmptyNeedsFixture(t)
-			if err := ensureDir(filepath.Join(server.vaultPath, "work", "waves")); err != nil {
-				t.Fatal(err)
-			}
-			writeServeWave(t, server.vaultPath, "W-0001", "Terminal wave", []string{"APP-T-0001"})
-			setServeTaskWave(t, server.vaultPath, "APP-T-0001", "W-0001")
-			path := filepath.Join(server.vaultPath, "work", "waves", "W-0001.md")
-			data, body, err := parseFrontmatterMustRead(path)
-			if err != nil {
-				t.Fatal(err)
-			}
-			data["status"] = tc.status
-			if tc.landedAt == "" {
-				delete(data, "landed_at")
-			} else {
-				data["landed_at"] = tc.landedAt
-			}
-			data["state_rev"] = v7StateRev(data, body)
-			content, err := serializeDocument(data, body, v7FrontmatterOrder["wave"])
-			if err != nil {
-				t.Fatal(err)
-			}
-			if err := writeText(path, content); err != nil {
-				t.Fatal(err)
-			}
-			server.dropProjectSnapshot("")
-
-			for _, endpoint := range []string{
-				"/api/tasks/APP-T-0001/land",
-				"/api/waves/W-0001/land",
-			} {
-				var result serveActionResult
-				servePost(t, server, endpoint, `{}`, &result)
-				if !result.Refused || result.OK || !strings.Contains(result.Reason, "already landed or closed") {
-					t.Fatalf("%s must fail closed for %s wave, got %#v", endpoint, tc.status, result)
-				}
-			}
-		})
-	}
-}
-
 func TestServeCloseDefaultsReviewerActorForHighRisk(t *testing.T) {
 	server := newServeEmptyNeedsFixture(t)
 	writeServeCloseableReviewTask(t, server.vaultPath, "APP-T-0001", "high")

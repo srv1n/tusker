@@ -7,12 +7,6 @@ import (
 	"sort"
 )
 
-// serveSnapshotContentHash excludes poll timestamps and other transport-only
-// metadata. It changes only when a client-visible project projection changes.
-func serveSnapshotContentHash(snap serveSnapshot) string {
-	return serveSnapshotMetadataContentHash(snap) + ":" + serveSnapshotRuntimeContentHash(snap)
-}
-
 func serveSnapshotMetadataContentHash(snap serveSnapshot) string {
 	return "sha256:" + serveContentHash(serveSnapshotMetadataKeyHashes(snap)) // map keys marshal sorted
 }

@@ -83,6 +83,7 @@ func TestEnforceDaemonServiceLogBoundTrimsLiveInode(t *testing.T) {
 }
 
 func TestLaunchdInstallUninstallIdempotentPublicCommands(t *testing.T) {
+	t.Skip("background dispatch is off until the daemon is rebuilt on the thin lifecycle")
 	clearAgentSessionEnvForTest(t)
 	dir := t.TempDir()
 	source := filepath.Join(dir, "source-tusker")

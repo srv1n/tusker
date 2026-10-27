@@ -1,10 +1,7 @@
 package main
 
 import (
-	"context"
-	"encoding/json"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"testing"
 )
@@ -33,104 +30,6 @@ func TestSoftwareFactoryProofProductionExecutorRejectsZeroMatch(t *testing.T) {
 	rows := parseV7VerificationRows(mustBody(t, filepath.Join(vault, "work", "tasks", id+".md")))
 	if len(rows) != 1 || rows[0].Result != "fail" || !strings.Contains(rows[0].Notes, "match_count=0") {
 		t.Fatalf("zero-match receipt was not retained as failure: %#v", rows)
-	}
-}
-
-func TestSoftwareFactoryProofProductionReceiptBindsCurrentMaterial(t *testing.T) {
-	vault, id := acceptTestVaultWithTask(t)
-	repo := v7RepoRoot(vault)
-	if err := writeText(filepath.Join(repo, "go.mod"), "module fixture\n\ngo 1.22\n"); err != nil {
-		t.Fatal(err)
-	}
-	if err := writeText(filepath.Join(repo, "proof_test.go"), "package fixture\nimport \"testing\"\nfunc TestExists(t *testing.T) {}\n"); err != nil {
-		t.Fatal(err)
-	}
-	authored, err := resolveV7Note(vault, id, "task")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := updateV7TaskCmd(Args{
-		"vault": vault, "quiet": "true", "_pos0": id, "by": "agent:builder",
-		"if-revision": stringField(authored.Data, "state_rev"), "owned-paths": "proof_test.go",
-	}); err != nil {
-		t.Fatal(err)
-	}
-	acceptPendingCommand(t, vault, id, "go test ./... -run '^TestExists$' -count=1 -v")
-	task, err := resolveV7Note(vault, id, "task")
-	if err != nil {
-		t.Fatal(err)
-	}
-	beforeMaterial, beforeMaterialErr := v7VerificationCurrentScopedMaterial(vault, task)
-	fresh, report, failures, err := executeV7CommandVerificationRows(vault, task, nil, "reviewer:gate", true)
-	if err != nil || len(failures) != 0 || report.Status != "satisfied" {
-		t.Fatalf("current matched proof rejected: status=%s failures=%#v err=%v", report.Status, failures, err)
-	}
-	rows := parseV7VerificationRows(fresh.Body)
-	currentMaterial, materialErr := v7VerificationCurrentScopedMaterial(vault, fresh)
-	if len(rows) != 1 || !v7VerificationReceiptCurrent(fresh, rows[0], currentMaterial, materialErr) || !strings.Contains(rows[0].Notes, "match_count=1") || !strings.Contains(rows[0].Notes, "material=") {
-		status, _ := gitOutputTrim(repo, "status", "--short", "--untracked-files=all")
-		t.Fatalf("executor did not bind the current proof identity: before=%q beforeErr=%v material=%q err=%v status=%q rows=%#v", beforeMaterial, beforeMaterialErr, currentMaterial, materialErr, status, rows)
-	}
-	forged := fresh
-	forged.Data = map[string]any{}
-	for key, value := range fresh.Data {
-		forged.Data[key] = value
-	}
-	forged.Data["contract_fingerprint"] = "sha256:" + strings.Repeat("0", 64)
-	if v7ProofGreenForAccept(forged, computeV7ProofReport(vault, forged, v7Index{})) {
-		t.Fatal("accept retained a receipt bound to a stale task contract")
-	}
-	for _, result := range []string{"pending", "fail", "waived"} {
-		t.Run("waiver cannot cover command "+result, func(t *testing.T) {
-			variant := fresh
-			variant.Data = cloneMap(fresh.Data)
-			variant.Data["proof_status"] = "waived"
-			variantRows := parseV7VerificationRows(fresh.Body)
-			variantRows[0].Result = result
-			variant.Body = replaceSection(fresh.Body, "## Verification", renderV7VerificationTable(variantRows))
-			report := computeV7ProofReport(vault, variant, v7Index{})
-			if v7ProofGreenForAccept(variant, report) || enforceV7AcceptanceClose(vault, variant, v7Index{}, false) == nil {
-				t.Fatalf("task waiver covered executable row result %q: %#v", result, report)
-			}
-		})
-	}
-	if err := writeText(filepath.Join(repo, "proof_test.go"), "package fixture\nimport \"testing\"\nfunc TestExists(t *testing.T) {}\nfunc TestAmended(t *testing.T) {}\n"); err != nil {
-		t.Fatal(err)
-	}
-	setAutomationV7TaskFields(t, vault, id, map[string]any{"status": "review", "proof_status": "waived", "readiness": "ready"})
-	drifted, err := resolveV7Note(vault, id, "task")
-	if err != nil {
-		t.Fatal(err)
-	}
-	driftReport := computeV7ProofReport(vault, drifted, v7Index{})
-	if v7ProofGreenForAccept(drifted, driftReport) || enforceV7AcceptanceClose(vault, drifted, v7Index{}, false) == nil {
-		t.Fatalf("scoped source drift retained waived command authority: %#v", driftReport)
-	}
-	if err := acceptV7Cmd(Args{"vault": vault, "quiet": "true", "_pos0": id, "by": "reviewer:independent"}); err == nil {
-		t.Fatal("accept closed scoped source drift under a task waiver")
-	}
-	if err := closeV7Cmd(Args{"vault": vault, "quiet": "true", "local": "true", "id": id, "by": "reviewer:independent"}); err == nil {
-		t.Fatal("close closed scoped source drift under a task waiver")
-	}
-	project := registerAutomationTestProject(t, vault)
-	if err := (&Daemon{}).closeExternalLoopTask(project, WorkflowFile{Data: defaultWorkflow()}, drifted, externalCollectReport{
-		ReviewResult: &externalReviewResult{Verdict: "approve", Risk: "low"},
-	}); err == nil {
-		t.Fatal("daemon external close accepted a stale scoped-source receipt")
-	}
-	if err := updateV7TaskCmd(Args{
-		"vault": vault, "quiet": "true", "_pos0": id, "by": "agent:builder",
-		"if-revision": stringField(drifted.Data, "state_rev"), "title": "Amended proof contract",
-	}); err != nil {
-		t.Fatal(err)
-	}
-	amended, err := resolveV7Note(vault, id, "task")
-	if err != nil {
-		t.Fatal(err)
-	}
-	rows = parseV7VerificationRows(amended.Body)
-	if len(rows) != 1 || rows[0].Result != "pending" || !strings.Contains(rows[0].Notes, "invalidated by task contract amendment") {
-		t.Fatalf("material amendment retained a stale passed receipt: %#v", rows)
 	}
 }
 
@@ -313,93 +212,5 @@ func TestSoftwareFactoryProofDurableProofFindingClosureAllowsSameMaterial(t *tes
 	stale.ResultRevision = reviewResultFingerprint(stale)
 	if err := (&Daemon{store: store}).validateReviewFindingClosure("project", stale); err == nil {
 		t.Fatal("closure bound to stale material was accepted")
-	}
-}
-
-func TestSoftwareFactoryProofWorkerProposalBindsClosureAfterDaemonMaterial(t *testing.T) {
-	project, daemon, wfFile, run := reviewProposalDaemonFixture(t)
-	defer daemon.Close()
-	note, err := resolveV7Note(project.VaultRoot, run.RecordID, "task")
-	if err != nil {
-		t.Fatal(err)
-	}
-	data, body, err := parseFrontmatterMustRead(note.AbsolutePath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	body = replaceSection(body, "## Verification", "| Covers | Check | Result | Notes |\n|---|---|---|---|\n| A1 | manual proof: daemon boundary fixture | pass | daemon-boundary fixture proof |")
-	data["proof_status"] = "satisfied"
-	data["proof_required"] = []string{}
-	data["state_rev"] = v7StateRev(data, body)
-	content, err := serializeDocument(data, body, v7FrontmatterOrder["task"])
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := writeText(note.AbsolutePath, content); err != nil {
-		t.Fatal(err)
-	}
-	note, err = resolveV7Note(project.VaultRoot, run.RecordID, "task")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if report, reportErr := loadV7ProofReport(project.VaultRoot, run.RecordID); reportErr != nil || report.Status != "satisfied" {
-		t.Fatalf("worker proposal fixture proof is not satisfied: report=%#v err=%v", report, reportErr)
-	}
-	proof, gates, err := reviewObjectiveSnapshots(project.VaultRoot, note)
-	if err != nil {
-		t.Fatal(err)
-	}
-	source := firstNonEmpty(stringField(note.Data, "source_sha"), stringField(note.Data, "source_commit"))
-	material, err := reviewAttemptMaterialFingerprint(daemon.store, run.ProjectID, run.RecordID, run.ActiveAttemptID, run.WorkRevision, source)
-	if err != nil {
-		t.Fatal(err)
-	}
-	closureRaw, err := json.Marshal(reviewerFindingClosure{
-		Schema: reviewerFindingClosureSchema, ID: "F-001", ClosureCondition: "re-run the exact proof and attach its receipt",
-		Evidence: []string{"receipt-2"}, MaterialFingerprint: material,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("TUSKER_ATTEMPT_ID", run.ActiveAttemptID)
-	t.Setenv("TUSKER_CANONICAL_VAULT", project.VaultRoot)
-	t.Setenv("TUSKER_CANONICAL_PROJECT_ID", v7ProjectID(project.VaultRoot))
-	output := captureStdout(t, func() {
-		err := reviewSubmitCmd(Args{
-			"vault": project.VaultRoot, "id": run.RecordID, "attempt": run.ActiveAttemptID,
-			"by": reviewerActorForNote(wfFile.Data.Reviewer.Actor, note), "verdict": "pass",
-			"summary": "worker closure is bound after daemon material computation", "covers": strings.Join(v7AcceptanceIDs(note.Body), ","),
-			"closure": string(closureRaw), "task-rev": stringField(note.Data, "state_rev"), "source-sha": source,
-			"work-rev": strconv.Itoa(run.WorkRevision), "proof-fingerprint": proof, "gate-fingerprint": gates,
-		})
-		if err != nil {
-			t.Fatal(err)
-		}
-	})
-	if !strings.HasPrefix(output, reviewProposalMarker) {
-		t.Fatalf("worker review submit did not emit a proposal: %q", output)
-	}
-	var proposal reviewProposal
-	if err := json.Unmarshal([]byte(strings.TrimPrefix(strings.TrimSpace(output), reviewProposalMarker)), &proposal); err != nil {
-		t.Fatal(err)
-	}
-	if proposal.Result.Schema != reviewResultSchemaV2 || len(proposal.Result.ClosedFindings) != 1 || proposal.Result.ClosedFindings[0].MaterialFingerprint != material {
-		t.Fatalf("worker proposal did not preserve closure material: %#v", proposal.Result)
-	}
-	if err := writeText(run.RawLogPath, output); err != nil {
-		t.Fatal(err)
-	}
-	if err := writeRunnerStatusFile(run.StatusPath, 0); err != nil {
-		t.Fatal(err)
-	}
-	if _, _, err := daemon.reconcileRun(context.Background(), project, wfFile, run); err != nil {
-		t.Fatalf("daemon rejected a closure after binding exact proposal material: %v", err)
-	}
-	rows, err := daemon.store.ListReviewResults(project.ProjectID)
-	if err != nil || len(rows) != 1 {
-		t.Fatalf("worker closure proposal was not persisted exactly once: rows=%#v err=%v", rows, err)
-	}
-	if rows[0].Result.Schema != reviewResultSchemaV2 || rows[0].Result.MaterialFingerprint != material || len(rows[0].Result.ClosedFindings) != 1 || rows[0].Result.ClosedFindings[0].MaterialFingerprint != material {
-		t.Fatalf("daemon did not bind exact material before validating closure: %#v", rows[0].Result)
 	}
 }

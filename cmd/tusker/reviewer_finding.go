@@ -75,29 +75,6 @@ func normalizeReviewerFindingClosures(closures []reviewerFindingClosure) error {
 	return nil
 }
 
-func parseReviewFindingClosures(raw string) ([]reviewerFindingClosure, error) {
-	raw = strings.TrimSpace(raw)
-	if raw == "" {
-		return nil, nil
-	}
-	var closures []reviewerFindingClosure
-	if strings.HasPrefix(raw, "[") {
-		if err := json.Unmarshal([]byte(raw), &closures); err != nil {
-			return nil, fmt.Errorf("review finding closures are not valid JSON: %w", err)
-		}
-	} else {
-		var closure reviewerFindingClosure
-		if err := json.Unmarshal([]byte(raw), &closure); err != nil {
-			return nil, fmt.Errorf("review finding closure is not valid JSON: %w", err)
-		}
-		closures = []reviewerFindingClosure{closure}
-	}
-	if err := normalizeReviewerFindingClosures(closures); err != nil {
-		return nil, err
-	}
-	return closures, nil
-}
-
 func validateReviewerFindingClosures(result ReviewResult) error {
 	if len(result.ClosedFindings) == 0 {
 		return nil
@@ -189,28 +166,6 @@ func parseReviewerFinding(text string) (reviewerFindingRecord, error) {
 		}
 	}
 	return finding, nil
-}
-
-func parseReviewFindingArgs(raw string) ([]string, error) {
-	trimmed := strings.TrimSpace(raw)
-	if strings.HasPrefix(trimmed, "[") {
-		var records []json.RawMessage
-		if err := json.Unmarshal([]byte(trimmed), &records); err != nil {
-			return nil, fmt.Errorf("review findings are not valid JSON: %w", err)
-		}
-		findings := make([]string, len(records))
-		for i, record := range records {
-			findings[i] = strings.TrimSpace(string(record))
-		}
-		return findings, nil
-	}
-	// JSON findings contain commas, so splitCSV cannot be used for a
-	// structured record. Keep malformed JSON intact so the caller returns the
-	// useful schema error instead of a collection of misleading fragments.
-	if strings.HasPrefix(trimmed, "{") {
-		return []string{trimmed}, nil
-	}
-	return splitCSV(raw), nil
 }
 
 func reviewerFindingFlagExample(material string) string {

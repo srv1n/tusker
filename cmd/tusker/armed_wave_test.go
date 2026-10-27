@@ -189,72 +189,6 @@ func TestArmedWaveIntegrationProjectionUsesCanonicalWhenTaskMissing(t *testing.T
 	}
 }
 
-func TestArmedWaveReviewDependencyUsesCanonicalWhenTaskMissing(t *testing.T) {
-	repo, vault := newLandReadyForMainAdvanceTest(t, "recovered.txt", "landed\n")
-	setScheduledPromotionPolicyForTest(t, vault, scheduledPromotionStage) // dependencies project from the staged wave branch
-	armedWaveDirectTask(t, vault, "APP-T-0002", []string{"APP-T-0001:hard"})
-	writeArmedWaveTestFields(t, vault, map[string]any{"members": []string{"APP-T-0001", "APP-T-0002"}})
-	armWaveForTest(t, vault)
-	branch := "integration/W-0001"
-	old := strings.TrimSpace(gitDirOutput(t, repo, "rev-parse", branch))
-	worktree := filepath.Join(t.TempDir(), "integration")
-	gitDirOutput(t, repo, "worktree", "add", "--detach", worktree, branch)
-	gitDirOutput(t, worktree, "rm", "--", ".tusker/work/tasks/APP-T-0001.md")
-	gitDirOutput(t, worktree, "commit", "-m", "remove task record")
-	next := strings.TrimSpace(gitDirOutput(t, worktree, "rev-parse", "HEAD"))
-	gitDirOutput(t, repo, "worktree", "remove", "--force", worktree)
-	gitDirOutput(t, repo, "update-ref", "refs/heads/"+branch, next, old)
-
-	dependent, err := resolveNote(vault, "APP-T-0002")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := armedWaveReviewDependencyBlocker(vault, dependent); got != "" {
-		t.Fatalf("done canonical dependency blocked review: %q", got)
-	}
-	setWaveTaskState(t, vault, "APP-T-0001", "review", "waiting_on_review", "")
-	if got, want := armedWaveReviewDependencyBlocker(vault, dependent), "dependency APP-T-0001 has not completed objective review (status review)"; got != want {
-		t.Fatalf("review canonical dependency blocker = %q, want %q", got, want)
-	}
-}
-
-func TestArmedWaveReviewDependencyReadsSharedCheckoutRecord(t *testing.T) {
-	for _, strategy := range []string{"shared", "worktree"} {
-		t.Run(strategy, func(t *testing.T) {
-			repo, vault := newLandReadyForMainAdvanceTest(t, "recovered.txt", "landed\n")
-			wf := defaultWorkflow()
-			wf.ScheduledPromotion = ScheduledPromotionPolicy{}
-			wf.Workspace.Strategy = strategy
-			_, body, _ := strings.Cut(strings.TrimPrefix(defaultWorkflowMarkdown(), "---\n"), "\n---\n")
-			writeWorkflowForPreflightTest(t, vault, wf, body)
-			armedWaveDirectTask(t, vault, "APP-T-0002", []string{"APP-T-0001:hard"})
-			writeArmedWaveTestFields(t, vault, map[string]any{"members": []string{"APP-T-0001", "APP-T-0002"}})
-			armWaveForTest(t, vault)
-			// The integration branch still records the dependency in review,
-			// while the checkout closed it in place.
-			branch := "integration/W-0001"
-			old := strings.TrimSpace(gitDirOutput(t, repo, "rev-parse", branch))
-			worktree := filepath.Join(t.TempDir(), "integration")
-			gitDirOutput(t, repo, "worktree", "add", "--detach", worktree, branch)
-			setWaveTaskState(t, filepath.Join(worktree, ".tusker"), "APP-T-0001", "review", "waiting_on_review", "")
-			gitDirOutput(t, worktree, "commit", "-am", "dependency in review")
-			next := strings.TrimSpace(gitDirOutput(t, worktree, "rev-parse", "HEAD"))
-			gitDirOutput(t, repo, "worktree", "remove", "--force", worktree)
-			gitDirOutput(t, repo, "update-ref", "refs/heads/"+branch, next, old)
-			setWaveTaskState(t, vault, "APP-T-0001", "done", "done", "2026-07-07T00:00:00Z")
-
-			dependent, err := resolveNote(vault, "APP-T-0002")
-			if err != nil {
-				t.Fatal(err)
-			}
-			// Both modes land per task, so the leftover wave branch is history.
-			if got := armedWaveReviewDependencyBlocker(vault, dependent); got != "" {
-				t.Fatalf("%s dependency closed on the checkout still blocked review: %q", strategy, got)
-			}
-		})
-	}
-}
-
 // TestArmedWaveCacheSeesDependencyClosedElsewhere warms every cross-poll cache
 // a daemon pass reads (shared note cache, wave check index, ref note cache),
 // then closes the dependency the way a separate CLI process would: a raw file
@@ -470,37 +404,6 @@ func writeArmedWaveTestFields(t *testing.T, vault string, fields map[string]any)
 	}
 	if err := writeText(path, content); err != nil {
 		t.Fatal(err)
-	}
-}
-
-func TestSharedCheckoutArmedWaveUsesConfiguredProjectCapacity(t *testing.T) {
-	vault, idx, _ := armedWaveTestFixture(t)
-	task := idx.Tasks["APP-T-0001"]
-	wf := defaultWorkflow()
-	wf.Workspace.Strategy = string(WorkspaceStrategyShared)
-	wf.Runtime.MaxActiveRunsPerProject = 2
-	if got := projectActiveRunLimit(wf); got != 2 {
-		t.Fatalf("current checkout ignored configured capacity: %d", got)
-	}
-	if got := armedWaveDispatchBlocker(vault, task, wf, nil); got != "" {
-		t.Fatalf("disjoint parallel shared-checkout wave was rejected: %q", got)
-	}
-	empty := task
-	empty.Data = cloneMap(task.Data)
-	empty.Data["owned_paths"] = []string{}
-	empty.Data["contract_fingerprint"] = ""
-	empty.Data["state_rev"] = v7StateRev(empty.Data, empty.Body)
-	if got := armedWaveDispatchBlocker(vault, empty, wf, map[string]RunStatus{"other": {ItemID: "APP-T-0002", LeaseState: string(LeaseStateRunning)}}); !strings.Contains(got, "need owned_paths") {
-		t.Fatalf("empty shared-checkout ownership was admitted: %q", got)
-	}
-	wf.Runtime.MaxActiveRunsPerProject = 1
-	if got := armedWaveDispatchBlocker(vault, task, wf, nil); got != "" {
-		t.Fatalf("serial shared-checkout wave was rejected: %q", got)
-	}
-	wf.Workspace.Strategy = string(WorkspaceStrategyWorktree)
-	wf.Runtime.MaxActiveRunsPerProject = 2
-	if got := armedWaveDispatchBlocker(vault, task, wf, nil); got != "" {
-		t.Fatalf("isolated checkout ignored configured capacity: %q", got)
 	}
 }
 

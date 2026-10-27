@@ -103,23 +103,6 @@ type digestPendingHardGate struct {
 	UpdatedAt string `json:"updatedAt"`
 }
 
-func escalationV7Cmd(args Args) error {
-	if strings.EqualFold(args.String("_pos0"), "ack") {
-		shifted := Args{}
-		for key, value := range args {
-			if strings.HasPrefix(key, "_pos") {
-				continue
-			}
-			shifted[key] = value
-		}
-		if id := strings.TrimSpace(args.String("_pos1")); id != "" {
-			shifted["_pos0"] = id
-		}
-		return escalationV7AckCmd(shifted)
-	}
-	return escalationV7CreateCmd(args)
-}
-
 func escalationV7CreateCmd(args Args) error {
 	vaultPath, err := resolveVaultPath(args, false)
 	if err != nil {

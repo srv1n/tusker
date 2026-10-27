@@ -67,29 +67,33 @@ func daemonCmd(args Args) error {
 
 // daemonRunRoute: --once is one poll with no dispatch, and works while the
 // resident daemon holds the guard.
+// daemonDisabled switches background dispatch off while the daemon is
+// rebuilt on the thin lifecycle (lifecycle_thin.go). Its code stays compiled
+// so the rework starts from what exists.
+const daemonDisabled = true
+
+var errDaemonDisabled = tuskerError(errorInvalidTransition, "background dispatch is off while the daemon is reworked; start and finish tasks from your own session with `tusker start` and `tusker done`")
+
 func daemonRunRoute(args Args) error {
 	if args.Bool("once") {
 		return refreshCmd(args)
+	}
+	if daemonDisabled {
+		return errDaemonDisabled
 	}
 	return daemonRunCmd(args)
 }
 
 func daemonInstallRoute(args Args) error {
+	if daemonDisabled && !args.Bool("remove") {
+		return errDaemonDisabled
+	}
 	action := "install"
 	if args.Bool("remove") {
 		action = "uninstall"
 	}
 	args["_pos0"] = action
 	return daemonServiceCmd(args)
-}
-
-func projectsCmd(args Args) error {
-	switch verb := strings.ToLower(args.String("_pos0")); verb {
-	case "", "list":
-		return projectsListCmd(args)
-	default:
-		return unknownOperatorVerb("projects", verb, "list|add|set|remove")
-	}
 }
 
 // projectsAddRoute: --rebind <project-id> points an existing disabled

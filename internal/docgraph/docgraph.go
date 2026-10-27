@@ -56,8 +56,8 @@ const (
 // Status keeps the authored lifecycle value, which is kind-specific: docs
 // use current|superseded, proposals use proposed|accepted|implemented|
 // superseded, and decisions use proposed|accepted|superseded. CodeConformance
-// is independent of lifecycle: unverified|matches|drift|not_applicable, with
-// an empty value meaning unknown legacy conformance (treated as unverified).
+// is independent of lifecycle: unverified|matches|partial|drift|not_applicable,
+// with an empty value meaning unknown legacy conformance (treated as unverified).
 type Document struct {
 	Path            string
 	Kind            Kind
@@ -648,10 +648,11 @@ func ValidLifecycle(kind Kind, source, status string) bool {
 
 // ValidCodeConformance reports whether a code_conformance value names a known
 // state. Conformance is independent of lifecycle: unknown legacy conformance
-// is simply unset and treated as unverified.
+// is simply unset and treated as unverified; partial means partly built and is
+// treated like drift.
 func ValidCodeConformance(value string) bool {
 	switch strings.ToLower(strings.TrimSpace(value)) {
-	case "", "unverified", "matches", "drift", "not_applicable":
+	case "", "unverified", "matches", "partial", "drift", "not_applicable":
 		return true
 	default:
 		return false
@@ -663,7 +664,7 @@ func ValidCodeConformance(value string) bool {
 // scope (describes); anything less cannot claim the code matches.
 func checkConformance(doc Document) (string, string) {
 	if !ValidCodeConformance(doc.CodeConformance) {
-		return "DOC_CONFORMANCE_INVALID", fmt.Sprintf("unknown code_conformance %q; declare one of unverified, matches, drift, or not_applicable", doc.CodeConformance)
+		return "DOC_CONFORMANCE_INVALID", fmt.Sprintf("unknown code_conformance %q; declare one of unverified, matches, partial, drift, or not_applicable", doc.CodeConformance)
 	}
 	if doc.CodeConformance != "matches" {
 		return "", ""

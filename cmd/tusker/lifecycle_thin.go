@@ -1,0 +1,345 @@
+package main
+
+import (
+	"bytes"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"time"
+)
+
+// The thin lifecycle. A task is finished when its command checks exit 0 on
+// the committed tree: whoever did the work runs `tusker done` and the task
+// closes. Nothing is signed, fingerprinted or re-proved; the task file and git
+// are the whole record. A person is pulled in only through an open blocking
+// gate on the task (credentials, OAuth, a purchase), never to accept routine
+// work.
+
+// thinStart records actor as the task's owner. It refuses only what would
+// waste the work: an open blocking gate, an unfinished hard dependency, or a
+// live owner of overlapping paths.
+func thinStart(vault, id, actor string) error {
+	idx, err := loadV7Index(vault)
+	if err != nil {
+		return err
+	}
+	task, ok := idx.Tasks[id]
+	if !ok {
+		return tuskerError(errorNotFound, "task not found: "+id)
+	}
+	switch status := thinStatus(task); status {
+	case "done", "cancelled", "superseded":
+		return tuskerError(errorInvalidTransition, id+" is "+status)
+	}
+	if gate := thinOpenGate(idx, id); gate != "" {
+		return tuskerError(errorInvalidTransition, gate)
+	}
+	for _, edge := range v7TaskDependencyEdges(task, idx) {
+		if edge.Hardness != v7DependencyHardnessHard {
+			continue
+		}
+		if s := thinStatus(idx.Tasks[edge.ID]); s != "done" && s != "review" {
+			return tuskerError(errorInvalidTransition, id+" depends on "+edge.ID+", which is "+fallback(s, "missing"))
+		}
+	}
+	owned := normalizeList(task.Data["owned_paths"])
+	for otherID, other := range idx.Tasks {
+		owner := stringField(other.Data, "owner")
+		if otherID == id || owner == "" || owner == actor || v7TaskTerminal(other) {
+			continue
+		}
+		if thinPathsOverlap(owned, normalizeList(other.Data["owned_paths"])) {
+			return tuskerError(errorInvalidTransition, id+" overlaps "+otherID+", owned by "+owner)
+		}
+	}
+	now := time.Now().UTC().Format(time.RFC3339)
+	_, _, err = mutateV7DocumentLocked(task.AbsolutePath, v7FrontmatterOrder["task"], func(data map[string]any, body string) (map[string]any, string, bool, error) {
+		data["owner"], data["started_at"] = actor, now
+		data["updated_at"], data["updated_by"] = now, actor
+		return data, body, true, nil
+	})
+	if err != nil {
+		return err
+	}
+	fmt.Printf("%s started by %s\n", id, actor)
+	return emitV7Event(vault, id, "task", "claimed", actor, nil)
+}
+
+// thinDone runs each task's checks and closes the ones that pass. Tasks are
+// tried in rounds so a dependency closes before its dependents, whatever
+// order the IDs arrive in.
+func thinDone(vault string, ids []string, actor string) error {
+	results := map[string]string{}
+	closed := map[string]bool{}
+	pending := ids
+	for len(pending) > 0 {
+		var retry []string
+		for _, id := range pending {
+			reason, err := thinDoneOne(vault, id, actor)
+			switch {
+			case err == nil:
+				closed[id], results[id] = true, reason
+			case strings.HasPrefix(err.Error(), "depends on "):
+				retry, results[id] = append(retry, id), "skipped: "+err.Error()
+			default:
+				results[id] = "refused: " + err.Error()
+			}
+		}
+		if len(retry) == len(pending) {
+			break
+		}
+		pending = retry
+	}
+	for _, id := range ids {
+		fmt.Printf("%-12s %s\n", id, results[id])
+	}
+	if len(closed) < len(ids) {
+		return afterResultEmitted(tuskerError(errorEvidenceGate, "some tasks did not close; fix the named reason and rerun tusker done"))
+	}
+	return nil
+}
+
+func thinDoneOne(vault, id, actor string) (string, error) {
+	idx, err := loadV7Index(vault)
+	if err != nil {
+		return "", err
+	}
+	task, ok := idx.Tasks[id]
+	if !ok {
+		return "", fmt.Errorf("task not found")
+	}
+	switch status := thinStatus(task); status {
+	case "done":
+		return "already done", nil
+	case "cancelled", "superseded":
+		return "", fmt.Errorf("task is %s", status)
+	}
+	if gate := thinOpenGate(idx, id); gate != "" {
+		return "", fmt.Errorf("%s", gate)
+	}
+	for _, edge := range v7TaskDependencyEdges(task, idx) {
+		if edge.Hardness == v7DependencyHardnessHard && thinStatus(idx.Tasks[edge.ID]) != "done" {
+			return "", fmt.Errorf("depends on %s, which is not done", edge.ID)
+		}
+	}
+	repo := v7RepoRoot(vault)
+	owned := normalizeList(task.Data["owned_paths"])
+	if dirty := thinDirty(repo, vault, owned); dirty != "" {
+		return "", fmt.Errorf("uncommitted changes in owned paths; commit first:\n%s", dirty)
+	}
+	head, _ := gitOutputTrim(repo, "rev-parse", "HEAD")
+	before := thinDirty(repo, vault, nil)
+	rows := parseV7VerificationRows(task.Body)
+	timeout := v7VerificationSettingsFor(vault).timeout
+	ran := map[string]thinCheck{}
+	var failed []string
+	for i, row := range rows {
+		command, ok := v7VerificationCommand(row.Check)
+		if !ok || command == "" {
+			continue
+		}
+		check, seen := ran[command]
+		if !seen {
+			check = thinRunCheck(repo, command, timeout)
+			ran[command] = check
+		}
+		if check.exit == 0 {
+			rows[i].Result, rows[i].Notes = "pass", fmt.Sprintf("exit 0 in %s at %s", check.took, shortSHA(head))
+			continue
+		}
+		log := filepath.Join(vault, "scratch", id, fmt.Sprintf("check-%d.log", i+1))
+		if err := os.MkdirAll(filepath.Dir(log), 0o755); err == nil {
+			_ = os.WriteFile(log, check.output, 0o644)
+		}
+		rows[i].Result, rows[i].Notes = "fail", fmt.Sprintf("exit %d at %s; log %s", check.exit, shortSHA(head), log)
+		failed = append(failed, fmt.Sprintf("  %s (exit %d) — %s\n%s", command, check.exit, log, thinTail(check.output, 15)))
+	}
+	if after, _ := gitOutputTrim(repo, "rev-parse", "HEAD"); after != head || thinDirty(repo, vault, nil) != before {
+		return "", fmt.Errorf("the tree changed while checks ran; rerun when it is quiet")
+	}
+	now := time.Now().UTC().Format(time.RFC3339)
+	_, _, err = mutateV7DocumentLocked(task.AbsolutePath, v7FrontmatterOrder["task"], func(data map[string]any, body string) (map[string]any, string, bool, error) {
+		body = updateV7VerificationLedger(body, rows)
+		data["updated_at"], data["updated_by"] = now, actor
+		if len(failed) > 0 {
+			return data, body, true, nil
+		}
+		data["status"], data["readiness"], data["next_owner"] = "done", "done", "none"
+		data["closed_at"], data["closed_by"], data["closed_commit"] = now, actor, head
+		delete(data, "owner")
+		return data, body, true, nil
+	})
+	if err != nil {
+		return "", err
+	}
+	if len(failed) > 0 {
+		return "", fmt.Errorf("checks failed:\n%s", strings.Join(failed, "\n"))
+	}
+	if err := emitV7Event(vault, id, "task", "closed", actor, map[string]any{"commit": head}); err != nil {
+		return "", err
+	}
+	if affected, err := v7TaskIDsForTaskControl(vault, id); err == nil {
+		_, _ = reconcileV7ControlProjections(vault, affected, actor, "done:"+id)
+	}
+	if len(ran) == 0 {
+		return "done (no command checks)", nil
+	}
+	return fmt.Sprintf("done (checks passed: %d, at %s)", len(ran), shortSHA(head)), nil
+}
+
+// thinReview records a reviewer's verdict. changes_requested sends the task
+// back to rework with the summary; pass closes a task waiting in review.
+func thinReview(vault, id, actor, verdict, summary string) error {
+	task, err := resolveV7Note(vault, id, "task")
+	if err != nil {
+		return err
+	}
+	now := time.Now().UTC().Format(time.RFC3339)
+	_, _, err = mutateV7DocumentLocked(task.AbsolutePath, v7FrontmatterOrder["task"], func(data map[string]any, body string) (map[string]any, string, bool, error) {
+		switch verdict {
+		case "changes_requested":
+			data["status"], data["readiness"] = "rework", "ready"
+			data["next_owner"], data["next_action"] = "agent", "Address the review: "+summary
+			delete(data, "owner")
+			body = strings.TrimRight(body, "\n") + fmt.Sprintf("\n\n## Review %s\n\nChanges requested by %s: %s\n", now[:10], actor, summary)
+		case "pass":
+			if !strings.EqualFold(stringField(data, "status"), "review") {
+				return data, body, false, nil
+			}
+			data["status"], data["readiness"], data["closed_at"], data["closed_by"] = "done", "done", now, actor
+		default:
+			return data, body, false, tuskerError(errorInvalidArg, "--verdict must be pass or changes_requested")
+		}
+		data["updated_at"], data["updated_by"] = now, actor
+		return data, body, true, nil
+	})
+	if err != nil {
+		return err
+	}
+	fmt.Printf("%s %s by %s\n", id, verdict, actor)
+	kind := "review_passed"
+	if verdict == "changes_requested" {
+		kind = "review_failed"
+	}
+	return emitV7Event(vault, id, "task", kind, actor, map[string]any{"verdict": verdict, "summary": summary})
+}
+
+// thinStop releases the caller's ownership; --failed also sends the task to
+// rework so the next session sees it needs another pass.
+func thinStop(vault, id, actor string, failed bool) error {
+	task, err := resolveV7Note(vault, id, "task")
+	if err != nil {
+		return err
+	}
+	now := time.Now().UTC().Format(time.RFC3339)
+	_, _, err = mutateV7DocumentLocked(task.AbsolutePath, v7FrontmatterOrder["task"], func(data map[string]any, body string) (map[string]any, string, bool, error) {
+		delete(data, "owner")
+		if failed {
+			data["status"], data["next_owner"], data["next_action"] = "rework", "agent", "Retry the task; the last attempt failed."
+		}
+		data["updated_at"], data["updated_by"] = now, actor
+		return data, body, true, nil
+	})
+	if err != nil {
+		return err
+	}
+	fmt.Printf("%s released by %s\n", id, actor)
+	return emitV7Event(vault, id, "task", "claim_released", actor, map[string]any{"failed": failed})
+}
+
+// thinOpenGate names the first open blocking gate on the task and what the
+// person has to do, or returns "".
+func thinOpenGate(idx v7Index, id string) string {
+	for _, gate := range sortedV7Gates(idx) {
+		if !v7GateTouchesTask(gate, id) || !boolField(gate.Data, "blocking") || !strings.EqualFold(stringField(gate.Data, "status"), "open") {
+			continue
+		}
+		return fmt.Sprintf("waiting on %s (%s): %s", stringField(gate.Data, "id"), fallback(stringField(gate.Data, "owner"), "a person"), fallback(stringField(gate.Data, "action"), stringField(gate.Data, "title")))
+	}
+	return ""
+}
+
+func thinStatus(task Note) string {
+	return strings.ToLower(strings.TrimSpace(stringField(task.Data, "status")))
+}
+
+// thinDirty lists uncommitted changes, limited to paths when given. Tusker's
+// own vault files are excluded: done rewrites them itself.
+func thinDirty(repo, vault string, paths []string) string {
+	args := []string{"status", "--porcelain", "--", "."}
+	if len(paths) > 0 {
+		args = append(args[:3], paths...)
+	}
+	if rel, err := filepath.Rel(repo, vault); err == nil && !strings.HasPrefix(rel, "..") {
+		args = append(args, ":(exclude)"+filepath.ToSlash(rel))
+	}
+	out, _ := gitOutputTrim(repo, args...)
+	return out
+}
+
+func thinPathsOverlap(a, b []string) bool {
+	for _, x := range a {
+		x = strings.TrimSuffix(strings.TrimPrefix(x, "./"), "/")
+		for _, y := range b {
+			y = strings.TrimSuffix(strings.TrimPrefix(y, "./"), "/")
+			if x == y || strings.HasPrefix(x, y+"/") || strings.HasPrefix(y, x+"/") {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+type thinCheck struct {
+	exit   int
+	took   time.Duration
+	output []byte
+}
+
+// thinRunCheck runs one check command in the repo with the caller's own
+// environment, killing its whole process group at the timeout.
+func thinRunCheck(repo, command string, timeout time.Duration) thinCheck {
+	started := time.Now()
+	var out bytes.Buffer
+	cmd := exec.Command("/bin/sh", "-c", command)
+	cmd.Dir, cmd.Stdout, cmd.Stderr = repo, &out, &out
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	if err := cmd.Start(); err != nil {
+		return thinCheck{exit: 127, output: []byte(err.Error())}
+	}
+	done := make(chan error, 1)
+	go func() { done <- cmd.Wait() }()
+	exit := 0
+	select {
+	case err := <-done:
+		if exitErr, ok := err.(*exec.ExitError); ok {
+			exit = exitErr.ExitCode()
+		} else if err != nil {
+			exit = 1
+		}
+	case <-time.After(timeout):
+		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+		<-done
+		exit = 124
+		fmt.Fprintf(&out, "\ntimed out after %s\n", timeout)
+	}
+	return thinCheck{exit: exit, took: time.Since(started).Round(time.Second), output: out.Bytes()}
+}
+
+func thinTail(output []byte, n int) string {
+	lines := strings.Split(strings.TrimRight(string(output), "\n"), "\n")
+	if len(lines) > n {
+		lines = lines[len(lines)-n:]
+	}
+	return "    " + strings.Join(lines, "\n    ")
+}
+
+func shortSHA(sha string) string {
+	if len(sha) > 10 {
+		return sha[:10]
+	}
+	return sha
+}

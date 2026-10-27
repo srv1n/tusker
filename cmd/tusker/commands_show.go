@@ -231,14 +231,6 @@ func capsuleFrontmatterFacts(note Note) string {
 	return strings.Join(lines, "\n")
 }
 
-func synthesizeCapsuleWithVault(note Note, vaultPath string) string {
-	var idx v7Index
-	if vaultPath != "" && noteDisplayKind(note.Data) == "task" {
-		idx, _ = loadV7Index(vaultPath)
-	}
-	return synthesizeCapsuleWithIndex(note, vaultPath, idx)
-}
-
 func synthesizeCapsuleWithIndex(note Note, vaultPath string, idx v7Index) string {
 	var lines []string
 	noteType := noteDisplayKind(note.Data)

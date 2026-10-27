@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"math"
 	"os"
 	"path/filepath"
 	"sort"
@@ -218,68 +217,6 @@ func ownedSingleLink(info os.FileInfo) bool {
 	return ok && st.Uid == uint32(os.Getuid()) && st.Nlink == 1
 }
 
-// withTuskerScratchWrite coordinates a write/move only when its destination
-// is inside this vault's canonical scratch tree. Callers outside dispatch use
-// this wrapper; dispatch already holds withScratchRetentionLock.
-func withTuskerScratchWrite(vaultPath, target string, fn func() error) error {
-	root, err := filepath.Abs(strings.TrimSpace(vaultPath))
-	if err != nil {
-		return err
-	}
-	targetAbs, err := filepath.Abs(target)
-	if err != nil {
-		return err
-	}
-	for _, scratch := range []string{filepath.Join(root, "scratch"), filepath.Join(root, ".tusker", "scratch")} {
-		rel, relErr := filepath.Rel(scratch, targetAbs)
-		if relErr == nil && rel != "." && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && !filepath.IsAbs(rel) {
-			return withScratchRetentionLock(vaultPath, fn)
-		}
-	}
-	return fn()
-}
-
-func secureScratchMove(vaultPath, source, target string) error {
-	return withTuskerScratchWrite(vaultPath, target, func() error {
-		targetFD, base, inside, err := secureScratchParent(vaultPath, target)
-		if err != nil {
-			return err
-		}
-		if !inside {
-			return os.Rename(source, target)
-		}
-		defer unix.Close(targetFD)
-		sourceParent, err := filepath.EvalSymlinks(filepath.Dir(source))
-		if err != nil {
-			return err
-		}
-		sourceFD, err := unix.Open(sourceParent, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
-		if err != nil {
-			return err
-		}
-		defer unix.Close(sourceFD)
-		var sourceStat, targetStat unix.Stat_t
-		if err := unix.Fstatat(sourceFD, filepath.Base(source), &sourceStat, unix.AT_SYMLINK_NOFOLLOW); err != nil || sourceStat.Mode&unix.S_IFMT != unix.S_IFREG || sourceStat.Uid != uint32(os.Getuid()) || sourceStat.Nlink != 1 || sourceStat.Mode&0077 != 0 {
-			return errScratchRootUnsafe
-		}
-		if err := unix.Fstatat(targetFD, base, &targetStat, unix.AT_SYMLINK_NOFOLLOW); err == nil {
-			return os.ErrExist
-		} else if !errors.Is(err, unix.ENOENT) {
-			return err
-		}
-		if err := unix.Renameat(sourceFD, filepath.Base(source), targetFD, base); err != nil {
-			return err
-		}
-		if err := unix.Fstatat(targetFD, base, &targetStat, unix.AT_SYMLINK_NOFOLLOW); err != nil || targetStat.Mode&unix.S_IFMT != unix.S_IFREG || targetStat.Uid != uint32(os.Getuid()) || targetStat.Nlink != 1 || targetStat.Mode&0077 != 0 {
-			return errScratchRootUnsafe
-		}
-		if err := unix.Fsync(targetFD); err != nil {
-			return err
-		}
-		return unix.Fsync(sourceFD)
-	})
-}
-
 func openSecureScratchAppendUnlocked(vaultPath, target string) (*os.File, error) {
 	parentFD, base, inside, err := secureScratchParent(vaultPath, target)
 	if err != nil {
@@ -474,16 +411,6 @@ func totalScratchBytes(entries []scratchEntry) int64 {
 // ponytail: mtime idleness; a hand-named entry whose writer pauses longer than
 // this can be evicted mid-use. Task-keyed scratch is protected by task state.
 const scratchIdleGrace = time.Hour
-
-// planScratchGC returns entries whose newest content is older than ttl.
-func planScratchGC(vaultPath string, ttl time.Duration, now time.Time) ([]scratchEntry, error) {
-	entries, err := scanScratchEntries(vaultPath)
-	if err != nil {
-		return nil, err
-	}
-	plan, _, err := planScratchReclaim(vaultPath, entries, ttl, math.MaxInt64, now)
-	return plan, err
-}
 
 // planScratchReclaim is the TTL sweep plus budget eviction. While scratch stays
 // over budget it also takes idle entries: hand-named ones first, then scratch of

@@ -2,7 +2,6 @@ package main
 
 import (
 	"encoding/json"
-	"errors"
 	"runtime/debug"
 	"strings"
 	"testing"
@@ -73,33 +72,6 @@ func capabilityCommandNamed(commands []capabilityCommand, name string) (capabili
 		}
 	}
 	return capabilityCommand{}, false
-}
-
-func TestCapabilityCompatibilityFailsClosed(t *testing.T) {
-	previousContract := loadEmbeddedSkillCompatibility
-	previousPayload := loadEmbeddedSkillPayloadFingerprint
-	t.Cleanup(func() {
-		loadEmbeddedSkillCompatibility = previousContract
-		loadEmbeddedSkillPayloadFingerprint = previousPayload
-	})
-
-	loadEmbeddedSkillCompatibility = func() (skillCompatibilityContract, error) {
-		return skillCompatibilityContract{}, errors.New("contract fixture failed")
-	}
-	if _, err := buildCapabilitiesManifest(nil, ""); err == nil || !strings.Contains(err.Error(), "contract fixture failed") {
-		t.Fatalf("contract failure was not propagated: %v", err)
-	}
-	if err := capabilitiesCmd(Args{"json": "true"}); err == nil || errorToIssue(err).Code != errorCapabilityContractInvalid {
-		t.Fatalf("capabilities command did not fail closed: %v", err)
-	}
-
-	loadEmbeddedSkillCompatibility = previousContract
-	loadEmbeddedSkillPayloadFingerprint = func() (string, error) {
-		return "", errors.New("payload fixture failed")
-	}
-	if _, err := buildCapabilitiesManifest(nil, ""); err == nil || !strings.Contains(err.Error(), "payload fixture failed") {
-		t.Fatalf("payload failure was not propagated: %v", err)
-	}
 }
 
 func capabilitiesContainCommand(commands []capabilityCommand, name string) bool {

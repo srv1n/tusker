@@ -81,11 +81,6 @@ func (s *RuntimeStore) endOwnedProcess(id int64, reason string) error {
 	return err
 }
 
-// ownedProcesses returns every row ever recorded, for history views.
-func (s *RuntimeStore) ownedProcesses() ([]ownedProcess, error) {
-	return s.queryOwnedProcesses(``)
-}
-
 // openOwnedProcesses returns only rows whose process has not ended, so the
 // janitor and starter cleanup never rescan history.
 func (s *RuntimeStore) openOwnedProcesses() ([]ownedProcess, error) {
@@ -163,23 +158,6 @@ func (s *RuntimeStore) recordProcessEvent(p ownedProcess, kind, reason, rule str
 	_, err := s.exec(`INSERT INTO process_events (process_id, owner, pid, pgid, kind, reason, rule, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
 		p.ID, p.Owner, p.PID, p.PGID, kind, reason, rule, time.Now().UTC().Format(time.RFC3339Nano))
 	return err
-}
-
-func (s *RuntimeStore) processEvents() ([]processEvent, error) {
-	rows, err := s.query(`SELECT process_id, owner, pid, pgid, kind, reason, rule, at FROM process_events ORDER BY id`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []processEvent
-	for rows.Next() {
-		var e processEvent
-		if err := rows.Scan(&e.ProcessID, &e.Owner, &e.PID, &e.PGID, &e.Kind, &e.Reason, &e.Rule, &e.At); err != nil {
-			return nil, err
-		}
-		out = append(out, e)
-	}
-	return out, rows.Err()
 }
 
 // starterAlive reports whether a "pid:<pid>@<start>" starter still runs. A

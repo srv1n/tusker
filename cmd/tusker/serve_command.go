@@ -1281,31 +1281,6 @@ func (s *serveServer) cachedSnapshotForProject(projectID string) (serveSnapshot,
 	return serveSnapshot{}, false
 }
 
-// dropProjectSnapshot removes cached entries outright so the next read rebuilds
-// synchronously. Use after a mutation whose effect must be visible immediately;
-// invalidateProjectSnapshot marks a stale entry for the next read to rebuild.
-func (s *serveServer) dropProjectSnapshot(projectID string) {
-	projectID = strings.TrimSpace(projectID)
-	s.snapshotMu.Lock()
-	for key, entry := range s.snapshots {
-		if entry == nil {
-			continue
-		}
-		if projectID == "" || entry.project.ProjectID == projectID || key == projectID {
-			if entry.building {
-				entry.invalid = true
-				continue
-			}
-			delete(s.snapshots, key)
-		}
-	}
-	s.snapshotMu.Unlock()
-	s.summaryMu.Lock()
-	s.summary = nil
-	s.summaryAt = time.Time{}
-	s.summaryMu.Unlock()
-}
-
 func (s *serveServer) loadQueueExplanationsForProject(project RegisteredProject) map[string]automationTaskExplanation {
 	return s.loadQueueExplanationsForProjectMode(project, false)
 }

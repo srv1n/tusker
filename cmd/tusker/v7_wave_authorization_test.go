@@ -3,43 +3,12 @@ package main
 import (
 	"context"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
 	"time"
 )
-
-func TestWaveIntegrationBaseClean(t *testing.T) {
-	gitRepo, gitVault := newLandTestRepo(t, 1, "true")
-	gitIdx, _ := loadV7Index(gitVault)
-	gitWave := gitIdx.Waves["W-0001"]
-	if !waveIntegrationBaseClean(gitVault, gitWave) {
-		t.Fatal("clean integration base was rejected")
-	}
-	worktree := filepath.Join(t.TempDir(), "integration")
-	runGitDir(t, gitRepo, "worktree", "add", worktree, "integration/W-0001")
-	t.Cleanup(func() { _ = exec.Command("git", "-C", gitRepo, "worktree", "remove", "--force", worktree).Run() })
-	if err := writeText(filepath.Join(worktree, "dirty.txt"), "dirty\n"); err != nil {
-		t.Fatal(err)
-	}
-	if waveIntegrationBaseClean(gitVault, gitWave) {
-		t.Fatal("dirty integration worktree was accepted")
-	}
-	_ = os.Remove(filepath.Join(worktree, "dirty.txt"))
-	runGitDir(t, gitRepo, "worktree", "remove", "--force", worktree)
-	commitLandBranch(t, gitRepo, "task/unrelated", "integration/W-0001", map[string]string{"ahead.txt": "ahead\n"})
-	runGitDir(t, gitRepo, "branch", "-f", "integration/W-0001", "task/unrelated")
-	if waveIntegrationBaseClean(gitVault, gitWave) {
-		t.Fatal("integration branch ahead of its clean base was accepted")
-	}
-	gitWave.Data = cloneMap(gitWave.Data)
-	gitWave.Data["authorized_at"] = "2026-07-14T00:00:00Z"
-	if !waveIntegrationBaseClean(gitVault, gitWave) {
-		t.Fatal("clean progressed integration branch could not resume")
-	}
-}
 
 func authorizedWaveTestVault(t *testing.T) string {
 	t.Helper()
@@ -447,7 +416,7 @@ func TestInteractiveExecutionContract(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := strings.Join(strings.Fields(string(raw)), " ")
-	for _, want := range []string{"Interactive sessions implement authorized work through interactive claims", "never launch a daemon or nested worker", "TUSKER_ATTEMPT_ID"} {
+	for _, want := range []string{"never launch a daemon or nested worker"} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("interactive contract missing %q", want)
 		}

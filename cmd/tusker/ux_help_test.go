@@ -71,20 +71,6 @@ func TestUpdateHelpExplainsSkillRefresh(t *testing.T) {
 	}
 }
 
-func TestVaultHelpExplainsSharedObsidianMounts(t *testing.T) {
-	output := captureStdout(t, printVaultHelp)
-	for _, expected := range []string{
-		"tusker vault --path <obsidian-vault>",
-		"tusker vault --mount [--repo <path>] [--vault <path>] [--name <folder>]",
-		"Link repo-local Tusker trackers into one shared Obsidian vault",
-		"vault mount creates a symlink",
-	} {
-		if !strings.Contains(output, expected) {
-			t.Fatalf("vault help missing %q:\n%s", expected, output)
-		}
-	}
-}
-
 func TestWaveCreateHelpShowsAuthoringSchema(t *testing.T) {
 	output := captureStdout(t, func() { printCommandHelp("new") })
 	for _, expected := range []string{"tusker.wave-authoring/v1", "human_actions:", "owned_paths:", "kind:", "command:", "ledger:"} {
@@ -102,75 +88,6 @@ func TestParseCLIHandlesNoCommand(t *testing.T) {
 		command, args := parseCLI(argv)
 		assertEqual(t, "", command, "parsed command")
 		assertEqual(t, 0, len(args), "parsed args")
-	}
-}
-
-func TestRuntimeHelpExplainsOperatorSurface(t *testing.T) {
-	for name, fn := range map[string]func(){
-		"daemon":   printDaemonHelp,
-		"projects": printProjectsHelp,
-		"runs":     printRunsHelp,
-		"refresh":  printRefreshHelp,
-	} {
-		output := captureStdout(t, fn)
-		for _, expected := range []string{"Usage:", "Purpose:"} {
-			if !strings.Contains(output, expected) {
-				t.Fatalf("%s help missing %q:\n%s", name, expected, output)
-			}
-		}
-	}
-	mainHelp := captureStdout(t, func() { printHelp(false) })
-	for _, expected := range []string{"daemon", "projects", "runs", "refresh", "search", "show"} {
-		if !strings.Contains(mainHelp, expected) {
-			t.Fatalf("main help missing %q:\n%s", expected, mainHelp)
-		}
-	}
-}
-
-func TestSearchHelpExplainsBoundedTrackerLookup(t *testing.T) {
-	output := captureStdout(t, printSearchHelp)
-	for _, expected := range []string{
-		"tusker list --grep <text>",
-		"generated indexes",
-		"Attachments",
-		"--limit <n>",
-	} {
-		if !strings.Contains(output, expected) {
-			t.Fatalf("search help missing %q:\n%s", expected, output)
-		}
-	}
-}
-
-func TestShowHelpExplainsCapsuleFirst(t *testing.T) {
-	output := captureStdout(t, printShowHelp)
-	for _, expected := range []string{
-		"tusker show <ID>",
-		"--capsule",
-		"--acceptance",
-		"Defaults to --capsule",
-		"small log tail",
-	} {
-		if !strings.Contains(output, expected) {
-			t.Fatalf("show help missing %q:\n%s", expected, output)
-		}
-	}
-}
-
-func TestListHelpExplainsProgressiveDisclosure(t *testing.T) {
-	output := captureStdout(t, printListHelp)
-	for _, expected := range []string{
-		"--open|--closed",
-		"--limit <n>",
-		"--width <cols>",
-		"compact epic table",
-		"drops low-value columns",
-		"without dumping note bodies",
-		"tusker list --vault ./.tusker --type epic",
-		"tusker list --vault ./.tusker --epic ORC --type task --open",
-	} {
-		if !strings.Contains(output, expected) {
-			t.Fatalf("list help missing %q:\n%s", expected, output)
-		}
 	}
 }
 

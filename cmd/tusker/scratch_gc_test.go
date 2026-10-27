@@ -64,25 +64,6 @@ func seedAgedScratchBody(t *testing.T, vault, name, body string, age time.Durati
 	return dir
 }
 
-func TestScratchGCDryRunListsStaleEntries(t *testing.T) {
-	vault := newScratchVault(t)
-	stale := seedAgedScratch(t, vault, "rejected_renders", 30*24*time.Hour)
-
-	entries, err := planScratchGC(vault, defaultScratchTTLDays*24*time.Hour, time.Now())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(entries) != 1 || entries[0].Name != "rejected_renders" {
-		t.Fatalf("expected the stale entry in the plan, got %+v", entries)
-	}
-	if err := scratchGCCmd(Args{"vault": vault, "quiet": "true"}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := os.Stat(stale); err != nil {
-		t.Fatalf("dry run must not delete anything: %v", err)
-	}
-}
-
 func TestScratchGCAppliesWithYes(t *testing.T) {
 	vault := newScratchVault(t)
 	stale := seedAgedScratch(t, vault, "old-task-output", 30*24*time.Hour)

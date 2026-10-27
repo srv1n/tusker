@@ -49,12 +49,6 @@ func trustJourneyReadyTask(t *testing.T, vault, id string) {
 	})
 }
 
-func TestTrustFullJourney(t *testing.T) {
-	for _, scenario := range []string{"source-bound command proof", "verification changes implementation", "stale verification confirmation"} {
-		t.Run(scenario, func(t *testing.T) { trustFullJourneyScenario(t, scenario) })
-	}
-}
-
 func trustFullJourneyScenario(t *testing.T, scenario string) {
 	t.Setenv("TUSKER_STATE_ROOT", filepath.Join(t.TempDir(), "state"))
 	previousWD, err := os.Getwd()

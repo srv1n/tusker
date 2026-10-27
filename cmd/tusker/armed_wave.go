@@ -346,10 +346,6 @@ func armedWaveDispatchTaskProjectionWithMemo(memo *armedWavePassMemo, vaultPath 
 	return projected, projectedIdx, true, nil
 }
 
-func armedWaveReviewDependencyBlocker(vaultPath string, task Note) string {
-	return armedWaveReviewDependencyBlockerWithMemo(nil, vaultPath, task)
-}
-
 func armedWaveReviewDependencyBlockerWithMemo(memo *armedWavePassMemo, vaultPath string, task Note) string {
 	wave, idx, armed := armedWaveForTaskWithMemo(memo, vaultPath, task)
 	if !armed {
@@ -395,10 +391,6 @@ func armedWaveDependencyIntegrationBranch(idx v7Index, currentWave, dependency N
 		return v7WaveIntegrationBranch(dependencyWave)
 	}
 	return v7WaveIntegrationBranch(currentWave)
-}
-
-func armedWaveDispatchBlocker(vaultPath string, task Note, wf Workflow, runs map[string]RunStatus) string {
-	return armedWaveDispatchBlockerWithMemo(nil, vaultPath, task, wf, runs)
 }
 
 func armedWaveDispatchBlockerWithMemo(memo *armedWavePassMemo, vaultPath string, task Note, wf Workflow, runs map[string]RunStatus) string {

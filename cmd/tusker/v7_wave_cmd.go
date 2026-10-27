@@ -16,29 +16,6 @@ var v7WaveGroupOrder = []string{
 	"done", "parked", "ready", "blocked",
 }
 
-func waveV7Cmd(args Args) error {
-	switch strings.ToLower(args.String("_pos0")) {
-	case "create":
-		return waveV7CreateCmd(shiftV7WaveArgs(args, 1))
-	case "add":
-		return waveV7AddCmd(shiftV7WaveArgs(args, 1))
-	case "remove":
-		return waveV7RemoveCmd(shiftV7WaveArgs(args, 1))
-	case "show":
-		return waveV7ShowCmd(shiftV7WaveArgs(args, 1))
-	case "outcome":
-		return waveV7OutcomeCmd(shiftV7WaveArgs(args, 1))
-	case "brief":
-		return waveV7BriefCmd(shiftV7WaveArgs(args, 1))
-	case "pause":
-		return waveV7PauseCmd(shiftV7WaveArgs(args, 1))
-	case "resume":
-		return waveV7ResumeCmd(shiftV7WaveArgs(args, 1))
-	default:
-		return tuskerError(errorMissingArg, "Usage: tusker new wave|add|remove|show|brief|preflight|arm|pause|resume|disarm|refingerprint ...")
-	}
-}
-
 func shiftV7WaveArgs(args Args, n int) Args {
 	out := Args{}
 	for key, value := range args {

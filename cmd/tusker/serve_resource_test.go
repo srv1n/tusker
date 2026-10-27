@@ -69,33 +69,6 @@ func TestServeWarmRunReadsSkipVaultAndDocsBuilds(t *testing.T) {
 	}
 }
 
-func TestServeRuntimeInvalidationKeepsNotesDocsProjection(t *testing.T) {
-	server := newServeEmptyNeedsFixture(t)
-	if _, err := server.loadSnapshotForProject("app"); err != nil {
-		t.Fatal(err)
-	}
-	indexLoads, docsWalks := 0, 0
-	loadV7IndexObserver = func() { indexLoads++ }
-	serveDocWalkObserver = func(string) { docsWalks++ }
-	t.Cleanup(func() { loadV7IndexObserver, serveDocWalkObserver = nil, nil })
-	run := RunStatus{ProjectID: "app", RecordID: "APP-T-0001", ItemID: "APP-T-0001", LeaseState: string(LeaseStateInterrupted), AttemptOutcome: string(AttemptOutcomeCancelled), Terminal: true}
-	if err := server.store.UpsertRun(run); err != nil {
-		t.Fatal(err)
-	}
-	server.invalidateProjectRuntimeSnapshot("app")
-	snap, err := server.loadFreshSnapshotForProject("app")
-	if err != nil {
-		t.Fatal(err)
-	}
-	entry := server.snapshots["app"]
-	if len(snap.runs) != 1 || entry.buildCount != 1 || entry.runtimeBuildCount != 1 || indexLoads != 0 || docsWalks != 0 {
-		t.Fatalf("runtime update rebuilt content: runs=%d builds=%d runtime=%d index=%d docs=%d", len(snap.runs), entry.buildCount, entry.runtimeBuildCount, indexLoads, docsWalks)
-	}
-	if entry.contentHash != serveSnapshotContentHash(snap) {
-		t.Fatal("incremental runtime hash disagrees with fresh projection hash")
-	}
-}
-
 func TestServeForgetProjectDropsProjectionAndNoteCache(t *testing.T) {
 	server := newServeEmptyNeedsFixture(t)
 	if _, err := server.loadSnapshotForProject("app"); err != nil {

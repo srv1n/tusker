@@ -98,58 +98,6 @@ func TestV7CapsuleTemplatesAndGeneratedRecords(t *testing.T) {
 	}
 }
 
-func TestV7CapsuleSurfacesInListSearchShowAndPacket(t *testing.T) {
-	vault := t.TempDir()
-	if err := bootstrapV7Profile(vault, "v7"); err != nil {
-		t.Fatal(err)
-	}
-	if err := newV7Epic(Args{"vault": vault, "quiet": "true", "acronym": "APP", "title": "App V7", "summary": "V7 tracker smoke.", "v7": "true"}); err != nil {
-		t.Fatal(err)
-	}
-	if err := newV7Task(Args{"owned-paths": "cmd/tusker", "vault": vault, "quiet": "true", "epic": "APP", "title": "Domain packet", "risk": "low", "priority": "p2", "domains": "project", "v7": "true"}); err != nil {
-		t.Fatal(err)
-	}
-
-	listOutput := captureStdout(t, func() {
-		if err := listCmd(Args{"vault": vault, "json": "true", "type": "epic"}); err != nil {
-			t.Fatal(err)
-		}
-	})
-	listPayload := decodeJSONMap(t, listOutput)
-	items := listPayload["items"].([]any)
-	first := items[0].(map[string]any)
-	capsule := first["capsule"].(map[string]any)
-	assertContainsIndexTest(t, capsule["what"].(string), "APP epic")
-
-	searchOutput := captureStdout(t, func() {
-		if err := searchCmd(Args{"vault": vault, "json": "true", "query": "workstream"}); err != nil {
-			t.Fatal(err)
-		}
-	})
-	searchPayload := decodeJSONMap(t, searchOutput)
-	searchItems := searchPayload["items"].([]any)
-	searchCapsule := searchItems[0].(map[string]any)["capsule"].(map[string]any)
-	assertContainsIndexTest(t, searchCapsule["use_when"].(string), "workstream")
-
-	showOutput := captureStdout(t, func() {
-		if err := showCmd(Args{"vault": vault, "_pos0": "project", "capsule": "true"}); err != nil {
-			t.Fatal(err)
-		}
-	})
-	assertContainsIndexTest(t, showOutput, "- What:")
-	assertContainsIndexTest(t, showOutput, "Domain index for Project")
-
-	taskPath := filepath.Join(vault, "work", "tasks", "APP-T-0001.md")
-	taskData, taskBody, err := parseFrontmatterMustRead(taskPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	packet := v7Packet(vault, Note{AbsolutePath: taskPath, Data: taskData, Body: taskBody}, mustIndex(t, vault), "agent")
-	assertContainsIndexTest(t, packet, "## Routed file capsules")
-	assertContainsIndexTest(t, packet, "Domain index for Project")
-	assertContainsIndexTest(t, packet, "Current durable truth")
-}
-
 func TestV7CapsulePacketDefaultsNoDomainTasksToProjectRoute(t *testing.T) {
 	vault := t.TempDir()
 	if err := bootstrapV7Profile(vault, "v7"); err != nil {

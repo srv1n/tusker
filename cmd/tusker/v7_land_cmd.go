@@ -191,17 +191,6 @@ func landV7CmdWithDepartureAuthority(args Args, frozenSources map[string]string,
 	return landV7CmdWithAuthority(context.Background(), args, frozenSources, v7LandingAuthorityDeparture, authority, &internal)
 }
 
-func landV7CmdAsWaveDrain(args Args) error {
-	// Wave draining is a daemon workflow label, not a signing capability.
-	// Its ordinary landing receipt may support idempotent Git staging, but it
-	// must never become scheduled-departure source authority.
-	internal, err := newV7InternalActor("daemon:wave-drain")
-	if err != nil {
-		return err
-	}
-	return landV7CmdWithAuthority(context.Background(), args, nil, "", nil, &internal)
-}
-
 // recoverV7ReviewPassLanding finishes a review-pass landing that stopped
 // after the integration ref moved. Under the landing lock it finds the landing
 // receipt for this task's exact reviewed commit, checks the receipt's merge is
@@ -1490,10 +1479,6 @@ func runV7LandingGateEvidenceWithIsolation(ctx context.Context, vaultPath, workD
 	evidence.FinishedAt = time.Now().UTC().Format(time.RFC3339Nano)
 	evidence.Summary = "gate passed: " + strings.Join(commands, " && ")
 	return evidence
-}
-
-func runV7LandingGateCommand(workDir, command string, isolated bool) ([]byte, error) {
-	return runV7OwnedLandingGateCommand(context.Background(), "landing_gate:"+workDir, workDir, command, isolated)
 }
 
 // Both gate paths run through runOwnedCheck: own process group, inventory

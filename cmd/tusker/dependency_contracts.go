@@ -124,14 +124,6 @@ func dependencyContractReviewForTask(idx v7Index, task Note) dependencyContractR
 	return out
 }
 
-func dependencyContractReviewForTaskAtVault(vault string, task Note) (dependencyContractReviewProjection, error) {
-	idx, err := loadV7Index(vault)
-	if err != nil {
-		return newDependencyContractReviewProjection(), err
-	}
-	return dependencyContractReviewForTask(idx, task), nil
-}
-
 func dependencyContractReviewRowFor(idx v7Index, consumer Note, entry dependencyContractEntry) dependencyContractReviewRow {
 	target := strings.ToUpper(strings.TrimSpace(entry.TaskID))
 	row := dependencyContractReviewRow{

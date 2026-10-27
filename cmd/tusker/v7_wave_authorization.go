@@ -31,10 +31,6 @@ func waveV7PauseCmd(args Args) error {
 	return directWaveControlCmd(args, "wave pause", directWavePause)
 }
 
-func waveV7ResumeCmd(args Args) error {
-	return directWaveControlCmd(args, "wave resume", directWaveResume)
-}
-
 type waveMaterialResult struct {
 	fingerprint string
 	issues      []string
@@ -387,55 +383,6 @@ func waveAuthorizationProjectionAction(state string) string {
 	default:
 		return "tusker start <wave-id> --by <actor>"
 	}
-}
-
-func waveIntegrationBaseClean(vaultPath string, wave Note) bool {
-	repoRoot := v7RepoRoot(vaultPath)
-	branch := firstNonEmpty(stringField(wave.Data, "integration_branch"), v7IntegrationBranchName(stringField(wave.Data, "id")))
-	if !v7GitRepo(repoRoot) {
-		return false
-	}
-	defaultBranch := v7DefaultBranch(vaultPath)
-	baseRev, baseErr := gitCombined(repoRoot, "rev-parse", "refs/heads/"+defaultBranch)
-	if baseErr != nil {
-		return false
-	}
-	baseRev = strings.TrimSpace(baseRev)
-	frozenBase := strings.TrimSpace(stringField(wave.Data, "integration_base_sha"))
-	branchRef := "refs/heads/" + branch
-	if !gitRefExists(repoRoot, branchRef) {
-		// A newly authored wave intentionally has no integration ref. It is
-		// clean only while its frozen base still is the configured default.
-		if frozenBase == "" || frozenBase != baseRev {
-			return false
-		}
-	} else {
-		integrationRev, integrationErr := gitCombined(repoRoot, "rev-parse", branchRef)
-		if integrationErr != nil {
-			return false
-		}
-		integrationRev = strings.TrimSpace(integrationRev)
-		expected := firstNonEmpty(frozenBase, baseRev)
-		if stringField(wave.Data, "authorized_at") == "" {
-			if integrationRev != expected {
-				return false
-			}
-		} else {
-			if _, err := gitCombined(repoRoot, "merge-base", "--is-ancestor", expected, integrationRev); err != nil {
-				return false
-			}
-		}
-	}
-	for _, worktree := range v7ListWorktrees(repoRoot) {
-		if worktree.Branch != branchRef {
-			continue
-		}
-		dirty, err := inPlaceDirtyPaths(worktree.Path)
-		if err != nil || len(dirty) > 0 {
-			return false
-		}
-	}
-	return true
 }
 
 func sortedStrings(values []string) []string {

@@ -7,8 +7,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"gopkg.in/yaml.v3"
 )
 
 func TestRunnerPolicyIgnoresTaskDurationLimit(t *testing.T) {
@@ -379,86 +377,6 @@ func TestFirstEventDeadlineReportsDeadWrapperHeartbeat(t *testing.T) {
 	if !strings.Contains(reason, "runner never started") {
 		t.Fatalf("expected first-event deadline reason, got %q", reason)
 	}
-}
-
-func TestCodexExecCompletionRecordsSucceeded(t *testing.T) {
-	vault := automationTestVault(t)
-	disableReviewerForTest(t, vault)
-	mustRunPickupTest(t, Args{"vault": vault, "quiet": "true", "epic": "APP", "title": "Codex exec completion", "risk": "low", "priority": "p0", "owned-paths": "src", "v7": "true"}, newV7Task)
-	makeV7TaskDispatchableForTest(t, vault, "APP-T-0001")
-	if _, err := upsertV7Verification(vault, "APP-T-0001", v7VerificationRow{CoverText: "A1", Check: "command: true", Result: "pass", Notes: "fixture proof"}, "agent:test"); err != nil {
-		t.Fatal(err)
-	}
-	setAutomationV7TaskFields(t, vault, "APP-T-0001", map[string]any{"status": "review", "readiness": "waiting_on_review", "next_owner": "reviewer"})
-	wfFile, err := loadWorkflow(vault)
-	if err != nil {
-		t.Fatal(err)
-	}
-	wfFile.Data.Codex.MaxTurns = 2
-	rawWorkflow, err := yaml.Marshal(wfFile.Data)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := writeText(workflowPath(vault), "---\n"+strings.TrimSpace(string(rawWorkflow))+"\n---\n"+wfFile.Body); err != nil {
-		t.Fatal(err)
-	}
-	project := registerAutomationTestProject(t, vault)
-	store, err := OpenRuntimeStore(DefaultStateRoot())
-	if err != nil {
-		t.Fatal(err)
-	}
-	rawLogPath := filepath.Join(t.TempDir(), "codex.raw.log")
-	statusPath := filepath.Join(t.TempDir(), "status.json")
-	eventSinkPath := filepath.Join(t.TempDir(), "events.jsonl")
-	if err := writeText(rawLogPath, fakeCodexExecJSONL("session-complete")); err != nil {
-		t.Fatal(err)
-	}
-	if err := writeRunnerStatusFile(statusPath, 0); err != nil {
-		t.Fatal(err)
-	}
-	workspace := orchestrationGitRepo(t)
-	run := RunStatus{
-		ProjectID:       project.ProjectID,
-		RecordID:        "APP-T-0001",
-		ItemID:          "APP-T-0001",
-		Runner:          string(RunnerCodexExec),
-		Lane:            runLaneExecute,
-		LeaseState:      string(LeaseStateRunning),
-		AttemptOutcome:  string(AttemptOutcomeNone),
-		ActiveAttemptID: "attempt-complete",
-		SessionRef:      "session-complete",
-		RawLogPath:      rawLogPath,
-		EventSinkPath:   eventSinkPath,
-		StatusPath:      statusPath,
-		WorkspacePath:   workspace,
-		AttemptCount:    1,
-		UpdatedAt:       "2026-07-06T00:00:00Z",
-	}
-	if err := store.UpsertRun(run); err != nil {
-		t.Fatal(err)
-	}
-	if err := store.SaveAttempt(RunAttempt{AttemptID: run.ActiveAttemptID, ProjectID: run.ProjectID, RecordID: run.RecordID, ItemID: run.ItemID, Runner: run.Runner, Lane: run.Lane, RawLogPath: rawLogPath, EventSinkPath: eventSinkPath, StatusPath: statusPath}); err != nil {
-		t.Fatal(err)
-	}
-	_ = store.Close()
-
-	daemon, err := NewDaemon(DefaultStateRoot())
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer daemon.Close()
-	if err := daemon.PollOnce(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-	updated := latestRunForRecord(t, daemon.store, project.ProjectID, "APP-T-0001")
-	assertEqual(t, string(LeaseStateReleased), updated.LeaseState, "completion lease")
-	assertEqual(t, string(AttemptOutcomeSucceeded), updated.AttemptOutcome, "completion outcome")
-	attempts, err := daemon.store.ListAttemptsForRun(project.ProjectID, "APP-T-0001")
-	if err != nil {
-		t.Fatal(err)
-	}
-	assertEqual(t, string(AttemptOutcomeSucceeded), attempts[0].Outcome, "completion attempt outcome")
-	assertEqual(t, 2, attempts[0].TurnsUsed, "completion turns used")
 }
 
 func codexExecHeartbeatRunForTest(rawLogPath string, at time.Time) RunStatus {

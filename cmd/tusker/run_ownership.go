@@ -762,11 +762,6 @@ func (s *runOwnershipService) ownedRun(identity, owner string) (*RunStatus, erro
 	return run, nil
 }
 
-func runsClaimCmd(args Args) error {
-	// Compatibility surface: do not create a second notion of an active run.
-	return workSessionStartCmd(args)
-}
-
 func runsLifecycleCmd(args Args, action string) error {
 	args["interactive-work-session"] = "true"
 	store, err := OpenRuntimeStore(DefaultStateRoot())

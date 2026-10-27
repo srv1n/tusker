@@ -64,10 +64,6 @@ func runnerCommandSearchPath() string {
 	return runnerCommandSearchPathWithLogin(runnerLoginShellPath())
 }
 
-func runnerCommandSearchPathWithoutLogin() string {
-	return runnerCommandSearchPathWithLogin("")
-}
-
 func runnerCommandSearchPathWithLogin(loginPath string) string {
 	parts := []string{}
 	parts = appendPathList(parts, os.Getenv(runnerPathPrefixEnv))

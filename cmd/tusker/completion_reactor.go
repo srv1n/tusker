@@ -385,31 +385,6 @@ func (d *Daemon) validateReviewFindingClosure(projectID string, result ReviewRes
 	return nil
 }
 
-func completionWaveForReviewedTask(vaultPath string, task Note) (Note, bool) {
-	waveID := stringField(task.Data, "wave")
-	if waveID == "" {
-		return Note{}, false
-	}
-	idx, err := loadV7Index(vaultPath)
-	if err != nil {
-		return Note{}, false
-	}
-	wave, ok := idx.Waves[waveID]
-	if !ok {
-		return Note{}, false
-	}
-	if v7ImplicitDeliveryUnit(wave) {
-		members := normalizeList(wave.Data["members"])
-		return wave, len(members) == 1 && members[0] == resultTaskID(task) && stringField(wave.Data, "delivery_task") == resultTaskID(task)
-	}
-	_, _, compatible := completionWaveAuthorizationCompatibility(vaultPath, idx, wave)
-	return wave, compatible
-}
-
-func resultTaskID(task Note) string {
-	return strings.ToUpper(strings.TrimSpace(stringField(task.Data, "id")))
-}
-
 type completionCloseAuthorityProjection struct {
 	Schema            string                       `json:"schema"`
 	TaskID            string                       `json:"task_id"`
@@ -469,35 +444,6 @@ func completionFrozenAuthorityRepairError(transaction *completionTransaction, re
 	return tuskerError(completionRepairRequiredError, "completion transaction cannot authenticate its frozen authority: "+reason,
 		withContext(context),
 		withHint("repair or replace the persisted transaction authority; do not hand back or close the reviewed task"))
-}
-
-// completionWaveAuthorizationCompatibility admits one narrow migration shape:
-// older scheduled waves were armed before integration_base_sha was persisted.
-// If their integration ref is still absent, the newly frozen base is the
-// current clean default tip, and the stored fingerprint exactly matches the
-// otherwise identical pre-base material, completion may perform the intended
-// zero-old CAS. New direct Start waves include the base in material and do
-// not enter this compatibility path.
-func completionWaveAuthorizationCompatibility(vaultPath string, idx v7Index, wave Note) (material, stored string, compatible bool) {
-	material, _ = waveMaterialFingerprint(vaultPath, idx, wave)
-	stored = stringField(wave.Data, "authorization_fingerprint")
-	if stringField(wave.Data, "authorization") != "armed" || stored == "" {
-		return material, stored, false
-	}
-	if stored == material {
-		return material, stored, true
-	}
-	base := strings.TrimSpace(stringField(wave.Data, "integration_base_sha"))
-	ref := "refs/heads/" + v7WaveIntegrationBranch(wave)
-	repoRoot := v7RepoRoot(vaultPath)
-	if base == "" || !v7GitRepo(repoRoot) || gitRefExists(repoRoot, ref) || !waveIntegrationBaseClean(vaultPath, wave) {
-		return material, stored, false
-	}
-	legacy := wave
-	legacy.Data = cloneMap(wave.Data)
-	delete(legacy.Data, "integration_base_sha")
-	legacyMaterial, issues := waveMaterialFingerprint(vaultPath, idx, legacy)
-	return material, stored, len(issues) == 0 && stored == legacyMaterial
 }
 
 func completionPhaseHasCommittedRef(phase string) bool {

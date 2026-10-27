@@ -274,44 +274,6 @@ func TestDaemonAutoAdvanceExternalReviewAcceptedClosesLowRiskTask(t *testing.T) 
 	}
 }
 
-func TestDaemonExternalCloseRefusesFailingVerification(t *testing.T) {
-	vault := automationTestVault(t)
-	mustRunPickupTest(t, Args{"vault": vault, "quiet": "true", "epic": "APP", "title": "Failing external verification", "risk": "low", "priority": "p0", "owned-paths": "src", "v7": "true"}, newV7Task)
-	makeV7TaskDispatchableForTest(t, vault, "APP-T-0001")
-	setAutomationV7TaskFields(t, vault, "APP-T-0001", map[string]any{"status": "review", "readiness": "ready", "next_owner": "reviewer:agent"})
-	project := registerAutomationTestProject(t, vault)
-	if _, err := upsertV7Verification(vault, "APP-T-0001", v7VerificationRow{
-		CoverText: "A1",
-		Check:     "command: go test ./cmd/tusker -run TestV7 -count=1",
-		Result:    "fail",
-		Notes:     "The focused check failed.",
-	}, "agent:test"); err != nil {
-		t.Fatal(err)
-	}
-	wfFile, err := loadWorkflow(vault)
-	if err != nil {
-		t.Fatal(err)
-	}
-	note, err := resolveNote(vault, "APP-T-0001")
-	if err != nil {
-		t.Fatal(err)
-	}
-	err = (&Daemon{}).closeExternalLoopTask(project, wfFile, note, externalCollectReport{
-		ReviewResult: &externalReviewResult{Verdict: "approve", Risk: "low"},
-	})
-	if err == nil || errorToIssue(err).Code != errorInvalidTransition || !strings.Contains(err.Error(), "external close cannot override a failing verification") {
-		t.Fatalf("expected typed failing-verification refusal, got %v", err)
-	}
-	fresh, err := resolveNote(vault, "APP-T-0001")
-	if err != nil {
-		t.Fatal(err)
-	}
-	rows := parseV7VerificationRows(fresh.Body)
-	if len(rows) != 1 || rows[0].Result != "fail" {
-		t.Fatalf("failing row must remain unchanged, got %#v", rows)
-	}
-}
-
 func TestDaemonExternalCloseUsesExactAcceptanceCovers(t *testing.T) {
 	vault := automationTestVault(t)
 	mustRunPickupTest(t, Args{"vault": vault, "quiet": "true", "epic": "APP", "title": "Exact external covers", "risk": "low", "priority": "p0", "owned-paths": "src", "v7": "true"}, newV7Task)

@@ -670,6 +670,7 @@ func validateCmd(args Args) (int, error) {
 		warns = append(warns, noteWarns...)
 	}
 	warns = append(warns, validateV7SpecTraceability(vaultPath, notes)...)
+	errs = append(errs, validateUnbuiltDecisions(vaultPath, notes)...)
 	eventErrs, eventWarns, eventCount := validateV7Events(vaultPath)
 	errs = append(errs, eventErrs...)
 	warns = append(warns, eventWarns...)

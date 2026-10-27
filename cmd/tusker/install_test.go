@@ -411,39 +411,6 @@ func TestUpdateCommandRefreshesRepoSkills(t *testing.T) {
 	assertContainsIndexTest(t, claude, "Use Tusker for tracked repo work.")
 }
 
-func TestSyncRepoContractDoesNotUseUnrelatedCwdVaultForPointers(t *testing.T) {
-	previousWD, err := os.Getwd()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if err := os.Chdir(previousWD); err != nil {
-			t.Fatalf("restore working directory: %v", err)
-		}
-	})
-
-	repo := t.TempDir()
-	other := t.TempDir()
-	if err := bootstrap(Args{"vault": filepath.Join(other, "vault"), "quiet": "true"}); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Chdir(other); err != nil {
-		t.Fatal(err)
-	}
-
-	if err := syncRepoContract(Args{"repo": repo}); err != nil {
-		t.Fatal(err)
-	}
-	agents, err := readText(filepath.Join(repo, "AGENTS.md"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if strings.Contains(agents, other) {
-		t.Fatalf("repo pointer leaked unrelated cwd vault path:\n%s", agents)
-	}
-	assertContainsIndexTest(t, agents, "`.tusker/SKILL.md`")
-}
-
 func TestInstallCommandInstallsRepoSkillsWithoutBinary(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
@@ -492,60 +459,6 @@ func TestInstallCommandCopyModeMaterializesRepoSkills(t *testing.T) {
 	} else if info.Mode()&os.ModeSymlink != 0 {
 		t.Fatalf("copy mode produced a symlink at %s", destination)
 	}
-}
-
-func TestSkillSyncDefaultsToRepoSymlinks(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("USERPROFILE", home)
-	repo := t.TempDir()
-
-	if err := skillSyncCmd(Args{"repo": repo, "quiet": "true"}); err != nil {
-		t.Fatal(err)
-	}
-
-	assertIsSymlink(t, filepath.Join(repo, ".agents", "skills", "tusker"))
-	assertIsSymlink(t, filepath.Join(repo, ".claude", "skills", "tusker"))
-}
-
-func TestSkillSyncSymlinkAcceptsExplicitSourceOutsideCheckout(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("USERPROFILE", home)
-	previousWD, err := os.Getwd()
-	if err != nil {
-		t.Fatal(err)
-	}
-	sourceRoot := filepath.Join(t.TempDir(), "canonical-skill")
-	if err := installSkillPayloadCopy(sourceRoot); err != nil {
-		t.Fatal(err)
-	}
-	outside := t.TempDir()
-	t.Cleanup(func() {
-		if err := os.Chdir(previousWD); err != nil {
-			t.Fatalf("restore working directory: %v", err)
-		}
-	})
-	if err := os.Chdir(outside); err != nil {
-		t.Fatal(err)
-	}
-	repo := t.TempDir()
-
-	if err := skillSyncCmd(Args{"repo": repo, "source": sourceRoot, "quiet": "true"}); err != nil {
-		t.Fatal(err)
-	}
-
-	destination := filepath.Join(repo, ".agents", "skills", "tusker")
-	assertIsSymlink(t, destination)
-	target, err := os.Readlink(destination)
-	if err != nil {
-		t.Fatal(err)
-	}
-	resolvedSource, err := filepath.EvalSymlinks(sourceRoot)
-	if err != nil {
-		t.Fatal(err)
-	}
-	assertEqual(t, resolvedSource, target, "skill symlink target")
 }
 
 func TestSkillBundleMaterializesPortableCopies(t *testing.T) {

@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"time"
 
 	"tusker/internal/docgraph"
 )
@@ -550,4 +551,81 @@ func v7WorkStreamRefID(raw string) string {
 		}
 	}
 	return ""
+}
+
+// v7UnbuiltDecision is a decision marked drift or partial (decided but not
+// fully built) with the open tasks that own it.
+type v7UnbuiltDecision struct {
+	Document docgraph.Document
+	AgeDays  int // -1 when the decision has no created date
+	Owners   []string
+}
+
+// v7UnbuiltDecisions lists every non-superseded drift/partial decision with
+// its open owners: tasks whose spec_refs resolve to it, or tasks named in its
+// Work streams section.
+func v7UnbuiltDecisions(vaultPath string, notes []Note) ([]v7UnbuiltDecision, error) {
+	corpus, _, err := docgraph.LoadRepository(v7RepoRoot(vaultPath))
+	if err != nil {
+		return nil, err
+	}
+	open := map[string]bool{}
+	owners := map[string][]string{}
+	for _, note := range notes {
+		id := stringField(note.Data, "id")
+		if effectiveV7Kind(note.Data) != "task" || !isOpenWorkStatus(stringField(note.Data, "status")) {
+			continue
+		}
+		open[id] = true
+		for _, ref := range normalizeList(note.Data["spec_refs"]) {
+			if current, ok := docgraph.ResolveCurrentReference(corpus, v7CleanSpecRef(v7NormalizeSpecRef(ref))); ok {
+				owners[current.Document.Path] = append(owners[current.Document.Path], id)
+			}
+		}
+	}
+	var out []v7UnbuiltDecision
+	for _, doc := range corpus.Documents {
+		if doc.Kind != docgraph.KindDecision || strings.EqualFold(doc.Status, "superseded") || (doc.CodeConformance != "drift" && doc.CodeConformance != "partial") {
+			continue
+		}
+		ids := owners[doc.Path]
+		for _, ref := range v7WorkStreamRefs(v7WorkStreamsSection(doc.Body)) {
+			if open[ref] {
+				ids = append(ids, ref)
+			}
+		}
+		age := -1
+		created, isTime := doc.Raw["created"].(time.Time)
+		if !isTime {
+			created, err = time.Parse("2006-01-02", strings.TrimSpace(fmt.Sprint(doc.Raw["created"])))
+			isTime = err == nil
+		}
+		if isTime {
+			age = int(time.Since(created).Hours() / 24)
+		}
+		out = append(out, v7UnbuiltDecision{Document: doc, AgeDays: age, Owners: uniqueStrings(ids)})
+	}
+	return out, nil
+}
+
+// validateUnbuiltDecisions fails a decided-but-unbuilt decision that no open
+// task owns, so drift cannot sit unnoticed.
+func validateUnbuiltDecisions(vaultPath string, notes []Note) []Issue {
+	unbuilt, err := v7UnbuiltDecisions(vaultPath, notes)
+	if err != nil {
+		return []Issue{issue("DECISION_LEDGER_LOAD_FAILED", "could not load the documentation corpus: "+err.Error(), "", "", nil)}
+	}
+	var errs []Issue
+	for _, item := range unbuilt {
+		if len(item.Owners) > 0 {
+			continue
+		}
+		doc := item.Document
+		msg := fmt.Sprintf("decision %s (%s) is %s with no open task", doc.Path, doc.Subject, doc.CodeConformance)
+		if item.AgeDays >= 0 {
+			msg += fmt.Sprintf(", %d days old", item.AgeDays)
+		}
+		errs = append(errs, issue("DECISION_UNBUILT_UNOWNED", msg, doc.Path, "create a task with spec_refs: "+doc.Path+", or mark it matches/not_applicable", nil))
+	}
+	return errs
 }

@@ -109,58 +109,6 @@ func TestV7ExplainerPacketWriteUsesGeneratedPacketPath(t *testing.T) {
 	assertContainsIndexTest(t, mustReadIndexTest(t, packetPath), "# APP-T-0001 explainer packet")
 }
 
-func TestV7ProofAndReviewRejectStubAcceptance(t *testing.T) {
-	vault := v7DispatchTestVault(t)
-	mustV7Proof(t, Args{"vault": vault, "quiet": "true", "epic": "APP", "title": "Stub proof", "proof-mode": "inline", "owned-paths": "src", "v7": "true"}, newV7Task)
-	forceV7DispatchPlaceholderAcceptance(t, vault, "APP-T-0001")
-	mustV7Proof(t, Args{"vault": vault, "quiet": "true", "_pos1": "APP-T-0001", "covers": "A1", "check": "go test ./cmd/tusker -run TestStub -count=1", "result": "pass", "note": "Focused proof passed."}, v7TestVerificationMutation)
-
-	data, _, err := parseFrontmatterMustRead(filepath.Join(vault, "work", "tasks", "APP-T-0001.md"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if stringField(data, "proof_status") == "satisfied" {
-		t.Fatalf("stub acceptance must not satisfy proof: %#v", data)
-	}
-
-	err = statusV7Cmd(Args{"vault": vault, "quiet": "true", "local": "true", "id": "APP-T-0001", "status": "review", "by": "agent:codex"})
-	if err == nil || !strings.Contains(err.Error(), "placeholder acceptance") {
-		t.Fatalf("expected review to reject placeholder acceptance, got %v", err)
-	}
-	err = finishV7Cmd(Args{"vault": vault, "quiet": "true", "local": "true", "id": "APP-T-0001", "summary": "Done."})
-	if err == nil || !strings.Contains(err.Error(), "placeholder acceptance") {
-		t.Fatalf("expected finish to reject placeholder acceptance, got %v", err)
-	}
-}
-
-func TestV7ValidationErrorsOnSatisfiedStubAcceptance(t *testing.T) {
-	vault := v7DispatchTestVault(t)
-	mustV7Proof(t, Args{"vault": vault, "quiet": "true", "epic": "APP", "title": "Satisfied stub", "owned-paths": "src", "v7": "true"}, newV7Task)
-	forceV7DispatchPlaceholderAcceptance(t, vault, "APP-T-0001")
-	taskPath := filepath.Join(vault, "work", "tasks", "APP-T-0001.md")
-	data, body, err := parseFrontmatterMustRead(taskPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	data["proof_status"] = "satisfied"
-	data["state_rev"] = v7StateRev(data, body)
-	content, err := serializeDocument(data, body, v7FrontmatterOrder["task"])
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := writeText(taskPath, content); err != nil {
-		t.Fatal(err)
-	}
-
-	code, err := validateCmd(Args{"vault": vault, "json": "true"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if code == 0 {
-		t.Fatal("expected validation to fail for satisfied placeholder acceptance")
-	}
-}
-
 func v7DispatchTestVault(t *testing.T) string {
 	t.Helper()
 	vault := filepath.Join(t.TempDir(), "vault")

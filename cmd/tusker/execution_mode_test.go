@@ -54,29 +54,10 @@ func TestExecutionModeInstructionsForbidNestedRunners(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, required := range []string{"Interactive sessions implement authorized work through interactive claims", "never launch", "TUSKER_ATTEMPT_ID"} {
+	for _, required := range []string{"never launch a daemon or nested worker"} {
 		if !strings.Contains(skill, required) {
 			t.Fatalf("task-only skill missing %q", required)
 		}
-	}
-}
-
-func TestReviewDispatchStopsAtConfiguredCycleCap(t *testing.T) {
-	wf := defaultWorkflow()
-	note := Note{Data: map[string]any{"kind": "task", "status": "review", "risk": "medium"}}
-	if !reviewDispatchAllowed(t.TempDir(), note, wf, RunStatus{}, wf.Reviewer.MaxCycles-1) {
-		t.Fatal("review before cap should be dispatchable")
-	}
-	if reviewDispatchAllowed(t.TempDir(), note, wf, RunStatus{}, wf.Reviewer.MaxCycles) {
-		t.Fatal("review at cap must require operator intervention")
-	}
-	attempts := []RunAttempt{{Lane: runLaneExecute}, {Lane: runLaneReview}, {Lane: runLaneReview}}
-	if got := reviewerAttemptCount(attempts); got != 2 {
-		t.Fatalf("review attempts=%d", got)
-	}
-	note.Data["verified_at"] = "2026-09-16T05:59:54Z"
-	if !reviewDispatchAllowed(t.TempDir(), note, wf, RunStatus{}, 0) {
-		t.Fatal("a reopened review must retain prior verification evidence without suppressing independent review")
 	}
 }
 

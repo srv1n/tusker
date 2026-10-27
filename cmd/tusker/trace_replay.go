@@ -89,39 +89,6 @@ type TraceReplayToolExecutor interface {
 
 type shellTraceReplayToolExecutor struct{}
 
-func traceReplayCmd(args Args) error {
-	vaultPath, err := resolveVaultPath(args, false)
-	if err != nil {
-		return err
-	}
-	traceID := firstNonEmpty(args.String("id"), args.String("_pos0"))
-	if strings.TrimSpace(traceID) == "" {
-		return tuskerError(errorMissingArg, "trace replay requires <trace-id>")
-	}
-	mode := strings.ToLower(fallback(args.String("mode"), traceReplayModeMock))
-	if args.Bool("adjudicate") {
-		mode = traceReplayModeAdjudicate
-	}
-	report, err := ReplayTrace(context.Background(), TraceReplayOptions{
-		VaultPath: vaultPath,
-		TraceID:   traceID,
-		Mode:      mode,
-		RepoRoot:  firstNonEmpty(args.String("repo"), mustGetwd()),
-	})
-	if err != nil {
-		return err
-	}
-	if args.Bool("json") && report.Passed {
-		emitJSON(map[string]any{"ok": true, "replay": report})
-	} else if !args.Bool("json") {
-		printTraceReplayReport(report)
-	}
-	if !report.Passed {
-		return tuskerError("TRACE_REPLAY_DIVERGED", "trace replay diverged: "+report.FirstDivergence, withContext(report))
-	}
-	return nil
-}
-
 func ReplayTrace(ctx context.Context, opts TraceReplayOptions) (TraceReplayReport, error) {
 	mode := strings.ToLower(fallback(opts.Mode, traceReplayModeMock))
 	if mode != traceReplayModeMock && mode != traceReplayModeLiveTools && mode != traceReplayModeAdjudicate {
@@ -261,26 +228,6 @@ func ReplayTrace(ctx context.Context, opts TraceReplayOptions) (TraceReplayRepor
 	}
 	report.DivergentBoundaries = uniqueStrings(report.DivergentBoundaries)
 	return report, nil
-}
-
-func printTraceReplayReport(report TraceReplayReport) {
-	result := "FAIL"
-	if report.Passed {
-		result = "PASS"
-	}
-	fmt.Printf("trace replay %s mode=%s %s\n", report.TraceID, report.Mode, result)
-	fmt.Printf("attempt=%s boundaries=%d transitions=%d\n", report.AttemptID, len(report.Boundaries), len(report.ActualTransitions))
-	fmt.Printf("calls model=%d live_tools=%d network=%d\n", report.ModelCalls, report.LiveToolCalls, report.NetworkCalls)
-	if report.Adjudicated {
-		fmt.Printf("adjudication: replayed from recording, %d new model calls\n", report.ModelCalls)
-	}
-	fmt.Printf("environment worktree=%s git_history=%t network=%s\n", report.Environment.WorktreePath, report.Environment.GitHistoryPresent, report.Environment.NetworkAccess)
-	if !report.Passed {
-		fmt.Printf("first divergence: %s\n", report.FirstDivergence)
-		if len(report.DivergentBoundaries) > 0 {
-			fmt.Printf("divergent boundaries: %s\n", strings.Join(report.DivergentBoundaries, ","))
-		}
-	}
 }
 
 func prepareTraceReplayEnvironment(mode string, opts TraceReplayOptions) (TraceReplayEnvironment, func(), error) {

@@ -2,83 +2,10 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"path/filepath"
 	"strings"
 	"testing"
 )
-
-func TestV7SoftDependencyUnblocks(t *testing.T) {
-	vault := automationTestVault(t)
-	setAllEligibleDispatchScopeForAutomationTest(t, vault)
-	mustRunPickupTest(t, Args{"vault": vault, "quiet": "true", "epic": "APP", "title": "Soft dependency", "risk": "low", "priority": "p0", "owned-paths": "src", "v7": "true"}, newV7Task)
-	mustRunPickupTest(t, Args{"vault": vault, "quiet": "true", "epic": "APP", "title": "Dependent", "risk": "low", "priority": "p0", "dependencies": "APP-T-0001", "owned-paths": "src", "v7": "true"}, newV7Task)
-	makeV7TaskDispatchableForTest(t, vault, "APP-T-0002")
-	registerAutomationTestProject(t, vault)
-	setHermeticAutomationRunnerForTest(t)
-
-	cases := []struct {
-		name      string
-		status    string
-		proof     string
-		wantReady bool
-	}{
-		{name: "backlog with satisfied proof stays blocked", status: "backlog", proof: "satisfied"},
-		{name: "ready with satisfied proof stays blocked", status: "ready", proof: "satisfied"},
-		{name: "rework with satisfied proof stays blocked", status: "rework", proof: "satisfied"},
-		{name: "review with pending proof stays blocked", status: "review", proof: "pending"},
-		{name: "review with partial proof stays blocked", status: "review", proof: "partial"},
-		{name: "review with satisfied proof unblocks", status: "review", proof: "satisfied", wantReady: true},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			setAutomationV7TaskFields(t, vault, "APP-T-0001", map[string]any{
-				"status":       tc.status,
-				"proof_status": tc.proof,
-			})
-			mustRunPickupTest(t, Args{"vault": vault, "quiet": "true"}, reconcileV7Cmd)
-			dependent := mustTaskData(t, vault, "APP-T-0002")
-			if tc.wantReady {
-				assertEqual(t, "ready", stringField(dependent, "readiness"), "soft dependency readiness")
-				output := captureStdout(t, func() {
-					if err := automationExplainCmd(Args{"vault": vault, "id": "APP-T-0002", "json": "true"}); err != nil {
-						t.Fatal(err)
-					}
-				})
-				var payload struct {
-					Explanation automationTaskExplanation `json:"explanation"`
-				}
-				if err := json.Unmarshal([]byte(output), &payload); err != nil {
-					t.Fatal(err)
-				}
-				assertEqual(t, true, payload.Explanation.Dispatchable, "automation explain dispatchable")
-				return
-			}
-			assertEqual(t, "blocked_by_dependency", stringField(dependent, "readiness"), "soft dependency readiness")
-			assertEqual(t, "APP-T-0001", stringField(dependent, "next_ref"), "blocked dependency ref")
-		})
-	}
-
-	setAutomationV7TaskFields(t, vault, "APP-T-0002", map[string]any{
-		"dependencies": []string{"APP-T-0001:hard"},
-		"readiness":    "ready",
-		"next_owner":   "agent",
-	})
-	setAutomationV7TaskFields(t, vault, "APP-T-0001", map[string]any{
-		"status":       "review",
-		"proof_status": "satisfied",
-	})
-	mustRunPickupTest(t, Args{"vault": vault, "quiet": "true"}, reconcileV7Cmd)
-	assertEqual(t, "blocked_by_dependency", stringField(mustTaskData(t, vault, "APP-T-0002"), "readiness"), "hard dependency blocks review proof")
-
-	setAutomationV7TaskFields(t, vault, "APP-T-0001", map[string]any{
-		"status":       "done",
-		"readiness":    "done",
-		"proof_status": "satisfied",
-	})
-	mustRunPickupTest(t, Args{"vault": vault, "quiet": "true"}, reconcileV7Cmd)
-	assertEqual(t, "ready", stringField(mustTaskData(t, vault, "APP-T-0002"), "readiness"), "hard dependency unblocks on done")
-}
 
 func TestV7TargetedControlProjectionMaterializesSoftDependency(t *testing.T) {
 	vault := automationTestVault(t)

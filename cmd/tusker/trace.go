@@ -476,22 +476,6 @@ type TraceAttemptSummary struct {
 	Path          string   `json:"path"`
 }
 
-func traceV7Cmd(args Args) error {
-	switch strings.ToLower(strings.TrimSpace(args.String("_pos0"))) {
-	case "list":
-		shiftPositionalArgs(args)
-		return traceListCmd(args)
-	case "show":
-		shiftPositionalArgs(args)
-		return traceShowCmd(args)
-	case "replay":
-		shiftPositionalArgs(args)
-		return traceReplayCmd(args)
-	default:
-		return tuskerError(errorMissingArg, "trace requires a subcommand", withHint("use `tusker show <TASK-ID> --traces`, `tusker trace show <trace-id>`, or `tusker trace replay <trace-id>`"))
-	}
-}
-
 func traceListCmd(args Args) error {
 	vaultPath, err := resolveVaultPath(args, false)
 	if err != nil {
@@ -630,30 +614,4 @@ func sortedTraceTypes(typeSet map[string]bool) []string {
 	}
 	sort.Strings(out)
 	return out
-}
-
-func shiftPositionalArgs(args Args) {
-	for i := 0; ; i++ {
-		nextKey := fmt.Sprintf("_pos%d", i+1)
-		currentKey := fmt.Sprintf("_pos%d", i)
-		next, ok := args[nextKey]
-		if !ok {
-			delete(args, currentKey)
-			break
-		}
-		args[currentKey] = next
-	}
-	var positionals []string
-	for i := 0; ; i++ {
-		value, ok := args[fmt.Sprintf("_pos%d", i)]
-		if !ok {
-			break
-		}
-		positionals = append(positionals, value)
-	}
-	if len(positionals) == 0 {
-		delete(args, "_pos")
-		return
-	}
-	args["_pos"] = strings.Join(positionals, "\n")
 }

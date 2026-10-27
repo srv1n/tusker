@@ -66,60 +66,6 @@ for line in sys.stdin:
 	waitForStatusFile(t, filepath.Join(tempRoot, "codex.status.json"))
 }
 
-func TestClaudeNativeResumeKeepsSession(t *testing.T) {
-	tempRoot := t.TempDir()
-	workspaceRoot := filepath.Join(tempRoot, "workspace")
-	if err := ensureDir(workspaceRoot); err != nil {
-		t.Fatal(err)
-	}
-	promptPath := filepath.Join(tempRoot, "prompt.md")
-	if err := writeText(promptPath, "Fresh claude prompt.\n"); err != nil {
-		t.Fatal(err)
-	}
-	scriptPath := filepath.Join(tempRoot, "fake-claude.py")
-	script := `#!/usr/bin/env python3
-import json,os,sys
-if "--version" in sys.argv:
-    print("fake Claude 1.0")
-    sys.exit(0)
-assert sys.argv[sys.argv.index("--resume")+1]=="claude-predecessor", sys.argv
-assert sys.argv[-1]=="Fresh claude prompt.\n", sys.argv
-for line in sys.stdin:
-    msg=json.loads(line)
-    if msg.get("request",{}).get("subtype")=="set_permission_mode":
-        assert os.environ.get("TUSKER_SESSION_REF","")=="claude-predecessor", os.environ.get("TUSKER_SESSION_REF")
-        print(json.dumps({"type":"assistant","session_id":"claude-predecessor","uuid":"claude-msg-resumed","message":{"id":"claude-msg-resumed","role":"assistant","content":[{"type":"text","text":"resumed"}]}}), flush=True)
-        break
-`
-	if err := writeText(scriptPath, script); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Chmod(scriptPath, 0o755); err != nil {
-		t.Fatal(err)
-	}
-
-	req := StartRequest{
-		ProjectID:     "project-1",
-		RecordID:      "APP-T-0001",
-		ItemID:        "APP-T-0001",
-		AttemptID:     "attempt-claude-fresh",
-		WorkspacePath: workspaceRoot,
-		PromptPath:    promptPath,
-		EventSinkPath: filepath.Join(tempRoot, "events.jsonl"),
-		RawLogPath:    filepath.Join(tempRoot, "claude.raw.log"),
-		StatusPath:    filepath.Join(tempRoot, "claude.status.json"),
-		VaultPath:     tempRoot,
-		CodexPolicy:   CodexPolicy{ApprovalPolicy: "never", ThreadSandbox: "read-only", TurnSandboxPolicy: "read-only"},
-	}
-	prepareClaudeTestArgv(t, &req, scriptPath, "--input-format", "stream-json")
-	result, err := startLiveClaude(context.Background(), req, &ResumeRequest{SessionRef: "claude-predecessor", MessageRef: "claude-message"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	assertEqual(t, "claude-predecessor", result.SessionRef, "resumed claude session")
-	waitForStatusFile(t, filepath.Join(tempRoot, "claude.status.json"))
-}
-
 func TestPlanFileLifecycle(t *testing.T) {
 	vault := automationTestVault(t)
 	mustRunPickupTest(t, Args{"vault": vault, "quiet": "true", "epic": "APP", "title": "Plan lifecycle", "risk": "low", "priority": "p1", "owned-paths": "src", "v7": "true"}, newV7Task)

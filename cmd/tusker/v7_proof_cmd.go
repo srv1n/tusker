@@ -63,20 +63,10 @@ func defaultV7ProofMode(risk string) string {
 	}
 }
 
+// defaultV7ProofRequired is empty: a task is proved by its check commands
+// exiting 0, not by a class of proof (lifecycle_thin.go).
 func defaultV7ProofRequired(mode string) []string {
-	switch strings.ToLower(strings.TrimSpace(mode)) {
-	case "none":
-		return nil
-	case "card":
-		return []string{"focused_test", "broad_test"}
-	case "artifact":
-		return []string{"build", "manual_smoke", "screenshot"}
-	case "audit":
-		return []string{"focused_test", "broad_test", "independent_review"}
-	default:
-		// Matches what wave authoring gives its members.
-		return []string{"focused_test"}
-	}
+	return nil
 }
 
 func defaultV7EvidenceBudget(mode string) int {
@@ -89,23 +79,6 @@ func defaultV7EvidenceBudget(mode string) int {
 		return 5
 	default:
 		return 0
-	}
-}
-
-func proofV7Cmd(args Args) error {
-	switch strings.ToLower(args.String("_pos0")) {
-	case "status":
-		args["id"] = firstNonEmpty(args.String("id"), args.String("_pos1"))
-		return proofV7StatusCmd(args)
-	case "set-mode":
-		args["id"] = firstNonEmpty(args.String("id"), args.String("_pos1"))
-		args["mode"] = firstNonEmpty(args.String("mode"), args.String("_pos2"))
-		return proofV7SetModeCmd(args)
-	case "recipe":
-		args["id"] = firstNonEmpty(args.String("id"), args.String("_pos1"))
-		return proofV7RecipeCmd(args)
-	default:
-		return tuskerError(errorMissingArg, "Usage: tusker show <task-id> --proof | tusker edit <task-id> --proof-mode none|inline|card|artifact|audit | tusker show <task-id> --proof")
 	}
 }
 
@@ -598,10 +571,6 @@ func validateV7VerificationRow(row v7VerificationRow) error {
 		return tuskerError(errorMissingArg, "verify add --result blocked requires --blocked-by <path-or-task>")
 	}
 	return nil
-}
-
-func upsertV7Verification(vaultPath, taskID string, row v7VerificationRow, actor string) (string, error) {
-	return upsertV7Verifications(vaultPath, taskID, []v7VerificationRow{row}, actor, nil)
 }
 
 func upsertV7Verifications(vaultPath, taskID string, rows []v7VerificationRow, actor string, args Args) (string, error) {

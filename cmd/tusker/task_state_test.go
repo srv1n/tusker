@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/json"
 	"testing"
 )
 
@@ -90,50 +89,5 @@ func TestTaskStateCrashCapSixAttempts(t *testing.T) {
 	got := deriveTaskState(taskStateFacts{Status: "ready", Run: state, MaxAttempts: 6})
 	if got.State != "blocked" || got.ReasonCode != "crashed" {
 		t.Fatalf("parked run state = %#v (operator %s)", got, state.Operator.State)
-	}
-}
-
-// S2: tusker show --json and tusker list --next --json carry the state record.
-func TestTaskStateShowAndNextJSON(t *testing.T) {
-	vault := automationTestVault(t)
-	mustRunPickupTest(t, Args{"vault": vault, "quiet": "true", "epic": "APP", "title": "State task", "risk": "low", "priority": "p1", "owned-paths": "src", "v7": "true"}, newV7Task)
-	makeV7TaskDispatchableForTest(t, vault, "APP-T-0001")
-	project := registerAutomationTestProject(t, vault)
-	store, err := OpenRuntimeStore(DefaultStateRoot())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := store.UpsertRun(RunStatus{ProjectID: project.ProjectID, RecordID: "APP-T-0001", ItemID: "APP-T-0001", Lane: "execute", LeaseState: string(LeaseStateRetryQueued), AttemptCount: 2, NextRetryAt: "2099-01-01T00:00:00Z"}); err != nil {
-		t.Fatal(err)
-	}
-	store.Close()
-
-	var shown struct {
-		State *taskState `json:"state"`
-	}
-	out := captureStdout(t, func() {
-		if err := showCmd(Args{"vault": vault, "id": "APP-T-0001", "json": "true"}); err != nil {
-			t.Fatal(err)
-		}
-	})
-	if err := json.Unmarshal([]byte(out), &shown); err != nil {
-		t.Fatal(err)
-	}
-	if shown.State == nil || shown.State.State != "working" || shown.State.ReasonCode != "retrying" {
-		t.Fatalf("show --json state = %#v", shown.State)
-	}
-	var next struct {
-		State taskState `json:"state"`
-	}
-	out = captureStdout(t, func() {
-		if err := nextCmd(Args{"vault": vault, "json": "true"}); err != nil {
-			t.Fatal(err)
-		}
-	})
-	if err := json.Unmarshal([]byte(out), &next); err != nil {
-		t.Fatal(err)
-	}
-	if next.State.State != "working" || next.State.Label != "Working" {
-		t.Fatalf("next --json state = %#v", next.State)
 	}
 }

@@ -21,44 +21,6 @@ func TestResolveRunnerHonorsAgentNextOwner(t *testing.T) {
 	assertEqual(t, "chatgpt-browser", automationResolveRunner(note, wf), "automation runner resolution")
 }
 
-func TestAutomationExplainJSONReportsBlockers(t *testing.T) {
-	vault := automationTestVault(t)
-	mustRunPickupTest(t, Args{"vault": vault, "quiet": "true", "epic": "APP", "title": "Human held", "risk": "low", "priority": "p1", "owned-paths": "src", "v7": "true"}, newV7Task)
-	makeV7TaskDispatchableForTest(t, vault, "APP-T-0001")
-	setAutomationV7TaskFields(t, vault, "APP-T-0001", map[string]any{
-		"readiness":  "held",
-		"next_owner": "human:pm",
-	})
-	registerAutomationTestProject(t, vault)
-	if _, err := setProjectLocalConfigWithReadback(vault, "automation.dispatch_scope", "all_eligible"); err != nil {
-		t.Fatal(err)
-	}
-
-	output := captureStdout(t, func() {
-		if err := automationExplainCmd(Args{"vault": vault, "id": "APP-T-0001", "json": "true"}); err != nil {
-			t.Fatal(err)
-		}
-	})
-	var payload struct {
-		OK          bool                      `json:"ok"`
-		Explanation automationTaskExplanation `json:"explanation"`
-	}
-	if err := json.Unmarshal([]byte(output), &payload); err != nil {
-		t.Fatal(err)
-	}
-	assertEqual(t, true, payload.OK, "json ok")
-	assertEqual(t, "APP-T-0001", payload.Explanation.ID, "explain id")
-	assertEqual(t, false, payload.Explanation.Dispatchable, "dispatchability")
-	for _, expected := range []string{"readiness is held", "next_owner is human:pm"} {
-		if !containsString(payload.Explanation.Blockers, expected) {
-			t.Fatalf("expected blocker %q, got %#v", expected, payload.Explanation.Blockers)
-		}
-	}
-	if payload.Explanation.Runner == "" || payload.Explanation.WorkspacePath == "" {
-		t.Fatalf("expected runner and workspace in explanation, got %#v", payload.Explanation)
-	}
-}
-
 func TestAutomationUsesRuntimeToggleAndResolvedProfileAsSingleAuthorities(t *testing.T) {
 	vault, store, project := authorityFixture(t)
 	project.Enabled = true
@@ -249,56 +211,6 @@ func TestPlanGateUsesCanonicalStateFromRunnerWorkspace(t *testing.T) {
 		if strings.Contains(blocker, "status is review") || strings.Contains(blocker, "waiting_on_review") || strings.Contains(blocker, "existing run is running") {
 			t.Fatalf("plan used stale worktree/self-run blocker: %#v", payload.Plan.Blockers)
 		}
-	}
-}
-
-func TestAutomationExplainShowsFanoutPolicyAndConflicts(t *testing.T) {
-	vault := automationTestVault(t)
-	if err := writeText(managedTuskerConfigPath(vault), strings.TrimSpace(`
-schema: tusker.config/v1
-project_id: app
-automation:
-  trigger_states: [ready, rework]
-  fanout:
-    enabled: true
-    max_children: 2
-    allowed_child_types: [explorer, worker]
-    merge_rule: manual_review
-`)+"\n"); err != nil {
-		t.Fatal(err)
-	}
-	mustRunPickupTest(t, Args{"vault": vault, "quiet": "true", "epic": "APP", "title": "Fanout task", "risk": "low", "priority": "p0", "owned-paths": "src", "v7": "true"}, newV7Task)
-	makeV7TaskDispatchableForTest(t, vault, "APP-T-0001")
-	project := registerAutomationTestProject(t, vault)
-	store, err := OpenRuntimeStore(DefaultStateRoot())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := store.UpsertRun(RunStatus{ProjectID: project.ProjectID, RecordID: "APP-T-0001", ItemID: "APP-T-0001", Runner: string(RunnerCodex), Lane: "fanout:explorer", LeaseState: string(LeaseStateRunning), ActiveAttemptID: "child-1", WorkspacePath: "/tmp/fanout-work"}); err != nil {
-		t.Fatal(err)
-	}
-	if err := store.UpsertRun(RunStatus{ProjectID: project.ProjectID, RecordID: "APP-T-0001#child-2", ItemID: "APP-T-0001", Runner: string(RunnerCodex), Lane: "fanout:worker", LeaseState: string(LeaseStateRunning), ActiveAttemptID: "child-2", WorkspacePath: "/tmp/fanout-work"}); err != nil {
-		t.Fatal(err)
-	}
-	_ = store.Close()
-
-	output := captureStdout(t, func() {
-		if err := automationExplainCmd(Args{"vault": vault, "id": "APP-T-0001", "json": "true"}); err != nil {
-			t.Fatal(err)
-		}
-	})
-	var payload struct {
-		OK          bool                      `json:"ok"`
-		Explanation automationTaskExplanation `json:"explanation"`
-	}
-	if err := json.Unmarshal([]byte(output), &payload); err != nil {
-		t.Fatal(err)
-	}
-	assertEqual(t, true, payload.Explanation.Fanout.Enabled, "fanout enabled")
-	assertEqual(t, 2, payload.Explanation.Fanout.MaxChildren, "fanout max")
-	assertEqual(t, "manual_review", payload.Explanation.Fanout.MergeRule, "merge rule")
-	if len(payload.Explanation.Fanout.Blockers) == 0 || !strings.Contains(payload.Explanation.Fanout.Blockers[0], "workspace conflict") {
-		t.Fatalf("expected fanout workspace conflict, got %#v", payload.Explanation.Fanout.Blockers)
 	}
 }
 

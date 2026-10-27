@@ -151,10 +151,3 @@ func TestDirectWaveRemovalFixtureJourneyUsesNoPlanFile(t *testing.T) {
 		t.Fatalf("direct wave review failed with no plan file: %v", err)
 	}
 }
-
-func TestDirectWaveRemovalRollbackAndAutonomousCoverageStillRun(t *testing.T) {
-	t.Run("rollback-idempotence", TestDirectWaveAuthoringRollbackIdempotencyAndConflict)
-	t.Run("receipt-replay", TestDirectWaveAuthoringReceiptReplayIgnoresMemberOrder)
-	t.Run("autonomous-frontier", TestDirectWaveAutonomousFrontierAdvancesAfterCompletion)
-	t.Run("pause-resume", TestDirectWaveAutonomousPausePreservesAuthorityAndContinuity)
-}

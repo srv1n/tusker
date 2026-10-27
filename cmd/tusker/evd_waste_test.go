@@ -78,27 +78,6 @@ func TestWasteJanitorOncePerTick(t *testing.T) {
 	}
 }
 
-func TestWasteJanitorQueryIgnoresClosedRows(t *testing.T) {
-	store := openInventoryTestStore(t)
-	closed, err := store.recordOwnedProcess("check:closed", processKindCheck, 999998, 999998, "x", "pid:1@x")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := store.endOwnedProcess(closed, "exited"); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := store.recordOwnedProcess("check:open", processKindCheck, 999997, 999997, "x", "pid:1@x"); err != nil {
-		t.Fatal(err)
-	}
-	open, err := store.openOwnedProcesses()
-	if err != nil || len(open) != 1 || open[0].Owner != "check:open" {
-		t.Fatalf("open rows = %+v err=%v", open, err)
-	}
-	if all, err := store.ownedProcesses(); err != nil || len(all) != 2 {
-		t.Fatalf("history rows = %+v err=%v", all, err)
-	}
-}
-
 func TestWasteSilenceLimitCachedUntilConfigChanges(t *testing.T) {
 	vault := t.TempDir()
 	agentSilenceByVault.Store(vault, agentSilenceEntry{stamp: tuskerConfigStamp(vault), limit: 7 * time.Minute})

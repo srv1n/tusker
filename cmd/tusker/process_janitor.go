@@ -79,23 +79,6 @@ func (l janitorSnapshot) starterAlive(starter string) bool {
 	return ok && (start == "" || e.Start == start)
 }
 
-// runProcessJanitor is the daemon's one reconciliation pass over the process
-// inventory, at startup and on every poll. It compares open rows with live
-// starters and owners:
-//
-//   - a row whose process is gone is closed;
-//   - a row whose identity (PID, group, start time) does not match is reported
-//     and closed, never stopped;
-//   - a check whose starter is dead is stopped with its group;
-//   - an agent session whose run no longer owns it is stopped; one whose run
-//     still owns it is adopted, however long it has run, and flagged silent
-//     past agentSilence without a sign of life.
-//
-// Every stop, report, adoption and silent flag leaves a process event.
-func runProcessJanitor(store *RuntimeStore, agentSilence time.Duration, now time.Time) error {
-	return runProcessJanitorFor(store, func(string) time.Duration { return agentSilence }, now)
-}
-
 // runProcessJanitorFor takes the agent silence limit per project, so each
 // session is flagged against its own project's setting.
 func runProcessJanitorFor(store *RuntimeStore, agentSilence func(projectID string) time.Duration, now time.Time) error {

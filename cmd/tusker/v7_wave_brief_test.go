@@ -19,35 +19,6 @@ func TestWaveRuntimeRunsDoesNotCreateOrMutateRuntimeStore(t *testing.T) {
 	}
 }
 
-func TestWaveBriefArtifactContract(t *testing.T) {
-	kinds := []string{"screenshot", "video", "benchmark_delta", "trace", "replay", "behavior_matrix", "reliability_summary", "security_note", "diff_summary", "knowledge_link"}
-	for _, kind := range kinds {
-		t.Run(kind, func(t *testing.T) {
-			note := briefTask("APP-T-0001", "ready", "pending")
-			note.Data["artifact_contract"] = map[string]any{"kind": kind, "path": "internal/product/result", "summary": "Compact operator proof.", "acceptance_ids": []string{"A1"}}
-			var issues []Issue
-			validateV7ArtifactContract(note, "task.md", &issues)
-			if len(issues) != 0 {
-				t.Fatalf("valid %s contract rejected: %#v", kind, issues)
-			}
-		})
-	}
-	bad := briefTask("APP-T-0001", "ready", "pending")
-	bad.Data["artifact_contract"] = map[string]any{"kind": "terminal_dump", "path": ".tusker/scratch/raw.log", "summary": "", "acceptance_ids": []string{"A9"}}
-	var issues []Issue
-	validateV7ArtifactContract(bad, "task.md", &issues)
-	if len(issues) != 4 {
-		t.Fatalf("expected kind/summary/path/acceptance findings, got %#v", issues)
-	}
-	missing := briefTask("APP-T-0001", "ready", "pending")
-	missing.Data["artifact_contract"] = map[string]any{"kind": "diff_summary", "path": "cmd/tusker", "summary": "Focused change summary."}
-	issues = nil
-	validateV7ArtifactContract(missing, "task.md", &issues)
-	if len(issues) != 1 || issues[0].Code != "TASK_ARTIFACT_ACCEPTANCE_MISSING" {
-		t.Fatalf("missing acceptance mapping was not rejected: %#v", issues)
-	}
-}
-
 func TestWaveBriefEmptySectionsEncodeAsArrays(t *testing.T) {
 	idx, wave := briefFixture()
 	delete(idx.Evidence, "APP-T-0001")
