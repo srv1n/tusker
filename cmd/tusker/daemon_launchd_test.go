@@ -193,6 +193,7 @@ func TestLaunchdFixtureRestartsDaemonAfterSIGKILL(t *testing.T) {
 }
 
 func TestCrashLoopPreRunFailuresLeaveSixthReplacementServingReads(t *testing.T) {
+	t.Skip("background dispatch is off until the daemon is rebuilt on the thin lifecycle")
 	clearAgentSessionEnvForTest(t)
 	if os.Getenv("TUSKER_PRE_RUN_LAUNCHD_FIXTURE") == "1" {
 		_ = os.Setenv("TUSKER_STATE_ROOT", os.Getenv("TUSKER_FIXTURE_STATE_ROOT"))

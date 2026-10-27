@@ -33,6 +33,7 @@ type Daemon struct {
 	store                      *RuntimeStore
 	guard                      *daemonGuard
 	dispatchRefusalReason      string
+	serveOnly                  bool // host the UI and control socket; no polls or dispatch
 	stream                     *serveStreamBroker
 	serve                      *serveServer
 	pollTaskStatuses           map[string]string
@@ -263,6 +264,10 @@ func (d *Daemon) Run(ctx context.Context, once bool) error {
 			defer shutdownCancel()
 			_ = serveServer.Close(shutdownCtx)
 		}()
+	}
+	if d.serveOnly {
+		<-runCtx.Done()
+		return nil
 	}
 	// Reconciliation is event-driven. TUSKER_RECONCILIATION_MODE=event also
 	// turns off the startup rescan and the heartbeat's project checks, leaving
@@ -8384,6 +8389,7 @@ func daemonRunCmd(args Args) (returnErr error) {
 	if once {
 		daemon.dispatchRefusalReason = oneShotDispatchRefusal("tusker daemon run --once")
 	}
+	daemon.serveOnly = daemonDisabled
 	var stopLogBound func()
 	if managed {
 		stopLogBound = startDaemonServiceLogBoundGuard(daemonServiceConfig{StateRoot: stateRoot})

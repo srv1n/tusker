@@ -68,8 +68,9 @@ func daemonCmd(args Args) error {
 // daemonRunRoute: --once is one poll with no dispatch, and works while the
 // resident daemon holds the guard.
 // daemonDisabled switches background dispatch off while the daemon is
-// rebuilt on the thin lifecycle (lifecycle_thin.go). Its code stays compiled
-// so the rework starts from what exists.
+// rebuilt on the thin lifecycle (lifecycle_thin.go): `daemon run` still hosts
+// the UI and control socket for TuskerBar, but never polls or dispatches. Its
+// code stays compiled so the rework starts from what exists.
 const daemonDisabled = true
 
 var errDaemonDisabled = tuskerError(errorInvalidTransition, "background dispatch is off while the daemon is reworked; start and finish tasks from your own session with `tusker start` and `tusker done`")
@@ -77,9 +78,6 @@ var errDaemonDisabled = tuskerError(errorInvalidTransition, "background dispatch
 func daemonRunRoute(args Args) error {
 	if args.Bool("once") {
 		return refreshCmd(args)
-	}
-	if daemonDisabled {
-		return errDaemonDisabled
 	}
 	return daemonRunCmd(args)
 }

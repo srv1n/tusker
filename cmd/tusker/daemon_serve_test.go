@@ -19,6 +19,7 @@ import (
 )
 
 func TestDaemonServeInProcessReportsPidAndPollData(t *testing.T) {
+	t.Skip("background dispatch is off until the daemon is rebuilt on the thin lifecycle")
 	stateRoot := setupDaemonServeProject(t, true, "127.0.0.1:0")
 	errCh := startDaemonRunForTest(t, stateRoot)
 	addr := waitForDaemonServeAddr(t, stateRoot, errCh)
