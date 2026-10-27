@@ -104,11 +104,13 @@ graph TD
   n_agent_coordination["Agent contacts, clarification and autonomous wave continuation"]
   n_cli["CLI reference"]
   n_completion_and_integrated_acceptance["Completion semantics and integrated acceptance"]
+  n_coordinator_batch_mode["Coordinator batch mode"]
   n_coordinator_batches["Coordinator batches"]
   n_decisions_2026_09_07_work_area_redesign_grill["Work-area redesign discussion record"]
   n_delivery_and_waves["Tasks and waves"]
   n_direct_wave_authoring["Direct task and wave authoring"]
   n_documents_experience["Documents experience and bounded CLI discovery"]
+  n_event_driven_daemon["Event-driven daemon: work happens when something changes"]
   n_event_driven_status_refresh["event-driven-status-refresh"]
   n_execution_observability["Execution observability: names, lineage, and truthful multi-agent tracking"]
   n_execution_observability_grill["Decision log: execution observability and direct-agent identity"]
@@ -156,6 +158,7 @@ graph TD
   n_work_area_redesign["Tusker work experience — implementation specification"]
   n_work_experience_map["Find the everyday Tusker work experience"]
   n_work_knowledge_and_retention["Project knowledge, model choices and lightweight evidence"]
+  n_workspace_modes_and_landing["Workspace modes and landing: shared checkout or worktrees, merged as soon as done"]
   n_2026_09_10_agent_coordination_grill -->|decides for| n_agent_coordination
   n_2026_09_10_agent_coordination_grill -->|link| n_agent_coordination
   n_2026_09_10_agent_coordination_grill -->|part of| n_agent_coordination
@@ -195,6 +198,8 @@ graph TD
   n_completion_and_integrated_acceptance -->|source| n_real_work_test_packets
   n_completion_and_integrated_acceptance -->|source| n_remaining_product_work
   n_completion_and_integrated_acceptance -->|updates| n_landing_and_completion
+  n_coordinator_batch_mode -->|link| n_coordinator_batches
+  n_coordinator_batch_mode -->|part of| n_orchestration
   n_coordinator_batches -->|part of| n_orchestration
   n_decisions_2026_09_07_work_area_redesign_grill -->|link| n_full_height_workspace
   n_decisions_2026_09_07_work_area_redesign_grill -->|link| n_model_level_configuration
@@ -216,6 +221,9 @@ graph TD
   n_documents_experience -->|source| n_knowledge_and_feedback
   n_documents_experience -->|source| n_tusker_trust_and_efficiency
   n_documents_experience -->|source| n_work_knowledge_and_retention
+  n_event_driven_daemon -->|part of| n_overview
+  n_event_driven_daemon -->|updates| n_direct_wave_authoring
+  n_event_driven_daemon -->|updates| n_process_containment
   n_event_driven_status_refresh -->|decides for| n_orchestration
   n_event_driven_status_refresh -->|part of| n_orchestration
   n_execution_observability -->|part of| n_overview
@@ -386,5 +394,9 @@ graph TD
   n_work_knowledge_and_retention -->|part of| n_work_area_redesign
   n_work_knowledge_and_retention -->|source| n_decisions_2026_09_07_work_area_redesign_grill
   n_work_knowledge_and_retention -->|source| n_work_area_redesign
+  n_workspace_modes_and_landing -->|part of| n_overview
+  n_workspace_modes_and_landing -->|updates| n_direct_wave_authoring
+  n_workspace_modes_and_landing -->|updates| n_event_driven_daemon
+  n_workspace_modes_and_landing -->|updates| n_process_containment
 ```
 <!-- tusker:docs-map:end -->

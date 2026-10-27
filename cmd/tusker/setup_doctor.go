@@ -122,7 +122,13 @@ func runSetupDoctor(input setupDoctorInput, apply bool) (setupDoctorReport, erro
 		return setupDoctorReport{}, err
 	}
 	report := setupDoctorReport{Schema: setupDoctorSchema, RepoRoot: repo, DryRun: !apply, OK: true, Findings: []setupFinding{}}
-	add := func(f setupFinding) { report.Findings = append(report.Findings, f) }
+	add := func(f setupFinding) {
+		// ChatGPT handoff is an optional integration; its problems never fail setup.
+		if strings.HasPrefix(f.Code, "handoff_") && f.Status == "error" {
+			f.Status = "warning"
+		}
+		report.Findings = append(report.Findings, f)
+	}
 
 	// Config load tolerates references to profiles the global config lacks
 	// (a fresh clone must still load); surface them here before a wave start

@@ -87,8 +87,22 @@ func checkPlan(args Args) ([]checkStep, error) {
 	}
 	add("validate", "validate", validateCmd)
 	add("skills", "skill doctor", skillV7DoctorCmd)
-	add("skills", "skill audit-agent-guidance", skillV7AuditAgentGuidanceCmd)
-	add("docs", "docs check", func(a Args) (int, error) { return 0, docsCmd("check", a) })
+	add("skills", "skill audit-agent-guidance", func(a Args) (int, error) {
+		code, err := skillV7AuditAgentGuidanceCmd(a)
+		// A repo's own CLAUDE.md/AGENTS.md sections are reported, not failed.
+		if err == nil && !a.Bool("strict") {
+			code = 0
+		}
+		return code, err
+	})
+	add("docs", "docs check", func(a Args) (int, error) {
+		err := docsCmd("check", a)
+		// Doc lint is advisory unless --strict; the report still prints.
+		if failure := (*docsCheckFailure)(nil); errors.As(err, &failure) && !a.Bool("strict") {
+			return 0, nil
+		}
+		return 0, err
+	})
 	add("docs", "docs status --stale", func(a Args) (int, error) {
 		a["stale"] = "true"
 		return 0, docsCmd("status", a)
@@ -109,6 +123,29 @@ func checkPlan(args Args) ([]checkStep, error) {
 		return 0, acpDoctorCommand(acpArgs)
 	})
 	return steps, nil
+}
+
+// advisoryIssueCodes are lint and housekeeping findings. They report as
+// warnings so `tusker check` fails only on state that breaks the tracker;
+// --strict keeps them as errors.
+var advisoryIssueCodes = makeSet(
+	"PROJECT_SKILL_DOMAIN_ROUTE_MISSING", "SKILL_LOCAL_ABSOLUTE_PATH",
+	"TASK_BODY_TOO_LONG", "TASK_RAW_LOG_IN_BODY", "TASK_TOP_LAYER_CODE_WORDS", "TASK_SPEC_REF_REQUIRED",
+	"READINESS_STALE", "GATE_HUMAN_OWNS_AGENT_CAPABLE_WORK",
+	"EVIDENCE_ARTIFACT_NON_DURABLE", "EVIDENCE_ACCEPTOR_INVALID",
+	"V7_GENERATED_DASHBOARD_STALE", "SPEC_UPDATES_UNLANDED",
+)
+
+func demoteAdvisoryIssues(errs, warns []Issue) ([]Issue, []Issue) {
+	kept := errs[:0:0]
+	for _, current := range errs {
+		if _, ok := advisoryIssueCodes[current.Code]; ok || strings.HasPrefix(current.Code, "DOC_") || strings.HasPrefix(current.Code, "DOCS_MAP_") {
+			warns = append(warns, current)
+			continue
+		}
+		kept = append(kept, current)
+	}
+	return kept, warns
 }
 
 func checkDocsMapIfStale(args Args) error {
@@ -245,7 +282,9 @@ Behavior:
   - --fix first applies deterministic repairs: setup repair, vault mount repair,
     reconcile, reindex, and docs map when stale; then runs the checks
   - --since <ref> adds the docs touch-rule check for code changed since <ref>
-  - --strict makes skill warnings and stale docs fail
+  - fails only on state that breaks the tracker; doc lint, task style, layout,
+    and agent-guidance findings print as warnings
+  - --strict makes those findings, skill warnings, and stale docs fail
   - --json prints one object with a section per part
 
 Examples:

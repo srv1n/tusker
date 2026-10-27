@@ -26,6 +26,9 @@ func skillV7DoctorCmd(args Args) (int, error) {
 			errs = append(errs, issue("SKILL_PROVENANCE_"+strings.ToUpper(provenance.Status), provenance.Message, skillProvenanceFilename, skillSyncRepairAction(), map[string]any{"status": provenance.Status, "provenance": provenance}))
 		}
 	}
+	if !args.Bool("strict") {
+		errs, warns = demoteAdvisoryIssues(errs, warns)
+	}
 	if args.Bool("json") {
 		emitJSON(map[string]any{
 			"ok":           len(errs) == 0,

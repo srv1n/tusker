@@ -101,7 +101,7 @@ func validateV7Task(note Note, ctx validationContext, where string, errors, warn
 		*errors = append(*errors, issue(errorInvalidField, v7MalformedVerificationReason(bad), where, "repair the Verification table with tusker edit --body-file", nil))
 	}
 	for _, failure := range coordinatorBodyRefErrors(ctx.VaultPath, note.Body) {
-		*errors = append(*errors, issue(errorInvalidField, failure, where, "repair the dead reference", nil))
+		*warnings = append(*warnings, issue(errorInvalidField, failure, where, "repair the dead reference", nil))
 	}
 	if _, err := coordinatorResources(normalizeList(note.Data["resources"])); err != nil {
 		*errors = append(*errors, issue(errorInvalidField, err.Error(), where, "", nil))
@@ -1200,7 +1200,7 @@ func validateV7Domain(note Note, ctx validationContext, where string, errors, wa
 			*errors = append(*errors, issue(errorPathMismatch, "V7 domain requires sibling CANON.md", where, "", nil))
 		}
 	}
-	validateV7DomainLayout(ctx.VaultPath, id, where, errors)
+	validateV7DomainLayout(ctx.VaultPath, id, where, warnings) // layout is advisory
 }
 
 func validateV7DomainCanon(note Note, ctx validationContext, where string, errors, warnings *[]Issue) {
@@ -1563,7 +1563,7 @@ func validateV7Event(vaultPath string, data map[string]any, raw, where string, s
 		*errors = append(*errors, issue(errorInvalidField, "invalid V7 event object_kind: "+stringField(data, "object_kind"), where, "", map[string]any{"field": "object_kind"}))
 	}
 	if _, ok := v7EventKinds[stringField(data, "event_kind")]; stringField(data, "event_kind") != "" && !ok {
-		*errors = append(*errors, issue(errorInvalidField, "invalid V7 event kind: "+stringField(data, "event_kind"), where, "", map[string]any{"field": "event_kind"}))
+		*warnings = append(*warnings, issue(errorInvalidField, "unknown V7 event kind: "+stringField(data, "event_kind"), where, "", map[string]any{"field": "event_kind"}))
 	}
 	if at := stringField(data, "at"); at != "" {
 		if _, err := time.Parse(time.RFC3339, at); err != nil {

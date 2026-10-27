@@ -391,14 +391,14 @@ func TestUpdateCommandRefreshesRepoSkills(t *testing.T) {
 	}
 	assertContainsIndexTest(t, agents, "Human repo rule.")
 	assertContainsIndexTest(t, agents, "Keep this rule.")
-	assertContainsIndexTest(t, agents, "Use Tusker for tracked repo work.")
-	assertContainsIndexTest(t, agents, "Task mechanics live in the installed `tusker` skill.")
+	assertContainsIndexTest(t, agents, "Use the `tusker` skill for tracked work.")
+	assertContainsIndexTest(t, agents, "`tusker done <TASK-ID> --by agent:<you>`")
 	assertContainsIndexTest(t, agents, "Project knowledge starts at `.tusker/SKILL.md`.")
 	assertContainsIndexTest(t, agents, "`tusker list --next`")
 	assertContainsIndexTest(t, agents, "`tusker show <TASK-ID> --capsule`")
 	assertContainsIndexTest(t, agents, "Do not read `.tusker/events`, `_generated`, `attempts`, `evidence`, `Attachments`, raw logs, or full task files")
-	assertContainsIndexTest(t, agents, "Keep proof compact")
-	assertContainsIndexTest(t, agents, "command + PASS/FAIL summaries")
+	assertContainsIndexTest(t, agents, "Never launch a daemon or a nested worker")
+	assertContainsIndexTest(t, agents, "`tusker new gate --blocks <TASK-ID>`")
 	assertNotContainsIndexTest(t, agents, "Progressive Tusker context")
 	assertNotContainsIndexTest(t, agents, "epic roster")
 	if count := strings.Count(agents, tuskerPointerBegin); count != 1 {
@@ -408,7 +408,7 @@ func TestUpdateCommandRefreshesRepoSkills(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	assertContainsIndexTest(t, claude, "Use Tusker for tracked repo work.")
+	assertContainsIndexTest(t, claude, "Use the `tusker` skill for tracked work.")
 }
 
 func TestInstallCommandInstallsRepoSkillsWithoutBinary(t *testing.T) {
@@ -432,9 +432,9 @@ func TestInstallCommandInstallsRepoSkillsWithoutBinary(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	assertContainsIndexTest(t, agents, "Use Tusker for tracked repo work.")
+	assertContainsIndexTest(t, agents, "Use the `tusker` skill for tracked work.")
 	assertContainsIndexTest(t, agents, "Project knowledge starts at `.tusker/SKILL.md`.")
-	assertContainsIndexTest(t, agents, "Keep proof compact")
+	assertContainsIndexTest(t, agents, "Never launch a daemon or a nested worker")
 	assertNotContainsIndexTest(t, agents, "Progressive Tusker context")
 	assertExists(t, filepath.Join(repo, "CLAUDE.md"))
 	if _, err := os.Stat(filepath.Join(userDestination, "assets", "templates", "story.md")); err != nil {

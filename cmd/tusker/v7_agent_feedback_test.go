@@ -216,8 +216,8 @@ func TestV7SkillAuditAgentGuidanceRefreshesStaleBootstrap(t *testing.T) {
 	}
 	assertContainsIndexTest(t, output, "Updated bootstrap:")
 	agents := mustReadIndexTest(t, filepath.Join(repo, "AGENTS.md"))
-	assertContainsIndexTest(t, agents, "Keep proof compact")
-	assertContainsIndexTest(t, agents, "command + PASS/FAIL summaries")
+	assertContainsIndexTest(t, agents, "Never launch a daemon or a nested worker")
+	assertContainsIndexTest(t, agents, "`tusker new gate --blocks <TASK-ID>`")
 
 	after, err := auditV7AgentGuidance(repo, vault)
 	if err != nil {

@@ -45,3 +45,16 @@ it does not spawn another runner or daemon.
 Commit as the configured Git user with local credentials. Never add AI
 attribution: no agent co-author trailers, generated-by lines, or agent names in
 commit messages, PR bodies, or authorship metadata.
+
+<!-- tusker:epic-index:begin -->
+## Tusker
+
+Use the `tusker` skill for tracked work. Project knowledge starts at `.tusker/SKILL.md`.
+
+- Pick work with `tusker list --next`; read a task with `tusker show <TASK-ID> --capsule`.
+- Implement it yourself and commit, then run `tusker done <TASK-ID> --by agent:<you>`. It reruns the task's checks and closes the task when they pass. Never launch a daemon or a nested worker.
+- A person is needed only for credentials, OAuth or account access, payment, or a destructive external action: add a gate with `tusker new gate --blocks <TASK-ID>` and continue other work.
+- Do not read `.tusker/events`, `_generated`, `attempts`, `evidence`, `Attachments`, raw logs, or full task files unless the task requires it.
+- Put noisy logs in `.tusker/scratch/<TASK-ID>/`; scratch is deleted when the task closes.
+- Record concise Tusker/product friction with `tusker feedback add`; skip routine progress reports.
+<!-- tusker:epic-index:end -->

@@ -50,6 +50,13 @@
       "status": "canonical"
     },
     {
+      "subject": "coordinator-batch-mode",
+      "kind": "proposal",
+      "path": "docs/system/proposals/coordinator-batch-mode.md",
+      "title": "Coordinator batch mode",
+      "status": "proposed"
+    },
+    {
       "subject": "coordinator-batches",
       "kind": "doc",
       "path": "docs/system/coordinator-batches.md",
@@ -83,6 +90,13 @@
       "path": ".tusker/specs/documents-experience.md",
       "title": "Documents experience and bounded CLI discovery",
       "status": "canonical"
+    },
+    {
+      "subject": "event-driven-daemon",
+      "kind": "proposal",
+      "path": "docs/system/proposals/event-driven-daemon.md",
+      "title": "Event-driven daemon: work happens when something changes",
+      "status": "accepted"
     },
     {
       "subject": "event-driven-status-refresh",
@@ -412,6 +426,13 @@
       "path": ".tusker/specs/work-knowledge-and-retention.md",
       "title": "Project knowledge, model choices and lightweight evidence",
       "status": "canonical"
+    },
+    {
+      "subject": "workspace-modes-and-landing",
+      "kind": "proposal",
+      "path": "docs/system/proposals/workspace-modes-and-landing.md",
+      "title": "Workspace modes and landing: shared checkout or worktrees, merged as soon as done",
+      "status": "accepted"
     }
   ],
   "edges": [
@@ -611,6 +632,16 @@
       "kind": "updates"
     },
     {
+      "from": "coordinator-batch-mode",
+      "to": "coordinator-batches",
+      "kind": "link"
+    },
+    {
+      "from": "coordinator-batch-mode",
+      "to": "orchestration",
+      "kind": "part_of"
+    },
+    {
       "from": "coordinator-batches",
       "to": "orchestration",
       "kind": "part_of"
@@ -714,6 +745,21 @@
       "from": "documents-experience",
       "to": "work-knowledge-and-retention",
       "kind": "source"
+    },
+    {
+      "from": "event-driven-daemon",
+      "to": "overview",
+      "kind": "part_of"
+    },
+    {
+      "from": "event-driven-daemon",
+      "to": "direct-wave-authoring",
+      "kind": "updates"
+    },
+    {
+      "from": "event-driven-daemon",
+      "to": "process-containment",
+      "kind": "updates"
     },
     {
       "from": "event-driven-status-refresh",
@@ -1564,6 +1610,26 @@
       "from": "work-knowledge-and-retention",
       "to": "work-area-redesign",
       "kind": "source"
+    },
+    {
+      "from": "workspace-modes-and-landing",
+      "to": "overview",
+      "kind": "part_of"
+    },
+    {
+      "from": "workspace-modes-and-landing",
+      "to": "direct-wave-authoring",
+      "kind": "updates"
+    },
+    {
+      "from": "workspace-modes-and-landing",
+      "to": "event-driven-daemon",
+      "kind": "updates"
+    },
+    {
+      "from": "workspace-modes-and-landing",
+      "to": "process-containment",
+      "kind": "updates"
     }
   ]
 }

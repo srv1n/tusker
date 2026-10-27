@@ -561,7 +561,7 @@ func TestV7ValidationRejectsStaleProjectSkillDomainRoutes(t *testing.T) {
 	if !issuesContainCode(errs, "PROJECT_SKILL_DOMAIN_ROUTE_MISSING") {
 		t.Fatalf("expected stale project skill route failure, got %#v", errs)
 	}
-	code, err := validateCmd(Args{"vault": vault, "json": "true"})
+	code, err := validateCmd(Args{"vault": vault, "json": "true", "strict": "true"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -689,7 +689,7 @@ func TestV7ValidationRejectsStaleReadyProjectionWithOpenGate(t *testing.T) {
 	must(Args{"vault": vault, "quiet": "true", "blocks": "APP-T-0001", "kind": "manual_hold", "owner": "human:sarav", "action": "Decide next step.", "verification": "Decision recorded.", "why-agent-cannot": "Human product direction is required before the agent can continue."}, newV7Gate)
 	forceV7TaskProjection(t, vault, "APP-T-0001", "ready", "ready", "agent", "Execute the task contract.")
 
-	code, err := validateCmd(Args{"vault": vault, "json": "true"})
+	code, err := validateCmd(Args{"vault": vault, "json": "true", "strict": "true"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1857,7 +1857,7 @@ func TestV7DashboardBuildIsDeterministicAndValidateRejectsStaleProjection(t *tes
 	if err := writeText(filepath.Join(vault, "dashboards", "agent-ready.md"), "# stale\n"); err != nil {
 		t.Fatal(err)
 	}
-	code, err := validateCmd(Args{"vault": vault, "json": "true"})
+	code, err := validateCmd(Args{"vault": vault, "json": "true", "strict": "true"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2592,18 +2592,19 @@ func TestV7ValidationRejectsInvalidEventJSON(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	eventErrs, _, eventCount := validateV7Events(vault)
+	// History is append-only: an unknown kind is reported, never fatal.
+	eventErrs, eventWarns, eventCount := validateV7Events(vault)
 	assertEqual(t, 2, eventCount, "event count")
-	if len(eventErrs) == 0 {
-		t.Fatal("expected invalid event kind to fail event validation")
+	if len(eventErrs) != 0 || len(eventWarns) == 0 {
+		t.Fatalf("expected unknown event kind as a warning, got errs=%v warns=%v", eventErrs, eventWarns)
 	}
-	assertContainsIndexTest(t, eventErrs[0].Message, "invalid V7 event kind")
+	assertContainsIndexTest(t, eventWarns[0].Message, "unknown V7 event kind")
 	code, err := validateCmd(Args{"vault": vault, "json": "true"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if code == 0 {
-		t.Fatal("expected validate to reject invalid V7 event")
+	if code != 0 {
+		t.Fatal("expected validate to accept an unknown historical event kind")
 	}
 }
 

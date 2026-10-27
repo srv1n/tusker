@@ -699,6 +699,9 @@ func validateCmd(args Args) (int, error) {
 		errs = filterValidationIssuesByEpic(errs, epic)
 		warns = filterValidationIssuesByEpic(warns, epic)
 	}
+	if !args.Bool("strict") {
+		errs, warns = demoteAdvisoryIssues(errs, warns)
+	}
 	if args.Bool("json") {
 		emitJSON(map[string]any{
 			"ok":       len(errs) == 0,
