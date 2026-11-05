@@ -183,7 +183,8 @@ func TestScratchSafetyChildSymlinkNotFollowed(t *testing.T) {
 	external := externalDirTest(t, "linked-target")
 	keep := filepath.Join(external, "keepme.txt")
 
-	gcLink := filepath.Join(vault, "scratch", "orig-piano")
+	seedReleasedScratchTask(t, vault, "APP-T-0001", 30*24*time.Hour)
+	gcLink := filepath.Join(vault, "scratch", "APP-T-0001")
 	mustSymlinkTest(t, external, gcLink)
 
 	entries, err := scanScratchEntries(vault)
@@ -194,7 +195,7 @@ func TestScratchSafetyChildSymlinkNotFollowed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(outcome.Deleted) != 1 || outcome.Deleted[0].Name != "orig-piano" {
+	if len(outcome.Deleted) != 1 || outcome.Deleted[0].Name != "APP-T-0001" {
 		t.Fatalf("expected the symlink entry to be collected, got %+v", outcome)
 	}
 	if _, err := os.Lstat(gcLink); !os.IsNotExist(err) {

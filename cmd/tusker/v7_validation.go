@@ -100,6 +100,11 @@ func validateV7Task(note Note, ctx validationContext, where string, errors, warn
 	if bad := v7MalformedVerificationRows(note.Body); len(bad) > 0 {
 		*errors = append(*errors, issue(errorInvalidField, v7MalformedVerificationReason(bad), where, "repair the Verification table with tusker edit --body-file", nil))
 	}
+	if !v7TaskTerminal(note) {
+		for _, warning := range checkCommandWarnings(v7RepoRoot(ctx.VaultPath), note.Body) {
+			*warnings = append(*warnings, issue("CHECK_COMMAND_STALE", warning, where, "repair the check with tusker edit --body-file", nil))
+		}
+	}
 	for _, failure := range coordinatorBodyRefErrors(ctx.VaultPath, note.Body) {
 		*warnings = append(*warnings, issue(errorInvalidField, failure, where, "repair the dead reference", nil))
 	}

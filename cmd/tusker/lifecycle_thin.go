@@ -13,8 +13,8 @@ import (
 
 // The thin lifecycle. A task is finished when its command checks exit 0 on
 // the committed tree: whoever did the work runs `tusker done` and the task
-// closes. Nothing is signed, fingerprinted or re-proved; the task file and git
-// are the whole record. A person is pulled in only through an open blocking
+// closes. No session or machine-global proof state is needed; the task file
+// and git are the record. A person is pulled in only through an open blocking
 // gate on the task (credentials, OAuth, a purchase), never to accept routine
 // work.
 
@@ -72,13 +72,21 @@ func thinStart(vault, id, actor string) error {
 // tried in rounds so a dependency closes before its dependents, whatever
 // order the IDs arrive in.
 func thinDone(vault string, ids []string, actor string) error {
+	return thinDoneWithEvidence(vault, ids, actor, nil)
+}
+
+func thinDoneWithEvidence(vault string, ids []string, actor string, evidence map[string]thinCheck) error {
 	results := map[string]string{}
+	ran := evidence
+	if ran == nil {
+		ran = map[string]thinCheck{}
+	}
 	closed := map[string]bool{}
 	pending := ids
 	for len(pending) > 0 {
 		var retry []string
 		for _, id := range pending {
-			reason, err := thinDoneOne(vault, id, actor)
+			reason, err := thinDoneOneWithChecks(vault, id, actor, ran)
 			switch {
 			case err == nil:
 				closed[id], results[id] = true, reason
@@ -97,12 +105,22 @@ func thinDone(vault string, ids []string, actor string) error {
 		fmt.Printf("%-12s %s\n", id, results[id])
 	}
 	if len(closed) < len(ids) {
-		return afterResultEmitted(tuskerError(errorEvidenceGate, "some tasks did not close; fix the named reason and rerun tusker done"))
+		var reasons []string
+		for _, id := range ids {
+			if !closed[id] {
+				reasons = append(reasons, id+": "+results[id])
+			}
+		}
+		return afterResultEmitted(tuskerError(errorEvidenceGate, "tasks did not close:\n"+strings.Join(reasons, "\n")))
 	}
 	return nil
 }
 
 func thinDoneOne(vault, id, actor string) (string, error) {
+	return thinDoneOneWithChecks(vault, id, actor, map[string]thinCheck{})
+}
+
+func thinDoneOneWithChecks(vault, id, actor string, shared map[string]thinCheck) (string, error) {
 	idx, err := loadV7Index(vault)
 	if err != nil {
 		return "", err
@@ -130,8 +148,13 @@ func thinDoneOne(vault, id, actor string) (string, error) {
 	if dirty := thinDirty(repo, vault, owned); dirty != "" {
 		return "", fmt.Errorf("uncommitted changes in owned paths; commit first:\n%s", dirty)
 	}
-	head, _ := gitOutputTrim(repo, "rev-parse", "HEAD")
-	before := thinDirty(repo, vault, nil)
+	head, err := gitOutputTrim(repo, "rev-parse", "HEAD")
+	if err != nil || head == "" {
+		return "", fmt.Errorf("cannot resolve committed HEAD: %v", err)
+	}
+	// Share results only on a clean whole checkout; owned paths still govern
+	// whether this task can finish alongside unrelated writers.
+	clean := thinDirty(repo, vault, nil) == ""
 	rows := parseV7VerificationRows(task.Body)
 	timeout := v7VerificationSettingsFor(vault).timeout
 	ran := map[string]thinCheck{}
@@ -143,11 +166,22 @@ func thinDoneOne(vault, id, actor string) (string, error) {
 		}
 		check, seen := ran[command]
 		if !seen {
-			check = thinRunCheck(repo, command, timeout)
+			if clean && thinDirty(repo, vault, nil) == "" {
+				check, seen = shared[head+"\x00"+command]
+			}
+			if !seen {
+				check = thinRunCheck(repo, command, timeout)
+			}
 			ran[command] = check
+			if clean && check.exit == 0 && thinDirty(repo, vault, nil) == "" {
+				shared[head+"\x00"+command] = check
+			}
 		}
 		if check.exit == 0 {
 			rows[i].Result, rows[i].Notes = "pass", fmt.Sprintf("exit 0 in %s at %s", check.took, shortSHA(head))
+			if check.evidence != "" {
+				rows[i].Notes += "; evidence attested by " + actor + ": " + check.evidence
+			}
 			continue
 		}
 		log := filepath.Join(vault, "scratch", id, fmt.Sprintf("check-%d.log", i+1))
@@ -157,11 +191,14 @@ func thinDoneOne(vault, id, actor string) (string, error) {
 		rows[i].Result, rows[i].Notes = "fail", fmt.Sprintf("exit %d at %s; log %s", check.exit, shortSHA(head), log)
 		failed = append(failed, fmt.Sprintf("  %s (exit %d) — %s\n%s", command, check.exit, log, thinTail(check.output, 15)))
 	}
-	if after, _ := gitOutputTrim(repo, "rev-parse", "HEAD"); after != head || thinDirty(repo, vault, nil) != before {
-		return "", fmt.Errorf("the tree changed while checks ran; rerun when it is quiet")
+	if after, _ := gitOutputTrim(repo, "rev-parse", "HEAD"); after != head || thinDirty(repo, vault, owned) != "" {
+		return "", fmt.Errorf("HEAD or owned paths changed while checks ran; commit the affected work and rerun")
 	}
 	now := time.Now().UTC().Format(time.RFC3339)
 	_, _, err = mutateV7DocumentLocked(task.AbsolutePath, v7FrontmatterOrder["task"], func(data map[string]any, body string) (map[string]any, string, bool, error) {
+		if body != task.Body || stringField(data, "state_rev") != stringField(task.Data, "state_rev") {
+			return data, body, false, fmt.Errorf("task contract changed while checks ran; rerun with the current contract")
+		}
 		body = updateV7VerificationLedger(body, rows)
 		data["updated_at"], data["updated_by"] = now, actor
 		if len(failed) > 0 {
@@ -276,7 +313,10 @@ func thinDirty(repo, vault string, paths []string) string {
 	if rel, err := filepath.Rel(repo, vault); err == nil && !strings.HasPrefix(rel, "..") {
 		args = append(args, ":(exclude)"+filepath.ToSlash(rel))
 	}
-	out, _ := gitOutputTrim(repo, args...)
+	out, err := gitOutputTrim(repo, args...)
+	if err != nil {
+		return "git status failed: " + err.Error()
+	}
 	return out
 }
 
@@ -294,9 +334,10 @@ func thinPathsOverlap(a, b []string) bool {
 }
 
 type thinCheck struct {
-	exit   int
-	took   time.Duration
-	output []byte
+	exit     int
+	took     time.Duration
+	output   []byte
+	evidence string
 }
 
 // thinRunCheck runs one check command in the repo with the caller's own

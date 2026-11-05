@@ -717,6 +717,10 @@ func newV7TaskWithActor(args Args, internal *v7InternalActor) error {
 	if bad := v7MalformedVerificationRows(body); len(bad) > 0 {
 		return tuskerError(errorInvalidArg, v7MalformedVerificationReason(bad))
 	}
+	for _, warning := range checkCommandWarnings(v7RepoRoot(vaultPath), body) {
+		fmt.Fprintf(os.Stderr, "%s warning: %s\n", id, warning)
+	}
+
 	// --force-ready may bypass proof/dispatchability checks, never the strict
 	// governing-spec requirement for a demanding task. Report every applicable
 	// blocker together so callers can fix the contract in one pass.

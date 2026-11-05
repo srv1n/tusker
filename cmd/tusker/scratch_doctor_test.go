@@ -79,7 +79,8 @@ func TestScratchDoctorRepairReclaims(t *testing.T) {
 	repo, vault := newScratchDoctorVault(t)
 
 	// One stale entry (older than the TTL) and one fresh entry, together over budget.
-	writeScratchEntry(t, vault, "stale", defaultScratchBudgetBytes, defaultScratchTTLDays*24*time.Hour+time.Hour)
+	seedReleasedScratchTask(t, vault, "APP-T-0001", 30*24*time.Hour)
+	writeScratchEntry(t, vault, "APP-T-0001", defaultScratchBudgetBytes, defaultScratchTTLDays*24*time.Hour+time.Hour)
 	writeScratchEntry(t, vault, "fresh", 1<<20, 0)
 
 	dry, err := runSetupDoctor(setupDoctorInput{RepoRoot: repo}, false)
@@ -87,7 +88,7 @@ func TestScratchDoctorRepairReclaims(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertSetupFinding(t, dry, "scratch_size", false)
-	if !dirExists(filepath.Join(vault, "scratch", "stale")) {
+	if !dirExists(filepath.Join(vault, "scratch", "APP-T-0001")) {
 		t.Fatal("dry run must not delete stale scratch")
 	}
 
@@ -96,7 +97,7 @@ func TestScratchDoctorRepairReclaims(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertSetupFinding(t, repaired, "scratch_size", true)
-	if dirExists(filepath.Join(vault, "scratch", "stale")) {
+	if dirExists(filepath.Join(vault, "scratch", "APP-T-0001")) {
 		t.Fatal("repair must remove stale scratch entry")
 	}
 	if !dirExists(filepath.Join(vault, "scratch", "fresh")) {
@@ -130,7 +131,8 @@ func TestScratchDoctorChangedOnEmptyStaleDirs(t *testing.T) {
 	repo, vault := newScratchDoctorVault(t)
 
 	writeScratchEntry(t, vault, "fresh", defaultScratchBudgetBytes+(1<<20), 0)
-	empty := filepath.Join(vault, "scratch", "empty")
+	seedReleasedScratchTask(t, vault, "APP-T-0001", 30*24*time.Hour)
+	empty := filepath.Join(vault, "scratch", "APP-T-0001")
 	if err := os.MkdirAll(empty, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -144,5 +146,49 @@ func TestScratchDoctorChangedOnEmptyStaleDirs(t *testing.T) {
 	assertSetupFinding(t, report, "scratch_size", true)
 	if dirExists(empty) {
 		t.Fatal("repair must remove the stale empty directory")
+	}
+}
+
+func TestScratchDoctorPreservesUnknownData(t *testing.T) {
+	repo, vault := newScratchDoctorVault(t)
+	for _, name := range []string{"acts-registry", "APP-T-9999"} {
+		writeScratchEntry(t, vault, name, defaultScratchBudgetBytes, 30*24*time.Hour)
+	}
+	report, err := runSetupDoctor(setupDoctorInput{RepoRoot: repo}, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertSetupFinding(t, report, "scratch_size", false)
+	for _, name := range []string{"acts-registry", "APP-T-9999"} {
+		if !fileExists(filepath.Join(vault, "scratch", name, "data.bin")) {
+			t.Fatalf("deleted unknown data: %s", name)
+		}
+	}
+	entries, err := scanScratchEntries(vault)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Even a stale/external plan cannot bypass the deletion-time ownership guard.
+	outcome, err := applyScratchGC(vault, entries, time.Now())
+	if err != nil || len(outcome.Deleted) != 0 || len(outcome.Skipped) != 2 {
+		t.Fatalf("unsafe apply: %+v %v", outcome, err)
+	}
+}
+
+func TestScratchReopenedTaskRetainsArtifacts(t *testing.T) {
+	vault := newScratchVault(t)
+	seedReleasedScratchTask(t, vault, "APP-T-0001", 30*24*time.Hour)
+	dir := seedAgedScratch(t, vault, "APP-T-0001", 30*24*time.Hour)
+	entries, err := scanScratchEntries(vault)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rewriteTaskFile(t, vault, "APP-T-0001", func(data map[string]any, body string) (map[string]any, string) {
+		data["status"] = "rework"
+		return data, body
+	})
+	outcome, err := applyScratchGC(vault, entries, time.Now())
+	if err != nil || len(outcome.Deleted) != 0 || !dirExists(dir) {
+		t.Fatalf("reopened task lost scratch: %+v %v", outcome, err)
 	}
 }

@@ -408,13 +408,12 @@ func totalScratchBytes(entries []scratchEntry) int64 {
 
 // scratchIdleGrace keeps budget eviction away from entries that are still being
 // written.
-// ponytail: mtime idleness; a hand-named entry whose writer pauses longer than
-// this can be evicted mid-use. Task-keyed scratch is protected by task state.
+// Unknown folders are never reclaimed; only released task scratch is eligible.
 const scratchIdleGrace = time.Hour
 
 // planScratchReclaim is the TTL sweep plus budget eviction. While scratch stays
-// over budget it also takes idle entries: hand-named ones first, then scratch of
-// released tasks, largest first so the fewest entries go. An open task's scratch is never taken. The
+// over budget it also takes idle scratch of released tasks, largest first.
+// Unknown folders and open tasks are never taken. The
 // returned cutoff is what applyScratchGC re-checks each entry against.
 func planScratchReclaim(vaultPath string, entries []scratchEntry, ttl time.Duration, budget int64, now time.Time) ([]scratchEntry, time.Time, error) {
 	cutoff := now.Add(-ttl)
@@ -431,12 +430,12 @@ func planScratchReclaim(vaultPath string, entries []scratchEntry, ttl time.Durat
 	idle := now.Add(-scratchIdleGrace)
 	for _, entry := range entries {
 		task, isTask := idx.Tasks[entry.Name]
-		if isTask && scratchTaskReleased(task, cutoff) || !isTask && entry.Newest.Before(cutoff) {
+		if isTask && scratchTaskReleased(task, cutoff) {
 			plan = append(plan, entry)
 			remaining -= entry.Bytes
 			continue
 		}
-		if isTask && scratchTaskReleased(task, idle) && entry.Newest.Before(idle) || !isTask && !v7TaskIDPattern.MatchString(entry.Name) && entry.Newest.Before(idle) {
+		if isTask && scratchTaskReleased(task, idle) && entry.Newest.Before(idle) {
 			candidates = append(candidates, entry)
 		}
 	}
@@ -444,10 +443,6 @@ func planScratchReclaim(vaultPath string, entries []scratchEntry, ttl time.Durat
 		return plan, cutoff, nil
 	}
 	sort.SliceStable(candidates, func(i, j int) bool {
-		iTask, jTask := v7TaskIDPattern.MatchString(candidates[i].Name), v7TaskIDPattern.MatchString(candidates[j].Name)
-		if iTask != jTask {
-			return !iTask
-		}
 		return candidates[i].Bytes > candidates[j].Bytes
 	})
 	for _, entry := range candidates {
@@ -466,6 +461,9 @@ func planScratchReclaim(vaultPath string, entries []scratchEntry, ttl time.Durat
 // scratchTaskReleased reports whether a task's scratch may go: the task closed
 // or was discarded at or before the given time, and nothing pins it.
 func scratchTaskReleased(task Note, before time.Time) bool {
+	if !v7TaskTerminal(task) {
+		return false
+	}
 	terminal := firstNonEmpty(stringField(task.Data, "closed_at"), stringField(task.Data, "discarded_at"))
 	stamp, err := time.Parse(time.RFC3339, terminal)
 	return err == nil && !boolField(task.Data, "artifacts_keep") && !strings.HasPrefix(stringField(task.Data, "readiness"), "waiting_on_human") && !stamp.After(before)
@@ -522,11 +520,10 @@ func applyScratchGCUnlocked(store *RuntimeStore, vaultPath string, entries []scr
 			outcome.Skipped = append(outcome.Skipped, current)
 			continue
 		}
-		if !current.Newest.Before(cutoff) {
-			if !v7TaskIDPattern.MatchString(entry.Name) {
-				outcome.Skipped = append(outcome.Skipped, current)
-				continue
-			}
+		// A name or old mtime is not evidence that Tusker owns this data.
+		if !v7TaskIDPattern.MatchString(entry.Name) {
+			outcome.Skipped = append(outcome.Skipped, current)
+			continue
 		}
 		if v7TaskIDPattern.MatchString(entry.Name) {
 			idx, indexErr := loadV7Index(vaultPath)

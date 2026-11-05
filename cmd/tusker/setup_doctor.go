@@ -267,11 +267,11 @@ func runSetupDoctor(input setupDoctorInput, apply bool) (setupDoctorReport, erro
 				// Everything left belongs to open tasks or is still being written, so
 				// the sweep would delete nothing. Say that instead of pointing at a
 				// repair that is a no-op.
-				finding.Message = fmt.Sprintf("scratch is %.0fM (budget %.0fM) but all of it belongs to open tasks or changed in the last hour",
+				finding.Message = fmt.Sprintf("scratch is %.0fM (budget %.0fM) but none is eligible released-task scratch (unknown folders are preserved)",
 					float64(total)/(1<<20), float64(defaultScratchBudgetBytes)/(1<<20))
 				finding.Action = "move large build or test output out of scratch; keep only summaries there"
 			default:
-				finding.Message = fmt.Sprintf("scratch is %.0fM (budget %.0fM); %.0fM is reclaimable (older than %dd, or idle and unowned)",
+				finding.Message = fmt.Sprintf("scratch is %.0fM (budget %.0fM); %.0fM is reclaimable (released task scratch older than %dd, or idle over budget)",
 					float64(total)/(1<<20), float64(defaultScratchBudgetBytes)/(1<<20), float64(staleBytes)/(1<<20), defaultScratchTTLDays)
 				finding.Action = "run tusker gc to reclaim scratch"
 				finding.Repairable = true

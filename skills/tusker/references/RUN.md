@@ -26,7 +26,30 @@ Refusals from `start` and `done`, and what to do:
 | `overlaps <ID>, owned by <owner>` | Pick another task or coordinate with that owner |
 | `uncommitted changes in owned paths; commit first` | Commit, then rerun |
 | `checks failed` | Read the tail and `.tusker/scratch/<ID>/check-N.log`; fix, commit, rerun |
-| `the tree changed while checks ran` | Rerun when nothing else is writing the checkout |
+| `HEAD or owned paths changed while checks ran` | Commit the affected work and rerun; unrelated writers are allowed |
+
+## Reuse a central gate
+
+For checks already passed at the current full HEAD, use `tusker done <IDs>
+--by <actor> --check-evidence <json-file>`. The caller attests that each exact
+command ran against that commit. Tusker checks the commit, exit status and
+readable nonempty log, then records the actor, log path and SHA-256 in the
+verification ledger. Source outside the vault must be clean when importing.
+This is an attributed report, not independent execution or log authentication.
+
+```json
+{
+  "commit": "<full HEAD SHA>",
+  "checks": [
+    {"command": "make gate", "exit": 0, "log": "<repo-relative or absolute log path>"}
+  ]
+}
+```
+
+Commands must match the task exactly. Unmatched checks still run. Stale commits,
+failed/missing exit status and missing/empty logs refuse the import. Identical
+checks across selected tasks run once per invocation while the source checkout
+stays clean. Keep reusable logs outside disposable scratch.
 
 ## Verify the outcome
 

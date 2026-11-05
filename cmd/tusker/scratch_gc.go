@@ -229,11 +229,10 @@ func printGCHelp() {
   tusker gc --keep <TASK-ID> | --unkeep <TASK-ID>
 
 Purpose:
-  Sweep .tusker/scratch/, deleting any top-level entry — task-keyed or
-  hand-named — whose newest content is older than the TTL. While scratch is
-  over its 200MiB budget, entries idle for an hour go too: hand-named first,
-  then scratch of closed or discarded tasks, largest first. An open task's
-  scratch is never evicted for budget. Scratch is ephemeral by
+  Sweep .tusker/scratch/ for known closed or discarded tasks after the TTL.
+  While scratch is over its 200MiB budget, released task folders idle for
+  an hour may go too, largest first. Unknown or hand-named folders and
+  open tasks are never reclaimed. Scratch is ephemeral by
   contract; anything durable belongs in evidence. The daemon runs this sweep
   hourly for enabled projects.
 

@@ -28,7 +28,14 @@ func doneCmd(args Args) error {
 	if len(ids) == 0 {
 		return tuskerError(errorMissingArg, "tusker done needs task IDs, --wave <W-ID>, or --since <git-ref>")
 	}
-	return thinDone(vault, ids, actor)
+	evidence, err := thinLoadCheckEvidence(v7RepoRoot(vault), args.String("check-evidence"))
+	if err != nil {
+		return tuskerError(errorInvalidArg, err.Error())
+	}
+	if len(evidence) > 0 && thinDirty(v7RepoRoot(vault), vault, nil) != "" {
+		return tuskerError(errorInvalidArg, "importing check evidence requires a clean source checkout at HEAD; commit source changes first")
+	}
+	return thinDoneWithEvidence(vault, ids, actor, evidence)
 }
 
 // doneCandidates unions explicit IDs, wave members, and open tasks whose

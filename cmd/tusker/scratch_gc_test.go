@@ -64,9 +64,15 @@ func seedAgedScratchBody(t *testing.T, vault, name, body string, age time.Durati
 	return dir
 }
 
+func seedReleasedScratchTask(t *testing.T, vault, id string, age time.Duration) {
+	t.Helper()
+	writeDirectTaskBody(t, vault, id, "", map[string]any{"status": "done", "closed_at": time.Now().Add(-age).UTC().Format(time.RFC3339)}, "")
+}
+
 func TestScratchGCAppliesWithYes(t *testing.T) {
 	vault := newScratchVault(t)
-	stale := seedAgedScratch(t, vault, "old-task-output", 30*24*time.Hour)
+	seedReleasedScratchTask(t, vault, "APP-T-0001", 30*24*time.Hour)
+	stale := seedAgedScratch(t, vault, "APP-T-0001", 30*24*time.Hour)
 
 	if err := scratchGCCmd(Args{"vault": vault, "quiet": "true", "yes": "true"}); err != nil {
 		t.Fatal(err)
@@ -79,8 +85,10 @@ func TestScratchGCAppliesWithYes(t *testing.T) {
 func TestScratchGCSparesFreshEntries(t *testing.T) {
 	vault := newScratchVault(t)
 	freshTask := seedAgedScratch(t, vault, "fresh-task-output", time.Hour)
-	freshNamed := seedAgedScratch(t, vault, "orig-piano", 6*24*time.Hour)
-	stale := seedAgedScratch(t, vault, "old-render", 30*24*time.Hour)
+	seedReleasedScratchTask(t, vault, "APP-T-0001", 6*24*time.Hour)
+	seedReleasedScratchTask(t, vault, "APP-T-0002", 30*24*time.Hour)
+	freshNamed := seedAgedScratch(t, vault, "APP-T-0001", 6*24*time.Hour)
+	stale := seedAgedScratch(t, vault, "APP-T-0002", 30*24*time.Hour)
 
 	if err := scratchGCCmd(Args{"vault": vault, "quiet": "true", "yes": "true"}); err != nil {
 		t.Fatal(err)
@@ -153,8 +161,10 @@ func TestScratchGCReportsPartialFailure(t *testing.T) {
 		t.Skip("root ignores directory permissions")
 	}
 	vault := newScratchVault(t)
-	big := seedAgedScratchBody(t, vault, "big-render", strings.Repeat("x", 8192), 30*24*time.Hour)
-	locked := seedAgedScratchBody(t, vault, "locked-render", "small\n", 30*24*time.Hour)
+	seedReleasedScratchTask(t, vault, "APP-T-0001", 30*24*time.Hour)
+	seedReleasedScratchTask(t, vault, "APP-T-0002", 30*24*time.Hour)
+	big := seedAgedScratchBody(t, vault, "APP-T-0001", strings.Repeat("x", 8192), 30*24*time.Hour)
+	locked := seedAgedScratchBody(t, vault, "APP-T-0002", "small\n", 30*24*time.Hour)
 
 	inner := filepath.Join(locked, "inner")
 	if err := ensureDir(inner); err != nil {
@@ -179,7 +189,7 @@ func TestScratchGCReportsPartialFailure(t *testing.T) {
 	if !ok {
 		t.Fatalf("expected a TuskerError, got %T", err)
 	}
-	if !strings.Contains(typed.Path, "locked-render") {
+	if !strings.Contains(typed.Path, "APP-T-0002") {
 		t.Fatalf("expected the failing path to be reported, got %q", typed.Path)
 	}
 	context, ok := typed.Context.(map[string]any)
@@ -187,7 +197,7 @@ func TestScratchGCReportsPartialFailure(t *testing.T) {
 		t.Fatalf("expected outcome context, got %T", typed.Context)
 	}
 	deleted, ok := context["deleted"].([]map[string]any)
-	if !ok || len(deleted) != 1 || deleted[0]["name"] != "big-render" {
+	if !ok || len(deleted) != 1 || deleted[0]["name"] != "APP-T-0001" {
 		t.Fatalf("expected big-render reported as deleted, got %v", context["deleted"])
 	}
 	if _, err := os.Stat(big); !os.IsNotExist(err) {
@@ -198,8 +208,7 @@ func TestScratchGCReportsPartialFailure(t *testing.T) {
 	}
 }
 
-// A same-day dump that pushes scratch over budget is evicted; an open task's
-// scratch and an entry still being written are kept.
+// Budget pressure reclaims released task scratch, never unknown data or open tasks.
 func TestScratchGCEvictsOverBudget(t *testing.T) {
 	vault := pickupV7TestVault(t)
 	mustRunPickupTest(t, Args{"vault": vault, "quiet": "true", "epic": "APP", "title": "Open work", "risk": "low", "priority": "p1", "owned-paths": "src", "v7": "true"}, newV7Task)
@@ -212,7 +221,9 @@ func TestScratchGCEvictsOverBudget(t *testing.T) {
 		return dir
 	}
 	openTask := sized("APP-T-0001", 150<<20, 3*time.Hour)
-	dump := sized("mac-parity", 150<<20, 2*time.Hour)
+	seedReleasedScratchTask(t, vault, "APP-T-0002", 2*time.Hour)
+	dump := sized("APP-T-0002", 150<<20, 2*time.Hour)
+	unknown := sized("acts-registry", 150<<20, 30*24*time.Hour)
 	writing := sized("still-writing", 1<<10, time.Minute)
 	olderSmall := sized("older-notes", 1<<10, 48*time.Hour)
 
@@ -222,7 +233,7 @@ func TestScratchGCEvictsOverBudget(t *testing.T) {
 	if _, err := os.Stat(dump); !os.IsNotExist(err) {
 		t.Fatalf("expected the over-budget dump %s to be evicted, got err=%v", dump, err)
 	}
-	for _, dir := range []string{openTask, writing, olderSmall} {
+	for _, dir := range []string{openTask, unknown, writing, olderSmall} {
 		if _, err := os.Stat(dir); err != nil {
 			t.Fatalf("expected %s to survive budget eviction: %v", dir, err)
 		}
