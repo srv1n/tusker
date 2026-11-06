@@ -14,8 +14,8 @@ next_task_number: 1
 next_gate_number: 1
 next_decision_number: 1
 created_at: "2026-11-06T14:51:47Z"
-updated_at: "2026-11-06T17:33:56Z"
-state_rev: "sha256:13f6382dea338f3b1d159d32598611d18ac478478275a94c5f8e62a361903df9"
+updated_at: "2026-11-06T17:40:37Z"
+state_rev: "sha256:787caa0829baee857974d703b126e607a46dfacff1220c868706d13dfa02758a"
 capsule:
   skip_when: "Skip when you need a specific task contract, proof row, gate, or attempt."
   use_when: "Use to triage this workstream's scope, active tasks, and durable direction."
@@ -51,7 +51,6 @@ TBD.
 | Task | Status | Next owner | Next action |
 |---|---|---|---|
 | [[WMI-T-0013]] | ready | agent | Wait for dependency WMI-T-0014 to reach done. |
-| [[WMI-T-0015]] | ready | agent | Implement the contract, commit, then run tusker done. |
 
 ## Recently completed
 
@@ -72,3 +71,4 @@ TBD.
 | [[WMI-T-0011]] |  | 2026-11-06T16:55:12Z |
 | [[WMI-T-0012]] |  | 2026-11-06T16:55:13Z |
 | [[WMI-T-0014]] |  | 2026-11-06T16:55:15Z |
+| [[WMI-T-0015]] |  | 2026-11-06T17:40:37Z |
