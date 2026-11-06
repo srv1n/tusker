@@ -99,6 +99,8 @@ func TestWorkMeasurementMetricsUnknownZeroOverlap(t *testing.T) {
 func TestWorkMeasurementMetricsTimeAndHumans(t *testing.T) {
 	r := wmTestReport(wmTestUsage("a", "delta", 1))
 	a := &r.Tasks[0].Attempts[0]
+	a.Provider = "codex"
+	a.SessionID = "s"
 	a.StartedAt = "2026-11-05T00:00:00Z"
 	a.FinishedAt = "2026-11-06T00:00:00Z"
 	m := BuildWorkMeasurementMetrics(r, nil)
@@ -108,7 +110,7 @@ func TestWorkMeasurementMetricsTimeAndHumans(t *testing.T) {
 	r.Tasks[0].CreatedAt = "2026-11-05T23:59:00Z"
 	r.Tasks[0].ClosedAt = "2026-11-06T00:03:00Z"
 	a.ActiveIntervals = []WorkMeasurementInterval{{Start: "2026-11-05T23:59:00Z", End: "2026-11-06T00:01:00Z"}, {Start: "2026-11-06T00:00:00Z", End: "2026-11-06T00:02:00Z"}}
-	r.Transcripts = []WorkMeasurementTranscript{{SessionID: "s", Complete: true, TaskIDs: r.TaskIDs, Attribution: WorkMeasurementAttribution{State: "linked"}, HumanTurns: wmObserved(3)}}
+	r.Transcripts = []WorkMeasurementTranscript{{Provider: "codex", SessionID: "s", Complete: true, TaskIDs: r.TaskIDs, Attribution: WorkMeasurementAttribution{State: "linked"}, HumanTurns: wmObserved(3)}}
 	m = BuildWorkMeasurementMetrics(r, nil)
 	wmAssertValue(t, m.CalendarSeconds, 240)
 	wmAssertValue(t, m.ActiveSeconds, 180)
@@ -153,8 +155,66 @@ func TestWorkMeasurementMetricsAvailabilityIsEvidence(t *testing.T) {
 	if BuildWorkMeasurementMetrics(r, nil).Tokens.Value != nil {
 		t.Fatal("unknown availability with pointer became observed tokens")
 	}
-	r.Transcripts = []WorkMeasurementTranscript{{SessionID: "s", Complete: true, TaskIDs: r.TaskIDs, Attribution: WorkMeasurementAttribution{State: "linked"}, HumanTurns: WorkMeasurementValue{Value: wmObserved(4).Value, Availability: "unknown"}}}
+	r.Transcripts = []WorkMeasurementTranscript{{Provider: "codex", SessionID: "s", Complete: true, TaskIDs: r.TaskIDs, Attribution: WorkMeasurementAttribution{State: "linked"}, HumanTurns: WorkMeasurementValue{Value: wmObserved(4).Value, Availability: "unknown"}}}
 	if BuildWorkMeasurementMetrics(r, nil).HumanTurns.Value != nil {
 		t.Fatal("unknown availability with pointer became observed human turns")
 	}
+}
+
+func TestWorkMeasurementHumanTurnsRequiresCohortSessionCoverage(t *testing.T) {
+	complete := WorkMeasurementTranscript{Provider: "codex", SessionID: "s", Complete: true, TaskIDs: []string{"APP-T-0001"}, Attribution: WorkMeasurementAttribution{State: "linked"}, HumanTurns: wmObserved(3)}
+	report := func() WorkMeasurement {
+		r := wmTestReport()
+		r.Tasks[0].Attempts[0].Provider = "codex"
+		r.Tasks[0].Attempts[0].SessionID = "s"
+		r.Transcripts = []WorkMeasurementTranscript{complete}
+		return r
+	}
+	wmAssertValue(t, BuildWorkMeasurementMetrics(report(), nil).HumanTurns, 3)
+	t.Run("incomplete attempt inventory", func(t *testing.T) {
+		r := report()
+		r.Complete = false
+		r.Tasks[0].Diagnostics = append(r.Tasks[0].Diagnostics, "attempt_bound_reached")
+		if BuildWorkMeasurementMetrics(r, nil).HumanTurns.Value != nil {
+			t.Fatal("bounded attempt inventory became complete human-turn coverage")
+		}
+	})
+	t.Run("missing task transcript", func(t *testing.T) {
+		r := report()
+		r.TaskIDs = append(r.TaskIDs, "APP-T-0002")
+		r.Tasks = append(r.Tasks, WorkMeasurementTask{TaskID: "APP-T-0002"})
+		if BuildWorkMeasurementMetrics(r, nil).HumanTurns.Value != nil {
+			t.Fatal("missing cohort task became complete coverage")
+		}
+	})
+	t.Run("missing managed session transcript", func(t *testing.T) {
+		r := report()
+		r.Tasks[0].Attempts = append(r.Tasks[0].Attempts, WorkMeasurementAttempt{AttemptID: "other", Provider: "codex", SessionID: "other"})
+		if BuildWorkMeasurementMetrics(r, nil).HumanTurns.Value != nil {
+			t.Fatal("missing managed session became complete coverage")
+		}
+	})
+	t.Run("missing managed session identity", func(t *testing.T) {
+		r := report()
+		r.Tasks[0].Attempts[0].SessionID = ""
+		if BuildWorkMeasurementMetrics(r, nil).HumanTurns.Value != nil {
+			t.Fatal("unidentified managed session became complete coverage")
+		}
+	})
+	t.Run("missing transcript session identity", func(t *testing.T) {
+		r := report()
+		r.Transcripts[0].SessionID = ""
+		if BuildWorkMeasurementMetrics(r, nil).HumanTurns.Value != nil {
+			t.Fatal("unidentified transcript became complete coverage")
+		}
+	})
+	t.Run("duplicate session", func(t *testing.T) {
+		r := report()
+		r.Transcripts = append(r.Transcripts, complete)
+		wmAssertValue(t, BuildWorkMeasurementMetrics(r, nil).HumanTurns, 3)
+		r.Transcripts[1].HumanTurns = wmObserved(4)
+		if BuildWorkMeasurementMetrics(r, nil).HumanTurns.Value != nil {
+			t.Fatal("conflicting duplicate session became exact coverage")
+		}
+	})
 }

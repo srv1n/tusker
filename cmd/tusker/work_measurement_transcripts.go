@@ -66,10 +66,10 @@ func ApplyWorkMeasurementTranscripts(report *WorkMeasurement, manifestPath strin
 	if manifest.Schema != "tusker.transcript-manifest/v1" {
 		return fmt.Errorf("unsupported transcript manifest schema %q", manifest.Schema)
 	}
-	seenPaths, seenSessions := map[string]bool{}, map[string]bool{}
-	for _, t := range report.Transcripts {
+	seenPaths, seenSessions := map[string]bool{}, map[string]int{}
+	for i, t := range report.Transcripts {
 		if t.SessionID != "" {
-			seenSessions[t.Provider+":"+t.SessionID] = true
+			seenSessions[t.Provider+":"+t.SessionID] = i
 		}
 	}
 	var consumed int64
@@ -128,19 +128,30 @@ func ApplyWorkMeasurementTranscripts(report *WorkMeasurement, manifestPath strin
 		if readErr != nil {
 			fail(readErr.Error())
 		}
+		var competingTaskIDs []string
 		if len(content) > 0 {
-			parseWorkTranscript(&t, content, report.TaskIDs)
+			digest := sha256.Sum256(content)
+			t.Sources[0].ContentID = "sha256:" + hex.EncodeToString(digest[:])
+			competingTaskIDs = parseWorkTranscript(&t, content, report.TaskIDs)
 		}
 		if !t.Complete {
 			report.Complete = false
 		}
 		key := t.Provider + ":" + t.SessionID
-		if t.SessionID != "" && seenSessions[key] {
+		if priorIndex, exists := seenSessions[key]; t.SessionID != "" && exists {
+			prior := &report.Transcripts[priorIndex]
+			identical := len(prior.Sources) > 0 && prior.Sources[0].ContentID != "" && prior.Sources[0].ContentID == t.Sources[0].ContentID && prior.ProjectID == t.ProjectID && prior.Repository == t.Repository
+			if !identical || !prior.Complete || !t.Complete {
+				prior.Complete = false
+				prior.HumanTurns = wmUnknown("conflicting or incomplete duplicate session observations")
+				prior.Diagnostics = append(prior.Diagnostics, "conflicting or incomplete duplicate transcript session")
+				report.Complete = false
+			}
 			report.Diagnostics = append(report.Diagnostics, "duplicate transcript session: "+key)
 			continue
 		}
 		if t.SessionID != "" {
-			seenSessions[key] = true
+			seenSessions[key] = len(report.Transcripts)
 		}
 		managed := []string{}
 		for _, task := range report.Tasks {
@@ -157,12 +168,12 @@ func ApplyWorkMeasurementTranscripts(report *WorkMeasurement, manifestPath strin
 			}
 		}
 		if len(managed) > 0 && identityValid {
-			combined := appendUniqueTranscript(append([]string{}, managed...), t.TaskIDs...)
+			combined := appendUniqueTranscript(append([]string{}, managed...), competingTaskIDs...)
 			if len(combined) <= 1 {
 				t.TaskIDs = managed
 				t.Attribution = WorkMeasurementAttribution{State: "linked", Basis: "managed_session_identity", Confidence: "explicit"}
 			} else {
-				t.TaskIDs = combined
+				t.TaskIDs = appendUniqueTranscript(append([]string{}, managed...), t.TaskIDs...)
 				t.Attribution.State = "ambiguous"
 				t.Diagnostics = append(t.Diagnostics, "managed identity coexists with other task candidates")
 			}
@@ -252,12 +263,13 @@ func readWorkTranscriptFileAfterRead(path string, limit int64, afterRead func())
 var transcriptTaskPattern = regexp.MustCompile(`\b[A-Z][A-Z0-9]*-T-[0-9]+\b`)
 var transcriptCommandPattern = regexp.MustCompile(`^(?:rtk(?: proxy)? )?tusker (?:start|done|show) ([A-Z][A-Z0-9]*-T-[0-9]+)(?: |$)`)
 
-func parseWorkTranscript(t *WorkMeasurementTranscript, data []byte, selected []string) {
+func parseWorkTranscript(t *WorkMeasurementTranscript, data []byte, selected []string) []string {
 	allowed := map[string]bool{}
 	for _, id := range selected {
 		allowed[id] = true
 	}
 	candidates, observed := []string{}, []string{}
+	competingTaskIDs := []string{}
 	pending := map[string]string{}
 	commands := map[string]WorkMeasurementCommandObservation{}
 	seen := map[string]bool{}
@@ -342,7 +354,7 @@ func parseWorkTranscript(t *WorkMeasurementTranscript, data []byte, selected []s
 				t.Commands = nil
 				t.TaskIDs = nil
 				t.Diagnostics = append(t.Diagnostics, "session identity mismatch")
-				return
+				return nil
 			}
 			if sid != "" {
 				t.SessionID = sid
@@ -353,7 +365,7 @@ func parseWorkTranscript(t *WorkMeasurementTranscript, data []byte, selected []s
 				t.Commands = nil
 				t.TaskIDs = nil
 				t.Diagnostics = append(t.Diagnostics, "record repository mismatch")
-				return
+				return nil
 			}
 			t.ParentSessionID = wtString(payload, "parent_thread_id", "parent_session_id")
 		}
@@ -364,7 +376,7 @@ func parseWorkTranscript(t *WorkMeasurementTranscript, data []byte, selected []s
 				t.Commands = nil
 				t.TaskIDs = nil
 				t.Diagnostics = append(t.Diagnostics, "session identity mismatch")
-				return
+				return nil
 			}
 			t.SessionID = sid
 		}
@@ -374,13 +386,16 @@ func parseWorkTranscript(t *WorkMeasurementTranscript, data []byte, selected []s
 			t.Commands = nil
 			t.TaskIDs = nil
 			t.Diagnostics = append(t.Diagnostics, "record repository mismatch")
-			return
+			return nil
 		}
 		if parent := wtString(r, "parentSessionId", "parent_session_id"); parent != "" {
 			t.ParentSessionID = parent
 		}
+		// Keep out-of-cohort candidates for ambiguity checks; selection cannot
+		// make a session spanning multiple tasks exclusively owned by one task.
 		// Text alone remains a candidate, including commands quoted in tool output.
 		for _, id := range transcriptTaskPattern.FindAllString(string(raw), -1) {
+			competingTaskIDs = appendUniqueTranscript(competingTaskIDs, id)
 			if allowed[id] {
 				candidates = appendUniqueTranscript(candidates, id)
 			}
@@ -527,7 +542,7 @@ func parseWorkTranscript(t *WorkMeasurementTranscript, data []byte, selected []s
 		t.TaskIDs = appendUniqueTranscript(candidates, observed...)
 		t.Attribution = WorkMeasurementAttribution{State: "partially_linked", Basis: "observed_structured_command", Confidence: "observed"}
 	}
-	if len(t.TaskIDs) > 1 {
+	if len(competingTaskIDs) > 1 {
 		t.Attribution.State = "ambiguous"
 		t.Diagnostics = append(t.Diagnostics, "multiple tasks; session usage remains unallocated")
 	}
@@ -545,6 +560,7 @@ func parseWorkTranscript(t *WorkMeasurementTranscript, data []byte, selected []s
 	if !t.Complete && t.HumanTurns.Value != nil {
 		t.HumanTurns.Availability = "partial"
 	}
+	return competingTaskIDs
 }
 func wtUsage(raw map[string]any, source WorkMeasurementSource, semantics, model string) WorkMeasurementUsage {
 	value := func(keys ...string) WorkMeasurementValue {

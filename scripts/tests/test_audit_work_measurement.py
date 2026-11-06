@@ -110,6 +110,34 @@ class PilotAuditTests(unittest.TestCase):
         self.completed_test_fixture()
         self.assertEqual([], self.run_pilot())
 
+    def test_each_fresh_task_needs_measured_observations(self):
+        self.completed_test_fixture()
+        self.pilot["fresh_tasks"][0]["observations"] = []
+        self.pilot["result"].update(observation_count=10, baseline_mismatches=5)
+        errors = self.run_pilot()
+        self.assertEqual(["fresh task lacks measured observations: ABC-T-0"], errors)
+
+    def test_held_out_coverage_cannot_replace_fresh_qualifying_observations(self):
+        for retained_kind, baseline_mismatches in (("zero", 6), ("absent", 1)):
+            with self.subTest(retained_kind=retained_kind):
+                self.completed_test_fixture()
+                for row in self.pilot["fresh_tasks"]:
+                    row["observations"] = [o for o in row["observations"] if o["source_kind"] == retained_kind]
+                self.pilot["result"].update(observation_count=7, baseline_mismatches=baseline_mismatches)
+                self.assertEqual(["fresh tasks lack qualifying zero and absent/malformed observations"], self.run_pilot())
+
+    def test_baseline_boolean_is_not_observed_numeric_zero(self):
+        self.completed_test_fixture()
+        observation = self.pilot["held_out"][0]["observations"][0]
+        observation["baseline_exported"] = False
+        self.pilot["result"].update(baseline_mismatches=5)
+        self.assertIn("result disagrees with computed observations", self.run_pilot())
+        self.pilot["result"].update(baseline_mismatches=6)
+        self.assertEqual([], self.run_pilot())
+        observation["baseline_exported"] = 0
+        self.pilot["result"].update(baseline_mismatches=5)
+        self.assertEqual([], self.run_pilot())
+
     def test_leakage_synthetic_missing_guardrail_and_computed_result(self):
         self.completed_test_fixture()
         baseline = copy.deepcopy(self.pilot)

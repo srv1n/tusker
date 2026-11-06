@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -111,5 +112,50 @@ func TestServeWorkMeasurementUsesPersistedTaskEvidence(t *testing.T) {
 	}
 	if out.Metrics.AcceptedOutcomes.Value == nil || *out.Metrics.AcceptedOutcomes.Value != 1 || out.Metrics.CommandCheckedTasks.Value == nil || *out.Metrics.CommandCheckedTasks.Value != 1 {
 		t.Fatalf("CLI/UI evidence semantics disagree: %+v", out.Metrics)
+	}
+}
+
+func TestServeWorkMeasurementCalendarBounds(t *testing.T) {
+	for _, tc := range []struct {
+		name, status, created, closed string
+		known                         bool
+	}{
+		{"closed", "closed", "2026-11-06T00:00:00Z", "2026-11-06T02:00:00Z", true},
+		{"open ignores stale close", "review", "2026-11-06T00:00:00Z", "2026-11-06T02:00:00Z", false},
+		{"missing creation", "closed", "", "2026-11-06T02:00:00Z", false},
+		{"missing closure", "closed", "2026-11-06T00:00:00Z", "", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := newServeFixture(t)
+			path := filepath.Join(s.vaultPath, "work", "tasks", "APP-T-0001.md")
+			raw, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			body := strings.Replace(string(raw), "status: \"review\"", "status: \""+tc.status+"\"", 1)
+			body = regexp.MustCompile(`(?m)^created_at:.*$`).ReplaceAllString(body, "created_at: \""+tc.created+"\"")
+			body = strings.Replace(body, "---\n", "---\nclosed_at: \""+tc.closed+"\"\n", 1)
+			if err := os.WriteFile(path, []byte(body), 0600); err != nil {
+				t.Fatal(err)
+			}
+			code, out := workMeasurementRequest(t, s, "/api/work-measurement/APP-T-0001?project=app")
+			if code != 200 {
+				t.Fatalf("status=%d", code)
+			}
+			calendar := out.Metrics.CalendarSeconds
+			if tc.known {
+				if calendar.Value == nil || *calendar.Value != 7200 || calendar.Availability != "observed" {
+					t.Fatalf("known calendar bounds lost: %+v", calendar)
+				}
+				if len(calendar.Sources) != 1 || calendar.Sources[0].ProjectID != "app" || calendar.Sources[0].TaskID != "APP-T-0001" || calendar.Sources[0].File != path {
+					t.Fatalf("calendar provenance lost: %+v", calendar.Sources)
+				}
+			} else if calendar.Value != nil || calendar.Availability != "unknown" {
+				t.Fatalf("missing/open bounds became known: %+v", calendar)
+			}
+			if tc.status == "review" && out.Measurement.Tasks[0].ClosedAt != "" {
+				t.Fatal("open task retained stale closure time")
+			}
+		})
 	}
 }

@@ -207,14 +207,23 @@ func BuildWorkMeasurementMetrics(r WorkMeasurement, p *WorkMeasurementPrices) Wo
 	}
 	m.CostDenominator = m.AcceptedOutcomes
 	human := 0.0
-	humanKnown := len(r.Transcripts) > 0
+	humanKnown := r.Complete && len(r.TaskIDs) > 0 && len(r.Tasks) == len(r.TaskIDs)
+	coveredTasks := map[string]bool{}
+	coveredSessions := map[string]string{}
 	var humanRefs []WorkMeasurementSource
-	seenSessions := map[string]bool{}
+	seenSessions := map[string]WorkMeasurementTranscript{}
 	for _, t := range r.Transcripts {
-		if seenSessions[t.Provider+":"+t.SessionID] {
+		key := t.Provider + ":" + t.SessionID
+		if t.Provider == "" || t.SessionID == "" {
+			humanKnown = false
+		}
+		if prior, ok := seenSessions[key]; ok {
+			if prior.Complete != t.Complete || prior.Attribution.State != t.Attribution.State || strings.Join(prior.TaskIDs, "\x00") != strings.Join(t.TaskIDs, "\x00") || !wmValueObserved(prior.HumanTurns) || !wmValueObserved(t.HumanTurns) || *prior.HumanTurns.Value != *t.HumanTurns.Value {
+				humanKnown = false
+			}
 			continue
 		}
-		seenSessions[t.Provider+":"+t.SessionID] = true
+		seenSessions[key] = t
 		if t.Attribution.State != "linked" || len(t.TaskIDs) != 1 || !wmContains(r.TaskIDs, t.TaskIDs[0]) {
 			humanKnown = false
 			if len(t.Usage) > 0 {
@@ -233,11 +242,25 @@ func BuildWorkMeasurementMetrics(r WorkMeasurement, p *WorkMeasurementPrices) Wo
 		if !t.Complete || t.HumanTurns.Value == nil || !wmValueObserved(t.HumanTurns) {
 			humanKnown = false
 		} else {
+			coveredTasks[t.TaskIDs[0]] = true
+			coveredSessions[key] = t.TaskIDs[0]
 			human += *t.HumanTurns.Value
 			humanRefs = append(humanRefs, t.HumanTurns.Sources...)
 		}
 	}
-	m.HumanTurns = wmUnknown("complete attributed human-turn coverage unavailable")
+	for _, id := range r.TaskIDs {
+		if !coveredTasks[id] {
+			humanKnown = false
+		}
+	}
+	for _, task := range r.Tasks {
+		for _, attempt := range task.Attempts {
+			if attempt.Provider == "" || attempt.SessionID == "" || coveredSessions[attempt.Provider+":"+attempt.SessionID] != task.TaskID {
+				humanKnown = false
+			}
+		}
+	}
+	m.HumanTurns = wmUnknown("complete linked transcript coverage for every cohort task and managed session unavailable, or duplicate session observations conflict")
 	if humanKnown {
 		m.HumanTurns = wmObserved(human, humanRefs...)
 	}

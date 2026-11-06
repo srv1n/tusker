@@ -80,14 +80,28 @@ func TestWorkMeasurementTranscriptsManagedDedup(t *testing.T) {
 	in := transcriptInput(t, "claude.jsonl", "claude")
 	copyPath := filepath.Join(t.TempDir(), "copy.jsonl")
 	data, _ := os.ReadFile(in.Path)
-	os.WriteFile(copyPath, data, 0600)
+	data = []byte(strings.ReplaceAll(string(data), "AAA-T-0002", "AAA-T-0001"))
+	if err := os.WriteFile(copyPath, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	in.Path = filepath.Join(filepath.Dir(copyPath), "original.jsonl")
+	if err := os.WriteFile(in.Path, data, 0600); err != nil {
+		t.Fatal(err)
+	}
 	copyIn := in
 	copyIn.Path = copyPath
 	if err := ApplyWorkMeasurementTranscripts(&report, transcriptManifest(t, in, copyIn)); err != nil {
 		t.Fatal(err)
 	}
-	if len(report.Transcripts) != 1 || len(report.Transcripts[0].Usage) != 0 || report.Transcripts[0].Attribution.Basis != "managed_session_identity" {
+	if len(report.Transcripts) != 1 || len(report.Transcripts[0].Usage) != 0 || report.Transcripts[0].Attribution.Basis != "managed_session_identity" || report.Transcripts[0].Attribution.State != "linked" {
 		t.Fatalf("managed double count: %+v", report.Transcripts)
+	}
+	if !report.Complete || !report.Transcripts[0].Complete {
+		t.Fatal("identical complete session copies lost completeness")
+	}
+	got := BuildWorkMeasurementMetrics(report, nil).HumanTurns
+	if got.Value == nil || *got.Value != 1 || got.Availability != "observed" {
+		t.Fatalf("identical session copies lost exact human count: %+v", got)
 	}
 }
 func TestWorkMeasurementTranscriptsIsolationAndBounds(t *testing.T) {
@@ -259,5 +273,104 @@ func TestWorkMeasurementTranscriptsCanonicalParentAlias(t *testing.T) {
 	data, err = readWorkTranscriptFile(leaf, 1024)
 	if err == nil || len(data) != 0 {
 		t.Fatal("leaf symlink escaped canonical selection")
+	}
+}
+
+func TestWorkMeasurementTranscriptsOutOfCohortTaskRemainsAmbiguous(t *testing.T) {
+	for _, tc := range []struct {
+		provider string
+		content  string
+	}{
+		{"codex", `{"type":"session_meta","payload":{"id":"managed","cwd":"/redacted/repo"}}
+{"type":"response_item","payload":{"type":"function_call","name":"exec_command","call_id":"done-other","arguments":"{\"cmd\":\"tusker done AAA-T-0002\"}"}}
+{"type":"response_item","payload":{"type":"function_call_output","call_id":"done-other","output":"Process exited with code 0"}}
+`},
+		{"claude", `{"type":"assistant","sessionId":"managed","cwd":"/redacted/repo","message":{"content":[{"type":"tool_use","name":"Bash","id":"done-other","input":{"command":"tusker done AAA-T-0002"}}]}}
+{"type":"user","sessionId":"managed","message":{"content":[{"type":"tool_result","tool_use_id":"done-other","is_error":false,"content":"Task moved to review"}]}}
+`},
+	} {
+		t.Run(tc.provider, func(t *testing.T) {
+			for _, otherTask := range []string{"AAA-T-0002", "AAA-T-0001"} {
+				t.Run(otherTask, func(t *testing.T) {
+					path := filepath.Join(t.TempDir(), "session.jsonl")
+					content := strings.ReplaceAll(tc.content, "AAA-T-0002", otherTask)
+					if err := os.WriteFile(path, []byte(content), 0600); err != nil {
+						t.Fatal(err)
+					}
+					report := transcriptReport()
+					report.TaskIDs = []string{"AAA-T-0001"}
+					report.Tasks = []WorkMeasurementTask{{TaskID: "AAA-T-0001", Attempts: []WorkMeasurementAttempt{{Provider: tc.provider, SessionID: "managed"}}}}
+					in := WorkMeasurementTranscriptInput{Path: path, Provider: tc.provider, ProjectID: "project", Repository: "/redacted/repo"}
+					if err := ApplyWorkMeasurementTranscripts(&report, transcriptManifest(t, in)); err != nil {
+						t.Fatal(err)
+					}
+					got := report.Transcripts[0]
+					want := "ambiguous"
+					if otherTask == "AAA-T-0001" {
+						want = "linked"
+					}
+					if !got.Complete || got.Attribution.State != want {
+						t.Fatalf("attribution = %+v, complete = %v; want %s", got.Attribution, got.Complete, want)
+					}
+					if len(got.TaskIDs) != 1 || got.TaskIDs[0] != "AAA-T-0001" {
+						t.Fatalf("out-of-cohort task exported as an allocation: %v", got.TaskIDs)
+					}
+					if len(report.Commands) != 1 || report.Commands[0].Outcome != "success" {
+						t.Fatalf("structured successful command lost: %+v", report.Commands)
+					}
+					if report.Commands[0].TaskID == "AAA-T-0002" {
+						t.Fatal("out-of-cohort command allocated to task")
+					}
+				})
+			}
+		})
+	}
+}
+
+func TestWorkMeasurementTranscriptsConflictingSessionCopiesHideHumanTotal(t *testing.T) {
+	base := `{"type":"user","uuid":"human-1","sessionId":"managed","cwd":"/redacted/repo","message":{"content":"AAA-T-0001"}}
+{"type":"assistant","uuid":"command","sessionId":"managed","message":{"content":[{"type":"tool_use","name":"Bash","id":"done","input":{"command":"tusker done AAA-T-0001"}}]}}
+{"type":"user","uuid":"result","sessionId":"managed","message":{"content":[{"type":"tool_result","tool_use_id":"done","is_error":false,"content":"Task moved to review"}]}}
+`
+	for _, tc := range []struct {
+		name   string
+		suffix string
+	}{
+		{"different human count", `{"type":"user","uuid":"human-2","sessionId":"managed","message":{"content":"Another request"}}` + "\n"},
+		{"incomplete", "{malformed\n"},
+	} {
+		for _, reverse := range []bool{false, true} {
+			name := tc.name + "/complete-first"
+			if reverse {
+				name = tc.name + "/other-first"
+			}
+			t.Run(name, func(t *testing.T) {
+				dir := t.TempDir()
+				inputs := []WorkMeasurementTranscriptInput{}
+				for i, content := range []string{base, base + tc.suffix} {
+					path := filepath.Join(dir, []string{"first.jsonl", "second.jsonl"}[i])
+					if err := os.WriteFile(path, []byte(content), 0600); err != nil {
+						t.Fatal(err)
+					}
+					inputs = append(inputs, WorkMeasurementTranscriptInput{Path: path, Provider: "claude", ProjectID: "project", Repository: "/redacted/repo"})
+				}
+				if reverse {
+					inputs[0], inputs[1] = inputs[1], inputs[0]
+				}
+				report := transcriptReport()
+				report.TaskIDs = []string{"AAA-T-0001"}
+				report.Tasks = []WorkMeasurementTask{{TaskID: "AAA-T-0001", Attempts: []WorkMeasurementAttempt{{Provider: "claude", SessionID: "managed"}}}}
+				if err := ApplyWorkMeasurementTranscripts(&report, transcriptManifest(t, inputs...)); err != nil {
+					t.Fatal(err)
+				}
+				if len(report.Transcripts) != 1 || len(report.Commands) != 1 || len(report.Transcripts[0].Usage) != 0 {
+					t.Fatalf("duplicate session observations allocated twice: %+v", report)
+				}
+				got := BuildWorkMeasurementMetrics(report, nil).HumanTurns
+				if report.Complete || report.Transcripts[0].Complete || got.Value != nil || got.Availability != "unknown" {
+					t.Fatalf("conflicting session observations became an exact human total: %+v", got)
+				}
+			})
+		}
 	}
 }

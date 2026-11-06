@@ -63,7 +63,7 @@ func (s *serveServer) handleWorkMeasurement(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	if len(report.Tasks) == 1 {
-		enrichWorkMeasurementTask(&report.Tasks[0], task)
+		enrichWorkMeasurementTask(&report.Tasks[0], task, projectID)
 	}
 	metrics := BuildWorkMeasurementMetrics(report, nil)
 	total := 0

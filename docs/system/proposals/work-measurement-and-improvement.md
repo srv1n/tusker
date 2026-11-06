@@ -115,6 +115,13 @@ a stale dependency next action. These reporting defects are recorded in
 The executed check results and task closure records remain separate evidence;
 the wave's delivered count is not a reliable completion summary here.
 
+The follow-up review corrections are tracked in
+[WMI-T-0015](../../../.tusker/work/tasks/WMI-T-0015.md): private-folder snapshot
+exclusions, stable transcript attribution across task selections, complete
+human-turn coverage, strict fresh pilot evidence and symmetric baseline scoring,
+and shared CLI/web calendar enrichment. Regression checks cover the concrete
+failures; they do not supply real pilot observations.
+
 WMI-T-0013 remains open. Its protocol and rubric are frozen, but the empirical
 pilot has a repository application receipt and still needs held-out paired
 evidence and at least five fresh eligible normal tasks. Implementation is not a measured

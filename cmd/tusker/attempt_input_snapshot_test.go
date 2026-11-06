@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -166,5 +167,73 @@ func TestAttemptInputSnapshotRejectsIntermediateSymlinkAndExternalRef(t *testing
 	wire, _ := os.ReadFile(attemptSnapshotPath(prompt))
 	if strings.Contains(string(wire), external) || strings.Contains(string(wire), snapshotDigest([]byte("EXTERNAL_SECRET"))) {
 		t.Fatal("excluded external path/content identity leaked")
+	}
+}
+
+func TestAttemptInputSnapshotExcludesPrivateDeclaredDirtyAndAlias(t *testing.T) {
+	root := t.TempDir()
+	private := filepath.Join(root, "private")
+	if err := os.Mkdir(private, 0700); err != nil {
+		t.Fatal(err)
+	}
+	secretPath := filepath.Join(private, "secret.txt")
+	if err := os.WriteFile(secretPath, []byte("private before"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"init", "-q"}, {"add", "private/secret.txt"}, {"-c", "user.name=Snapshot Test", "-c", "user.email=snapshot@example.invalid", "commit", "-qm", "fixture"}} {
+		cmd := exec.Command("git", args...)
+		cmd.Dir = root
+		if output, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %s: %v", args, output, err)
+		}
+	}
+	secret := []byte("PRIVATE_CONTENT_MUST_NOT_BE_READ")
+	if err := os.WriteFile(secretPath, secret, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(private, filepath.Join(root, "alias")); err != nil {
+		t.Fatal(err)
+	}
+	prompt := filepath.Join(root, "attempt.prompt.md")
+	if err := os.WriteFile(prompt, []byte("prompt"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	req := StartRequest{WorkingDir: root, RepoRoot: root, PromptPath: prompt, PrivateFolders: []string{private}}
+	captured, err := captureAttemptInputSnapshot(req, "start", Note{Data: map[string]any{"owned_paths": []string{"private/secret.txt", "alias/secret.txt"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	excluded := map[string]int{}
+	for _, id := range captured.Inputs {
+		if id.Kind != "dirty_tracked" && id.Kind != "declared_input" {
+			continue
+		}
+		if id.MissingReason != "private_folder_excluded" || id.SHA256 != "" || id.SizeBytes != 0 || !strings.HasPrefix(id.Reference, "excluded:sha256:") {
+			t.Fatalf("private input identity retained: %+v", id)
+		}
+		excluded[id.Kind]++
+	}
+	if excluded["dirty_tracked"] != 1 || excluded["declared_input"] != 2 {
+		t.Fatalf("private inputs not excluded: %v", excluded)
+	}
+	wire, err := os.ReadFile(attemptSnapshotPath(prompt))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, value := range []string{"private/secret.txt", "alias/secret.txt", snapshotDigest(secret), string(secret)} {
+		if strings.Contains(string(wire), value) {
+			t.Fatalf("private identity leaked: %q", value)
+		}
+	}
+	// The shared read helper must also protect verification reads, including
+	// a formerly public path replaced with a private-folder alias.
+	public := filepath.Join(root, "public")
+	if err := os.Symlink(private, public); err != nil {
+		t.Fatal(err)
+	}
+	remaining := int64(attemptSnapshotTotalLimit)
+	id := snapshotInputIdentity("declared_input", "public/secret.txt", filepath.Join(public, "secret.txt"), root, req.PrivateFolders, &remaining)
+	if id.MissingReason != "private_folder_excluded" || id.SHA256 != "" || remaining != attemptSnapshotTotalLimit {
+		t.Fatalf("verification read crossed private boundary: %+v remaining=%d", id, remaining)
 	}
 }

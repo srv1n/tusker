@@ -151,6 +151,47 @@ func snapshotPathContained(root, path string) bool {
 	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
+// Apply the same canonical private-folder precedence as provider access before
+// each content read, including verification reads and symlink aliases.
+func snapshotPrivatePathReason(path string, privateFolders []string) string {
+	if len(privateFolders) == 0 {
+		return ""
+	}
+	canonical, err := canonicalAccessPath(path, false)
+	if err != nil {
+		return "private_path_unresolvable"
+	}
+	for _, private := range privateFolders {
+		resolved, err := canonicalAccessPath(private, false)
+		if err != nil {
+			return "private_path_unresolvable"
+		}
+		if accessPathContains(resolved, canonical) {
+			return "private_folder_excluded"
+		}
+	}
+	return ""
+}
+
+func snapshotInputIdentity(kind, ref, path, root string, privateFolders []string, remaining *int64) attemptInputIdentity {
+	excluded := func(reason string) attemptInputIdentity {
+		return attemptInputIdentity{Kind: kind, Reference: "excluded:" + snapshotDigest([]byte(ref)), MissingReason: reason}
+	}
+	if reason := snapshotPrivatePathReason(path, privateFolders); reason != "" {
+		return excluded(reason)
+	}
+	var id attemptInputIdentity
+	if root != "" {
+		id = snapshotRootedFileIdentity(kind, ref, path, root, remaining)
+	} else {
+		id = snapshotFileIdentity(kind, ref, path, remaining, nil)
+	}
+	if reason := snapshotPrivatePathReason(path, privateFolders); reason != "" {
+		return excluded(reason)
+	}
+	return id
+}
+
 type snapshotBoundedOutput struct {
 	bytes.Buffer
 	exceeded bool
@@ -221,12 +262,7 @@ func captureAttemptInputSnapshot(req StartRequest, mode string, note Note) (atte
 			s.MissingReasons = append(s.MissingReasons, kind+":outside_allowed_input_roots_or_unresolvable")
 			return
 		}
-		var id attemptInputIdentity
-		if inputRoot != "" {
-			id = snapshotRootedFileIdentity(kind, ref, path, inputRoot, &remaining)
-		} else {
-			id = snapshotFileIdentity(kind, ref, path, &remaining, nil)
-		}
+		id := snapshotInputIdentity(kind, ref, path, inputRoot, req.PrivateFolders, &remaining)
 		// Recheck resolution after the read as well, so a parent changed during
 		// capture cannot leave a successful external content identity behind.
 		stillAllowed := true
@@ -321,13 +357,11 @@ func captureAttemptInputSnapshot(req StartRequest, mode string, note Note) (atte
 		if original.SHA256 == "" {
 			continue
 		}
-		var checked attemptInputIdentity
-		if capturedRoots[i] != "" {
-			checked = snapshotRootedFileIdentity(original.Kind, original.Reference, path, capturedRoots[i], &verifyRemaining)
-		} else {
-			checked = snapshotFileIdentity(original.Kind, original.Reference, path, &verifyRemaining, nil)
-		}
-		if checked.SHA256 != original.SHA256 {
+		checked := snapshotInputIdentity(original.Kind, original.Reference, path, capturedRoots[i], req.PrivateFolders, &verifyRemaining)
+		if checked.MissingReason == "private_folder_excluded" || checked.MissingReason == "private_path_unresolvable" {
+			s.Inputs[i] = checked
+			s.MissingReasons = append(s.MissingReasons, original.Kind+":"+checked.MissingReason)
+		} else if checked.SHA256 != original.SHA256 {
 			s.Inputs[i].SHA256 = ""
 			s.Inputs[i].MissingReason = "changed_during_capture"
 			s.MissingReasons = append(s.MissingReasons, original.Kind+":changed_during_capture")

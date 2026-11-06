@@ -154,6 +154,7 @@ def audit_pilot(bundle, feedback=None):
     check(bool(groups["held_out"]), "missing held-out paired evidence")
     check(len(groups["fresh_tasks"]) >= max(5, protocol.get("fresh_eligibility", {}).get("minimum_tasks", 5)), "missing fresh evidence: need at least five eligible normal tasks")
     seen, observations, zero, absent, mismatches, baseline_mismatches = set(), 0, 0, 0, 0, 0
+    fresh_zero, fresh_absent = 0, 0
     for group, rows in groups.items():
         for row in rows:
             identity = row.get("task_id") if group == "fresh_tasks" else row.get("case_id")
@@ -163,6 +164,7 @@ def audit_pilot(bundle, feedback=None):
             check(evidence(row.get("source")), "missing or mismatched pilot source evidence: " + str(identity))
             check(row.get("evaluator_version") == protocol["evaluator_version"], "pilot evaluator version changed")
             if group == "fresh_tasks":
+                check(bool(row.get("observations")), "fresh task lacks measured observations: " + str(identity))
                 check(row.get("normal_work") is True and row.get("eligible") is True and not str(identity).startswith("WMI-"), "ineligible fresh task: " + str(identity))
                 check(bool(row.get("attempts")) and row.get("all_attempts_included") is True, "fresh task omits attempt outcomes")
                 check(applied_at is not None and time(row["started_at"]) >= applied_at, "fresh task started before application or application missing")
@@ -179,11 +181,15 @@ def audit_pilot(bundle, feedback=None):
                 check((kind == "zero" and expected == 0 and type(expected) is int) or (kind == "positive" and type(expected) is int and expected > 0) or (kind in {"absent", "malformed"} and expected is None), "source observation and expected value disagree")
                 zero += kind == "zero"
                 absent += kind in {"absent", "malformed"}
+                if group == "fresh_tasks":
+                    fresh_zero += kind == "zero"
+                    fresh_absent += kind in {"absent", "malformed"}
                 equal = all(observation.get(stage) == expected and type(observation.get(stage)) is type(expected) for stage in ("parsed", "stored", "exported")) and all(stage in observation for stage in ("parsed", "stored", "exported"))
                 mismatches += not equal
                 check("baseline_exported" in observation, "observation lacks aligned baseline output")
-                baseline_mismatches += observation.get("baseline_exported") != expected
+                baseline_mismatches += not ("baseline_exported" in observation and observation["baseline_exported"] == expected and type(observation["baseline_exported"]) is type(expected))
     check(zero > 0 and absent > 0, "missing qualifying zero and absent/malformed observations")
+    check(fresh_zero > 0 and fresh_absent > 0, "fresh tasks lack qualifying zero and absent/malformed observations")
     for guardrail in protocol.get("quality_guardrails", []):
         check(pilot.get("guardrails", {}).get(guardrail) is True, "quality guardrail missing or breached: " + guardrail)
     usage = pilot.get("evaluation_usage") or {}

@@ -115,14 +115,14 @@ func TestWorkMeasurementCommandSelectionAndRendering(t *testing.T) {
 func TestWorkMeasurementCommandActualTaskEvidence(t *testing.T) {
 	task := WorkMeasurementTask{TaskID: "A-T-0001", State: "done"}
 	note := Note{Data: map[string]any{"status": "done", "closed_by": "agent:self", "closed_at": "2026-11-06T00:00:00Z"}}
-	enrichWorkMeasurementTask(&task, note)
+	enrichWorkMeasurementTask(&task, note, "project")
 	if task.ReviewAccepted != nil || task.CommandChecks != nil {
 		t.Fatal("closure became acceptance or check evidence")
 	}
 	note.Data["accepted_by"] = "human:reviewer"
 	note.Data["accepted_at"] = "2026-11-06T00:00:00Z"
 	note.Body = "## Verification\n\n| Covers | Check | Result | Notes |\n| --- | --- | --- | --- |\n| A1 | command: go test ./cmd/tusker | pass | observed |\n"
-	enrichWorkMeasurementTask(&task, note)
+	enrichWorkMeasurementTask(&task, note, "project")
 	if task.ReviewAccepted == nil || !*task.ReviewAccepted || task.CommandChecks == nil || !*task.CommandChecks {
 		t.Fatal("durable acceptance/check evidence ignored")
 	}

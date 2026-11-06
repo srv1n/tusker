@@ -46,15 +46,9 @@ func measureCmd(args Args) error {
 	if err != nil {
 		return err
 	}
-	// Tracker timestamps are calendar bounds only, never active-work observations.
 	for i := range report.Tasks {
 		note := idx.Tasks[report.Tasks[i].TaskID]
-		enrichWorkMeasurementTask(&report.Tasks[i], note)
-		report.Tasks[i].Sources = append(report.Tasks[i].Sources, WorkMeasurementSource{ProjectID: project, TaskID: report.Tasks[i].TaskID, File: note.AbsolutePath, Availability: "observed", Reason: "tracker state and calendar bounds"})
-		report.Tasks[i].CreatedAt = stringField(note.Data, "created_at")
-		if report.Tasks[i].State == "done" || report.Tasks[i].State == "closed" {
-			report.Tasks[i].ClosedAt = stringField(note.Data, "closed_at")
-		}
+		enrichWorkMeasurementTask(&report.Tasks[i], note, project)
 	}
 	if manifest := args.String("transcripts"); manifest != "" {
 		if err := ApplyWorkMeasurementTranscripts(&report, manifest); err != nil {
@@ -217,7 +211,14 @@ func workMeasurementProject(args Args) (string, string, error) {
 }
 
 // Enrich from durable task evidence only. Lifecycle closure alone is not review.
-func enrichWorkMeasurementTask(task *WorkMeasurementTask, note Note) {
+func enrichWorkMeasurementTask(task *WorkMeasurementTask, note Note, projectID string) {
+	// Tracker timestamps are calendar bounds only, never active-work observations.
+	task.CreatedAt = stringField(note.Data, "created_at")
+	task.ClosedAt = ""
+	if task.State == "done" || task.State == "closed" {
+		task.ClosedAt = stringField(note.Data, "closed_at")
+	}
+	task.Sources = append(task.Sources, WorkMeasurementSource{ProjectID: projectID, TaskID: task.TaskID, File: note.AbsolutePath, Availability: "observed", Reason: "tracker state and calendar bounds"})
 	acceptedBy := stringField(note.Data, "accepted_by")
 	if (task.State == "done" || task.State == "closed") && (strings.HasPrefix(acceptedBy, "human:") || strings.HasPrefix(acceptedBy, "reviewer:")) {
 		if _, ok := parseTuskerTime(stringField(note.Data, "accepted_at")); ok {
@@ -237,7 +238,7 @@ func enrichWorkMeasurementTask(task *WorkMeasurementTask, note Note) {
 		task.LaterRework = &rework
 	}
 	if task.ReviewAccepted != nil || task.CommandChecks != nil || task.LaterRework != nil {
-		task.Sources = append(task.Sources, WorkMeasurementSource{TaskID: task.TaskID, File: note.AbsolutePath, Availability: "observed", Reason: "durable task acceptance, verification or current rework evidence"})
+		task.Sources = append(task.Sources, WorkMeasurementSource{ProjectID: projectID, TaskID: task.TaskID, File: note.AbsolutePath, Availability: "observed", Reason: "durable task acceptance, verification or current rework evidence"})
 	}
 }
 
