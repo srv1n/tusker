@@ -1,0 +1,94 @@
+{
+  "schema": "tusker.work-measurement-cohort/v1",
+  "project_id": "01M0Q4C79K5R8NY8H57AJC2GB5",
+  "cohort_id": "tusker-real-work-2026-11-06",
+  "selected_at": "2026-11-06T15:15:27.131234+00:00",
+  "selection_method": "Purposive current Tusker task cohort, not random or representative of all projects.",
+  "tasks": [
+    {
+      "task_id": "RTH-T-0001",
+      "include_reason": "Reported manual requeue motivation; cancelled attempt retained.",
+      "task_source": ".tusker/work/tasks/RTH-T-0001.md",
+      "task_content_id": "sha256:0cb6a31f44ad5e3dbe8cd051b24ca0d2614b0595679edd403169c8d7e13c7302",
+      "source_availability": "runtime_and_capsule"
+    },
+    {
+      "task_id": "RTH-T-0002",
+      "include_reason": "Multiple succeeded attempts; no failure assumed from multiplicity.",
+      "task_source": ".tusker/work/tasks/RTH-T-0002.md",
+      "task_content_id": "sha256:d7e6c2fcc676d1f7fa5dec111cfa1043f71aafa1a74cb524fec227c95590027e",
+      "source_availability": "runtime_and_capsule"
+    },
+    {
+      "task_id": "RTH-T-0003",
+      "include_reason": "Early-exit attempt alongside succeeded attempts.",
+      "task_source": ".tusker/work/tasks/RTH-T-0003.md",
+      "task_content_id": "sha256:cb77d4bfda82c9f7a1a27770b157a5fc531fe587214c5e317c740a131cc5e548",
+      "source_availability": "runtime_and_capsule"
+    },
+    {
+      "task_id": "RTH-T-0004",
+      "include_reason": "Blocked and failed attempts alongside success; repeated review motivation.",
+      "task_source": ".tusker/work/tasks/RTH-T-0004.md",
+      "task_content_id": "sha256:2a38611459045dbbf70f6514a24ed283338367705cbd6da6d5cb9e8b8e94f31d",
+      "source_availability": "runtime_and_capsule"
+    },
+    {
+      "task_id": "RTH-T-0005",
+      "include_reason": "Low-attempt succeeded managed comparison.",
+      "task_source": ".tusker/work/tasks/RTH-T-0005.md",
+      "task_content_id": "sha256:ddc668ee08c5df8c5d0492fb0a5bac3d10735d205cf45cb9d44c44acee35ea45",
+      "source_availability": "runtime_and_capsule"
+    },
+    {
+      "task_id": "RTH-T-0006",
+      "include_reason": "Blocked attempt alongside succeeded attempts.",
+      "task_source": ".tusker/work/tasks/RTH-T-0006.md",
+      "task_content_id": "sha256:ec33abcd158390a230ec298903d126d5dcdc09e9f3860c1945a01cf9db5ce964",
+      "source_availability": "runtime_and_capsule"
+    },
+    {
+      "task_id": "RTH-T-0007",
+      "include_reason": "Cancelled only managed attempt despite tracker done state.",
+      "task_source": ".tusker/work/tasks/RTH-T-0007.md",
+      "task_content_id": "sha256:d4e458f1021c4a203bfedec93a664b113637df4f3e85e78b759ebd1e09f27b3f",
+      "source_availability": "runtime_and_capsule"
+    },
+    {
+      "task_id": "RTH-T-0008",
+      "include_reason": "Historical slow-build friction; managed evidence unavailable.",
+      "task_source": ".tusker/work/tasks/RTH-T-0008.md",
+      "task_content_id": "sha256:9bef5e848efec775d53918d8405e2fea0a859f2dde5cf5865954e4116da627a8",
+      "source_availability": "capsule_only"
+    },
+    {
+      "task_id": "WML-T-0001",
+      "include_reason": "Completed workspace-mode work with no managed attempt capture.",
+      "task_source": ".tusker/work/tasks/WML-T-0001.md",
+      "task_content_id": "sha256:af305b08824ddefbdeba5a65287cfddb0d6e27b28b5c2d3c820cdd56106f6285",
+      "source_availability": "capsule_only"
+    },
+    {
+      "task_id": "FIX-T-0001",
+      "include_reason": "Still-open friction task; retained unresolved comparison.",
+      "task_source": ".tusker/work/tasks/FIX-T-0001.md",
+      "task_content_id": "sha256:763057e68573ff2cd473cfbbb899e0131af980a0feacd3f49c4c3e288bc60c6f",
+      "source_availability": "capsule_only"
+    }
+  ],
+  "exclusions": [
+    {
+      "ids": "WMI-T-0001..WMI-T-0013",
+      "reason": "Current implementation wave; not historical baseline or fresh validation evidence."
+    },
+    {
+      "ids": "PCN-T-0001..PCN-T-0005,EVD-T-0001..EVD-T-0003,WML-T-0002..WML-T-0004,RTH-T-0009",
+      "reason": "Outside bounded 10-task purposive sample; not excluded on outcome or artifact availability."
+    }
+  ],
+  "limitations": [
+    "No human-rescue execution event independently captured; capsule motivations are reported historical context only.",
+    "No raw transcript manifest selected; no duplicate provider-usage example established.",
+    "Snapshots created today cannot establish historical initial-state replay."
+  ]
+}

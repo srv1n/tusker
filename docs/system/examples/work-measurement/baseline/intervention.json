@@ -1,0 +1,42 @@
+{
+  "schema": "tusker.work-measurement-intervention/v1",
+  "fix_task": "WMI-T-0014",
+  "application_status": "not_applied",
+  "owner_seam": "runtime_store.go RunTurn/SaveTurn/readers; shared usage parser and Codex/Claude live/exec ingestion; work_measurement_collect.go",
+  "expected_outcome": "Future explicit numeric zero survives capture as available usage; absent and malformed fields remain unknown. Historical unknowns remain unchanged.",
+  "success_measure": "Across at least five fresh eligible normal tasks after the fix is applied, reconcile every sampled provider-reported zero/absence against parsed counters, store rows and exported measurement; report exact field-level agreement and unknown coverage. Zero qualifying observations means insufficient evidence.",
+  "quality_guardrail": "No positive-counter/replay regression, no historical zero backfill, no extra provider execution, no private raw content in saved reports; missing fields may not become invented zeros.",
+  "follow_up_cohort": "First at least five normal Tusker tasks after application with managed provider usage receipts available, including unsuccessful attempts; retain exclusions and unknowns. No new live trials authorized by this baseline.",
+  "evidence": [
+    "ledger.json: 900/1361 managed turn input fields unknown from zero defaults",
+    "cohort.json: 7/10 tasks have managed attempts; 38 attempts retained",
+    "runtime_store.go: SaveTurn greater-than-zero updates and NOT NULL DEFAULT 0 columns",
+    "runner_codex_live.go: turnUsageCounters integer representation and hasAny positive check"
+  ],
+  "ranked_candidates": [
+    {
+      "rank": 1,
+      "candidate": "Preserve managed usage presence",
+      "recurrence": "900 all-zero rows among 1361 turns; source code has no presence flags",
+      "human_disruption": "No measured minutes; blocks trustworthy coverage interpretation",
+      "cost_uncertainty": "No API price/model-aligned charge evidence",
+      "measurement": "Direct parser/store/collector agreement on zero versus absence"
+    },
+    {
+      "rank": 2,
+      "candidate": "Preserve bounded evidence summaries before ordinary artifact pruning",
+      "recurrence": "All 152 referenced artifact paths unavailable at capture",
+      "human_disruption": "Rescue and failed-command causes cannot be independently reconstructed",
+      "cost_uncertainty": "Retention/storage tradeoff unmeasured",
+      "measurement": "Needs a settled redaction/retention contract; not selected"
+    },
+    {
+      "rank": 3,
+      "candidate": "Restore feedback candidate routing",
+      "recurrence": "One independently documented CLI mismatch; existing WMI-T-0005 owns it",
+      "human_disruption": "Observed command friction, recurrence frequency unmeasured",
+      "cost_uncertainty": "No task-level cost attribution",
+      "measurement": "Route regression check available; baseline cannot rank broader work benefit"
+    }
+  ]
+}

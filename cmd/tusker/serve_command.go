@@ -514,6 +514,8 @@ func (s *serveServer) handleAPI(w http.ResponseWriter, r *http.Request) {
 		s.handleAttempts(w, r)
 	case strings.HasPrefix(path, "/api/attempts/"):
 		s.handleAttempt(w, r, strings.TrimPrefix(path, "/api/attempts/"))
+	case strings.HasPrefix(path, "/api/work-measurement/"):
+		s.handleWorkMeasurement(w, r, strings.TrimPrefix(path, "/api/work-measurement/"))
 	case path == "/api/tasks":
 		s.handleTasks(w, r)
 	case path == "/api/messages":

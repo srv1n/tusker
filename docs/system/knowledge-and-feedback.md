@@ -74,7 +74,19 @@ commit that was checked. A date alone is not a verification stamp.
 ## Feedback
 
 Feedback is an observation. It is not a task. `tusker feedback add` records the
-observation. A person can review and promote it into tracked work.
+observation. A person can review it and create tracked work with `tusker new task`.
+
+`tusker feedback candidates [--repo <path[,path...]>] [--since YYYY-MM-DD]
+[--threshold 3] [--json]` groups recurring observations from distinct source
+notes. The threshold must be a positive integer and defaults to three. Repeated
+references to the same source note do not increase recurrence. Repository scope
+and the optional date filter apply before grouping. Candidates is read-only: it
+creates no note, task, promotion, or output file.
+
+`tusker feedback digest --since YYYY-MM-DD` summarizes notes; `--write` explicitly
+writes a digest. The public feedback commands include `add`, `candidates`, `digest`, and
+`improvement add|update|list`. Signals and automatic promotion are not public
+feedback commands.
 
 ## Language
 
@@ -95,3 +107,43 @@ observation. A person can review and promote it into tracked work.
 - `cmd/tusker/docs_cmd.go`
 - `internal/docgraph/`
 - `.tusker/SKILL.md`
+
+## Improvement proposals
+
+`tusker feedback improvement add --file proposal.json` stores an explicit
+proposal as an ordinary note under `.tusker/feedback/improvements/`. It does not count
+as a recurring observation. `tusker feedback improvement list` reads the selected
+project's proposals without writing. The proposal ID derives from its canonical
+repository path and normalized `groupKey`; renaming the topic preserves identity,
+and importing the same group again refuses rather than replacing reviewed text.
+
+Input JSON names `groupKey`, `topic`, `problem`, `examples`, `uncertainties`,
+`expectedImpact`, `smallestChange`, `scope`, `qualityGuardrail`, `measurementPlan`,
+and `sources` (`kind: note|signal|evaluation`, `ref`). Note references are vault
+relative. Signal and evaluation references identify their existing artifacts;
+this path does not rerun evaluators or infer findings from those artifacts.
+Fewer than three unique source notes requires `singleIssueReason`, explaining
+why explicit review is warranted. Missing notes remain cited and are marked
+missing on read. Source changes never regenerate reviewed proposal text.
+
+To edit, retain the ID's `groupKey` and supply the current `revision` from list:
+`tusker feedback improvement update <id> --file proposal.json`. Stale revisions
+refuse. JSON preserves independent evidence:
+
+- `review.decision`: `pending|accepted|rejected|deferred`. A non-pending decision
+  requires `actor`, `time`, and `reason`.
+- Optional `application`: `reference` (task, commit, or config), `actor`, and
+  `time`. Accepting leaves this absent until someone records evidence.
+- `measurement.outcome`: `not_measured|improved|regressed|inconclusive`.
+  Any measured outcome requires `report`, `rubric`, and `cohort` references.
+  Applying a change does not supply those findings.
+
+The project Ops Improvements panel supports batch decisions, source inspection,
+and explicit evidence updates. Each selected proposal has its own result; a
+stale or failed item does not hide successful saves. Writes use the existing
+configured operator and project boundary and refresh feedback queries. These
+mutations record proposals only: they never dispatch work, merge changes,
+rewrite instructions, or change task acceptance. Review counts are not an
+approval-rate or measured-benefit metric.
+
+<!-- docs-check: ignore-path .tusker/feedback/improvements/ -->

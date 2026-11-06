@@ -1,3 +1,4 @@
+import { WorkEvidence } from "@/features/runs/WorkEvidence";
 import {
   useMemo,
   useState,
@@ -253,6 +254,8 @@ function ContractBody({ projectId, task, focusGateId }: { projectId: string; tas
               ))}
             </div>
           </Section>
+
+          <WorkEvidence projectId={projectId} taskId={task.id} />
 
           {task.evidence.length > 0 && (
             <Section label="Evidence">

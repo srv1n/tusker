@@ -1,0 +1,29 @@
+{
+  "schema": "tusker.work-measurement-pilot/v1",
+  "pilot_id": "usage-presence-2026-11-06",
+  "status": "pending_prerequisites",
+  "application": null,
+  "held_out": [],
+  "fresh_tasks": [],
+  "exclusions": [],
+  "guardrails": {
+    "historical_unknown_preserved": null,
+    "positive_counters_preserved": null,
+    "duplicate_turn_max_preserved": null,
+    "acceptance_not_worse": null,
+    "rescue_not_worse": null,
+    "privacy_preserved": null
+  },
+  "evaluation_usage": {
+    "tokens": null,
+    "cost": null,
+    "currency": null
+  },
+  "result": null,
+  "pending": [
+    "Actual fix application commit/configuration and improvement proposal linkage",
+    "Frozen independently reviewed held-out input suite and actual baseline/candidate results",
+    "At least five fresh eligible normal post-application tasks and qualifying zero/absence source observations",
+    "Independent quality/rescue checks and effect update on the existing improvement record"
+  ]
+}

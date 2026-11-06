@@ -1,0 +1,62 @@
+[
+  {
+    "trial_id": "baseline1",
+    "plan_id": "synthetic-demonstration",
+    "plan_hash": "sha256:72e6ee2fac89183d5c79e63138c73d53ef55c0325835fb65a14c195006093456",
+    "case_id": "toy",
+    "case_hash": "sha256:synthetic-case",
+    "config_hash": "sha256:458d25368ac9ceb31ec9fd7e857fdfb93dd449c196cbffd87d5da9360e502c3d",
+    "rubric_hash": "sha256:synthetic-rubric",
+    "arm": "baseline",
+    "repetition": 1,
+    "status": "completed",
+    "score": 1,
+    "accepted": true,
+    "tokens": 20,
+    "evaluation_tokens": 5,
+    "seconds": 12,
+    "source_artifacts": [
+      "synthetic://hand-calculated-example"
+    ]
+  },
+  {
+    "trial_id": "candidate1",
+    "plan_id": "synthetic-demonstration",
+    "plan_hash": "sha256:72e6ee2fac89183d5c79e63138c73d53ef55c0325835fb65a14c195006093456",
+    "case_id": "toy",
+    "case_hash": "sha256:synthetic-case",
+    "config_hash": "sha256:c4c2a7fd9c61c9928d3e5598294a0ad320d32b7f80173b8e23c62f954c8b3e63",
+    "rubric_hash": "sha256:synthetic-rubric",
+    "arm": "candidate",
+    "repetition": 1,
+    "status": "failed",
+    "score": null,
+    "accepted": false,
+    "tokens": 50,
+    "evaluation_tokens": 5,
+    "seconds": 12,
+    "source_artifacts": [
+      "synthetic://hand-calculated-example"
+    ]
+  },
+  {
+    "trial_id": "baseline2",
+    "plan_id": "synthetic-demonstration",
+    "plan_hash": "sha256:72e6ee2fac89183d5c79e63138c73d53ef55c0325835fb65a14c195006093456",
+    "case_id": "toy",
+    "case_hash": "sha256:synthetic-case",
+    "config_hash": "sha256:458d25368ac9ceb31ec9fd7e857fdfb93dd449c196cbffd87d5da9360e502c3d",
+    "rubric_hash": "sha256:synthetic-rubric",
+    "arm": "baseline",
+    "repetition": 2,
+    "status": "completed",
+    "score": 0,
+    "accepted": false,
+    "tokens": 20,
+    "evaluation_tokens": 5,
+    "seconds": 12,
+    "source_artifacts": [
+      "synthetic://hand-calculated-example"
+    ]
+  }
+]

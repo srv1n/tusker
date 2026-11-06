@@ -1,0 +1,47 @@
+{
+  "schema": "tusker.work-experiment-plan/v1",
+  "id": "synthetic-demonstration",
+  "synthetic": true,
+  "suite_hash": "sha256:synthetic-suite",
+  "cases": [
+    {
+      "id": "toy",
+      "hash": "sha256:synthetic-case"
+    }
+  ],
+  "rubric_hash": "sha256:synthetic-rubric",
+  "acceptance_hash": "sha256:synthetic-acceptance",
+  "environment": "synthetic-no-execution",
+  "seed": 1,
+  "execution_order": [
+    "baseline",
+    "candidate"
+  ],
+  "configurations": {
+    "baseline": {
+      "model": "synthetic-model-a",
+      "harness": "synthetic",
+      "instructions": "sha256:synthetic-instructions",
+      "skills": "sha256:synthetic-skills",
+      "permissions": "offline",
+      "effort": "low"
+    },
+    "candidate": {
+      "model": "synthetic-model-b",
+      "harness": "synthetic",
+      "instructions": "sha256:synthetic-instructions",
+      "skills": "sha256:synthetic-skills",
+      "permissions": "offline",
+      "effort": "low"
+    }
+  },
+  "changed_factor": "model",
+  "repetitions": 2,
+  "trial_limit": 4,
+  "per_trial_seconds": 10,
+  "total_seconds": 30,
+  "resource_ceiling": {
+    "unit": "tokens",
+    "amount": 100
+  }
+}

@@ -645,6 +645,8 @@ func (s *serveServer) handleAPIMutation(w http.ResponseWriter, r *http.Request, 
 		s.handleAgentAccessApprovalResponse(w, body, parts[2], parts[3])
 	case len(parts) == 2 && parts[1] == "evidence":
 		s.handleEvidenceAddAction(w, body)
+	case len(parts) == 3 && parts[1] == "feedback" && parts[2] == "improvements":
+		s.handleFeedbackImprovementAction(w, body)
 	case len(parts) == 2 && parts[1] == "feedback":
 		s.handleFeedbackAddAction(w, body)
 	case len(parts) == 2 && parts[1] == "messages":
@@ -1920,6 +1922,15 @@ func (s *serveServer) handleFeedback(w http.ResponseWriter, r *http.Request) {
 		serveJSON(w, http.StatusNotFound, map[string]any{"error": err.Error()})
 		return
 	}
+	if r.URL.Query().Get("improvements") == "true" {
+		items, err := listFeedbackImprovements(project.VaultRoot, project.RepoRoot)
+		if err != nil {
+			serveJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+			return
+		}
+		serveJSON(w, http.StatusOK, items)
+		return
+	}
 	records, err := feedbackRecordsForVault(project.VaultRoot, project.RepoRoot, time.Time{})
 	if err != nil {
 		serveJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
@@ -2203,4 +2214,32 @@ func serveAcknowledgeRefusal(run RunStatus, now time.Time) (bool, string) {
 // run is cleared from the attention (needs) surface and the runs list.
 func serveRunRetired(run RunStatus) bool {
 	return run.Terminal && strings.HasPrefix(strings.TrimSpace(run.LastError), "retired by ")
+}
+
+// Each item is an independent revision-checked mutation, so one stale proposal
+// does not discard successful decisions in a batch. No execution is dispatched.
+func (s *serveServer) handleFeedbackImprovementAction(w http.ResponseWriter, body serveActionBody) {
+	_, project, err := serveBaseArgsForBody(s, body)
+	if err != nil {
+		serveJSON(w, http.StatusOK, serveCommandResult("feedback improvement", "", err))
+		return
+	}
+	actor, actorErr := s.serveOperatorActor(body, "serve feedback improvement")
+	if actorErr != nil {
+		status, result := serveOperatorActorResult("feedback improvement", actorErr)
+		serveJSON(w, status, result)
+		return
+	}
+	raw, err := json.Marshal(body["proposal"])
+	var p feedbackImprovement
+	if err == nil {
+		err = json.Unmarshal(raw, &p)
+	}
+	if err == nil {
+		_, err = writeFeedbackImprovement(project.VaultRoot, project.RepoRoot, body.string("id"), p, actor)
+	}
+	if err == nil {
+		s.invalidateProjectSnapshot(project.ProjectID)
+	}
+	serveJSON(w, http.StatusOK, serveCommandResult("feedback improvement", "", err))
 }

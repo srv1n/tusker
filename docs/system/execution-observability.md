@@ -120,3 +120,35 @@ the same resume scope and toggle audit the
 - `cmd/tusker/execution_doctor.go` — read-only task and wave doctor
 - `cmd/tusker/self_service_admission.go` — shared stage-specific admission facts, including own-reservation promotion
 - `cmd/tusker/adaptive_reconcile.go` — targeted wake, bounded automatic safe repair, persisted reconcile schedules
+
+## Attempt input provenance
+
+Immediately before an authorized start or resume invokes its provider, Tusker
+writes a private, immutable `*.input-snapshot.json` beside the attempt prompt.
+The `tusker.attempt-input-snapshot/v1` manifest records the resolved profile,
+harness, model, effort, executable fingerprint, policy and argument identities,
+initial Git HEAD, tracked dirty-file identities, explicitly declared input-file
+identities, task and governing-document identities, prompt identity, known local
+instruction/dependency-file identities, timestamp, and OS/architecture/runtime.
+It records hashes and metadata, never input bytes, argument values, environment
+values, source archives, home-directory scans, or transcripts. It does not
+reconstruct historical runs from current profiles or closing commits.
+
+Reads are limited to 128 inputs, 1 MiB per file and 8 MiB total; Git inventory
+commands have a two-second deadline and 1 MiB output bound. Symlinks, directories,
+oversized, missing, and changing files have explicit missing reasons.
+Repository-derived paths must resolve inside the explicit workspace/repository
+or task-vault roots; intermediate symlink escapes and external governing refs
+are excluded with a hashed reference. No arbitrary external path is read. Git state
+is checked again after capture. Only tracked dirty paths and exact declared
+input files are read; unrelated untracked files are never enumerated. Provider
+loaded instructions, nested instruction discovery, environment values, directory
+contents and unpreserved bytes remain explicit coverage gaps. Metadata-only
+manifests therefore report `complete: false` and `replay_eligible: false`.
+
+Capture failure emits a diagnostic and leaves normal launch authority and the
+single provider invocation unchanged. Provenance is neither authorization nor
+acceptance evidence. Snapshots follow the existing seven-day terminal-artifact
+retention policy; active and recovery-needed runs remain protected. A durable
+benchmark must explicitly retain a reviewed sanitized manifest and required
+inputs before expiry. Ordinary attempts are not pinned indefinitely.

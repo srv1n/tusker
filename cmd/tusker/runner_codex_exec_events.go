@@ -22,6 +22,9 @@ type codexExecTurnSnapshot struct {
 	outputTokens int
 	totalTokens  int
 	started      bool
+	inputSource  string
+	outputSource string
+	totalSource  string
 }
 
 type codexExecCommandSnapshot struct {
@@ -252,12 +255,13 @@ func (d *Daemon) ingestCodexExecRecord(run RunStatus, state *codexExecIngestStat
 		snapshot.status = firstNonEmpty(snapshot.status, "running")
 	}
 	if kind != "turnstarted" {
-		snapshot.inputTokens = maxInt(snapshot.inputTokens, usage.inputTokens)
-		snapshot.outputTokens = maxInt(snapshot.outputTokens, usage.outputTokens)
-		snapshot.totalTokens = maxInt(snapshot.totalTokens, usage.totalTokens)
+		snapshot.inputTokens, snapshot.inputSource = mergeTokenUsageCounter(snapshot.inputTokens, snapshot.inputSource, usage.inputTokens, usage.inputSource)
+		snapshot.outputTokens, snapshot.outputSource = mergeTokenUsageCounter(snapshot.outputTokens, snapshot.outputSource, usage.outputTokens, usage.outputSource)
+		snapshot.totalTokens, snapshot.totalSource = mergeTokenUsageCounter(snapshot.totalTokens, snapshot.totalSource, usage.totalTokens, usage.totalSource)
 		fields = map[string]any{
 			"input_tokens": snapshot.inputTokens, "output_tokens": snapshot.outputTokens,
 			"total_tokens": snapshot.totalTokens, "status": snapshot.status,
+			"input_tokens_source": snapshot.inputSource, "output_tokens_source": snapshot.outputSource, "total_tokens_source": snapshot.totalSource,
 		}
 		if kind != "turncompleted" {
 			fields["source"] = "codex_exec"
@@ -274,6 +278,7 @@ func (d *Daemon) ingestCodexExecRecord(run RunStatus, state *codexExecIngestStat
 	// including their original timestamps when provider timestamps are absent.
 	if snapshot != prior {
 		turn.Status, turn.InputTokens, turn.OutputTokens, turn.TotalTokens = snapshot.status, snapshot.inputTokens, snapshot.outputTokens, snapshot.totalTokens
+		turn.InputTokensSource, turn.OutputTokensSource, turn.TotalTokensSource = snapshot.inputSource, snapshot.outputSource, snapshot.totalSource
 		if kind == "turnstarted" {
 			// SaveTurn preserves a terminal turn's last-event timestamp when
 			// filling a missing start observed earlier in the raw history.

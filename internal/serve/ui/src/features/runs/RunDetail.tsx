@@ -15,6 +15,7 @@ import {
 import { QueryBoundary, Skeleton, SkeletonRows } from "@/components/ui/states";
 import { SectionLabel } from "@/components/ui/page";
 import { Mono } from "@/components/ui/primitives";
+import { WorkEvidence } from "@/features/runs/WorkEvidence";
 import { RunHeader } from "@/features/runs/detail/RunHeader";
 import { RunSayBox } from "@/features/runs/detail/RunSayBox";
 import { RunStats } from "@/features/runs/detail/RunStats";
@@ -39,7 +40,7 @@ const ACTION_READBACK_TIMEOUT_MS = 60_000;
  */
 export function RunDetail() {
   const { projectId, taskId } = route.useParams();
-  return <TaskRunDetail key={taskId} projectId={projectId} taskId={taskId} />;
+  return <TaskRunDetail key={`${projectId}:${taskId}`} projectId={projectId} taskId={taskId} />;
 }
 
 function TaskRunDetail({ projectId, taskId }: { projectId: string; taskId: string }) {
@@ -193,6 +194,8 @@ function TaskRunDetail({ projectId, taskId }: { projectId: string; taskId: strin
         >
           <ArrowLeft size={13} strokeWidth={2} /> Overview
         </Link>
+
+        <WorkEvidence projectId={projectId} taskId={taskId} />
 
         <QueryBoundary q={run} loading={<RunDetailSkeleton />}>
           {(data: RunDetailData) => (

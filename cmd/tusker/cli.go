@@ -63,15 +63,19 @@ type Config struct {
 	} `yaml:"definition_of_done" json:"definition_of_done"`
 }
 
-// parseCLI joins the first two words into one command when the command table
-// has that subcommand; otherwise the second word stays a positional argument.
+// parseCLI consumes a registered command path of any depth. Intermediate
+// families need not have their own handler; other words remain positional.
 func parseCLI(argv []string) (string, Args) {
 	if len(argv) < 2 {
 		return "", parseArgs(nil)
 	}
 	command, rest := argv[1], argv[2:]
-	if len(rest) > 0 && !isCLIFlag(rest[0]) && lookupCommand(command+" "+rest[0]) != nil {
-		command, rest = command+" "+rest[0], rest[1:]
+	for len(rest) > 0 && !isCLIFlag(rest[0]) {
+		next := command + " " + rest[0]
+		if lookupCommand(next) == nil && len(commandChildren(next)) == 0 {
+			break
+		}
+		command, rest = next, rest[1:]
 	}
 	return command, parseArgs(rest)
 }
@@ -469,4 +473,20 @@ Options:
                                   "command" accepts any passing check; focused_test needs a test runner or a wrapper
                                   listed in WORKFLOW.md verification.test_commands; broad_test needs two different
                                   passing test commands.`)
+}
+
+func printMeasureHelp() {
+	fmt.Println(`Usage:
+  tusker measure --tasks <ID,ID,...> [--transcripts <manifest.json>] [--prices <snapshot.json>] [--signals] [--json]
+
+Read-only report for 1–100 explicit tasks in the selected --vault or --project.
+All observed attempts belong to the cohort, including failures and unresolved work.
+No source files, watermark, escalation severity, runtime state or persistent cache
+are written. A private temporary database copy is removed after collection.
+Unknown usage, prices, acceptance and time gaps remain unknown. Human turns are
+counts, not minutes. Closed tasks are not automatically independently accepted.
+Prices use tusker.work-measurement-prices/v1, version, date (YYYY-MM-DD), and
+models keyed by exact model name with input_usd_per_million,
+output_usd_per_million and cached_input_usd_per_million rates.
+Save output explicitly with shell redirection when desired.`)
 }

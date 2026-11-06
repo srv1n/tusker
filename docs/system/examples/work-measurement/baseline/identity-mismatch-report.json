@@ -1,0 +1,437 @@
+{
+  "commands": null,
+  "rework": null,
+  "metrics": {
+    "cohort_tasks": 10,
+    "closed_tasks": 9,
+    "unresolved_tasks": 1,
+    "attempts": 0,
+    "attempts_with_usage": 0,
+    "accepted_outcomes": {
+      "value": null,
+      "availability": "unknown",
+      "reason": "independent review acceptance is not recorded for every task",
+      "sources": []
+    },
+    "command_checked_tasks": {
+      "value": null,
+      "availability": "unknown",
+      "reason": "command-check coverage unavailable",
+      "sources": []
+    },
+    "later_rework_tasks": {
+      "value": null,
+      "availability": "unknown",
+      "reason": "later-rework coverage unavailable",
+      "sources": []
+    },
+    "tokens": {
+      "value": null,
+      "availability": "unknown",
+      "reason": "no canonical usage coverage",
+      "sources": []
+    },
+    "usage": [],
+    "api_equivalent_usd": {
+      "value": null,
+      "availability": "unknown",
+      "reason": "cost coverage is incomplete",
+      "sources": []
+    },
+    "actual_charges_usd": {
+      "value": null,
+      "availability": "unknown",
+      "reason": "not captured by selected sources",
+      "sources": []
+    },
+    "subscription_usage": {
+      "value": null,
+      "availability": "unknown",
+      "reason": "not captured by selected sources",
+      "sources": []
+    },
+    "cost_per_accepted_outcome": {
+      "value": null,
+      "availability": "unknown",
+      "reason": "acceptance denominator or complete cost attribution unavailable",
+      "sources": []
+    },
+    "cost_numerator_usd": {
+      "value": null,
+      "availability": "unknown",
+      "reason": "cost coverage is incomplete",
+      "sources": []
+    },
+    "cost_denominator": {
+      "value": null,
+      "availability": "unknown",
+      "reason": "independent review acceptance is not recorded for every task",
+      "sources": []
+    },
+    "calendar_seconds": {
+      "value": null,
+      "availability": "unknown",
+      "reason": "missing timestamps or clock skew",
+      "sources": []
+    },
+    "active_seconds": {
+      "value": null,
+      "availability": "unknown",
+      "reason": "no observed intervals",
+      "sources": []
+    },
+    "waiting_seconds": {
+      "value": null,
+      "availability": "unknown",
+      "reason": "no observed intervals",
+      "sources": []
+    },
+    "unknown_gaps": "Unobserved gaps remain unknown; active and waiting intervals are not session spans.",
+    "human_turns": {
+      "value": null,
+      "availability": "unknown",
+      "reason": "complete attributed human-turn coverage unavailable",
+      "sources": []
+    },
+    "human_rescue_turns": {
+      "value": null,
+      "availability": "unknown",
+      "reason": "not captured by selected sources",
+      "sources": []
+    },
+    "tusker_commands": {
+      "value": null,
+      "availability": "unknown",
+      "reason": "command observations unavailable",
+      "sources": []
+    },
+    "command_failures": {
+      "value": null,
+      "availability": "unknown",
+      "reason": "command observations unavailable",
+      "sources": []
+    },
+    "command_retries": {
+      "value": null,
+      "availability": "unknown",
+      "reason": "command observations unavailable",
+      "sources": []
+    },
+    "command_duration_seconds": {
+      "value": null,
+      "availability": "unknown",
+      "reason": "command observations unavailable",
+      "sources": []
+    },
+    "command_output_bytes": {
+      "value": null,
+      "availability": "unknown",
+      "reason": "command observations unavailable",
+      "sources": []
+    },
+    "diagnostics": []
+  },
+  "transcripts": null,
+  "schema": "tusker.work-measurement/v1",
+  "collector_version": "1",
+  "captured_at": "2026-11-06T15:41:16.157507Z",
+  "project_id": "tusker",
+  "task_ids": [
+    "FIX-T-0001",
+    "RTH-T-0001",
+    "RTH-T-0002",
+    "RTH-T-0003",
+    "RTH-T-0004",
+    "RTH-T-0005",
+    "RTH-T-0006",
+    "RTH-T-0007",
+    "RTH-T-0008",
+    "WML-T-0001"
+  ],
+  "tasks": [
+    {
+      "created_at": "2026-11-05T08:12:52Z",
+      "command_checks": null,
+      "review_accepted": null,
+      "later_rework": null,
+      "task_id": "FIX-T-0001",
+      "state": "ready",
+      "sources": [
+        {
+          "project_id": "tusker",
+          "task_id": "FIX-T-0001",
+          "file": "source:8365b51c5d2a224ca847eda89d0dbca2770e017a3e86602c72675ef048b04ebe",
+          "availability": "observed",
+          "reason": "tracker state and calendar bounds"
+        }
+      ],
+      "attempts": [],
+      "diagnostics": [
+        "attempts_missing"
+      ]
+    },
+    {
+      "created_at": "2026-10-19T02:18:48Z",
+      "closed_at": "2026-10-19T15:14:42Z",
+      "command_checks": true,
+      "review_accepted": true,
+      "later_rework": null,
+      "task_id": "RTH-T-0001",
+      "state": "done",
+      "sources": [
+        {
+          "project_id": "",
+          "task_id": "RTH-T-0001",
+          "file": "source:b18ea59952c24d7dabad979501c0a8a0a6c028846ac153b86a070fa1eb2adb1e",
+          "availability": "observed",
+          "reason": "durable task acceptance, verification or current rework evidence"
+        },
+        {
+          "project_id": "tusker",
+          "task_id": "RTH-T-0001",
+          "file": "source:b18ea59952c24d7dabad979501c0a8a0a6c028846ac153b86a070fa1eb2adb1e",
+          "availability": "observed",
+          "reason": "tracker state and calendar bounds"
+        }
+      ],
+      "attempts": [],
+      "diagnostics": [
+        "attempts_missing"
+      ]
+    },
+    {
+      "created_at": "2026-10-19T02:18:48Z",
+      "closed_at": "2026-10-19T15:14:43Z",
+      "command_checks": true,
+      "review_accepted": true,
+      "later_rework": null,
+      "task_id": "RTH-T-0002",
+      "state": "done",
+      "sources": [
+        {
+          "project_id": "",
+          "task_id": "RTH-T-0002",
+          "file": "source:7dc03a8812dca174884e17755d44e2462f8bc5fa2a0ec3334d59e47df9c555a6",
+          "availability": "observed",
+          "reason": "durable task acceptance, verification or current rework evidence"
+        },
+        {
+          "project_id": "tusker",
+          "task_id": "RTH-T-0002",
+          "file": "source:7dc03a8812dca174884e17755d44e2462f8bc5fa2a0ec3334d59e47df9c555a6",
+          "availability": "observed",
+          "reason": "tracker state and calendar bounds"
+        }
+      ],
+      "attempts": [],
+      "diagnostics": [
+        "attempts_missing"
+      ]
+    },
+    {
+      "created_at": "2026-10-19T02:18:48Z",
+      "closed_at": "2026-10-20T03:52:12Z",
+      "command_checks": true,
+      "review_accepted": true,
+      "later_rework": null,
+      "task_id": "RTH-T-0003",
+      "state": "done",
+      "sources": [
+        {
+          "project_id": "",
+          "task_id": "RTH-T-0003",
+          "file": "source:1da235edc366b082c182e0600f6781d0f4d0fe93567b588d839ca6bb651f8c01",
+          "availability": "observed",
+          "reason": "durable task acceptance, verification or current rework evidence"
+        },
+        {
+          "project_id": "tusker",
+          "task_id": "RTH-T-0003",
+          "file": "source:1da235edc366b082c182e0600f6781d0f4d0fe93567b588d839ca6bb651f8c01",
+          "availability": "observed",
+          "reason": "tracker state and calendar bounds"
+        }
+      ],
+      "attempts": [],
+      "diagnostics": [
+        "attempts_missing"
+      ]
+    },
+    {
+      "created_at": "2026-10-19T02:18:48Z",
+      "closed_at": "2026-10-19T15:13:44Z",
+      "command_checks": true,
+      "review_accepted": null,
+      "later_rework": null,
+      "task_id": "RTH-T-0004",
+      "state": "done",
+      "sources": [
+        {
+          "project_id": "",
+          "task_id": "RTH-T-0004",
+          "file": "source:34f075b7877f73f844ffd3fcc1046ab5769b84f49d075b2d491478b739730ffc",
+          "availability": "observed",
+          "reason": "durable task acceptance, verification or current rework evidence"
+        },
+        {
+          "project_id": "tusker",
+          "task_id": "RTH-T-0004",
+          "file": "source:34f075b7877f73f844ffd3fcc1046ab5769b84f49d075b2d491478b739730ffc",
+          "availability": "observed",
+          "reason": "tracker state and calendar bounds"
+        }
+      ],
+      "attempts": [],
+      "diagnostics": [
+        "attempts_missing"
+      ]
+    },
+    {
+      "created_at": "2026-10-19T02:18:48Z",
+      "closed_at": "2026-10-19T15:14:10Z",
+      "command_checks": true,
+      "review_accepted": null,
+      "later_rework": null,
+      "task_id": "RTH-T-0005",
+      "state": "done",
+      "sources": [
+        {
+          "project_id": "",
+          "task_id": "RTH-T-0005",
+          "file": "source:9bbfa2ac765a504aab0000356ce3fef99a539a697283365341b03ccc6b7c6f11",
+          "availability": "observed",
+          "reason": "durable task acceptance, verification or current rework evidence"
+        },
+        {
+          "project_id": "tusker",
+          "task_id": "RTH-T-0005",
+          "file": "source:9bbfa2ac765a504aab0000356ce3fef99a539a697283365341b03ccc6b7c6f11",
+          "availability": "observed",
+          "reason": "tracker state and calendar bounds"
+        }
+      ],
+      "attempts": [],
+      "diagnostics": [
+        "attempts_missing"
+      ]
+    },
+    {
+      "created_at": "2026-10-19T02:18:48Z",
+      "closed_at": "2026-10-20T03:52:12Z",
+      "command_checks": true,
+      "review_accepted": true,
+      "later_rework": null,
+      "task_id": "RTH-T-0006",
+      "state": "done",
+      "sources": [
+        {
+          "project_id": "",
+          "task_id": "RTH-T-0006",
+          "file": "source:fee23a872336a734c76049cc93f9e0cb306a49581c70cd5eb9b860da7fd93c5c",
+          "availability": "observed",
+          "reason": "durable task acceptance, verification or current rework evidence"
+        },
+        {
+          "project_id": "tusker",
+          "task_id": "RTH-T-0006",
+          "file": "source:fee23a872336a734c76049cc93f9e0cb306a49581c70cd5eb9b860da7fd93c5c",
+          "availability": "observed",
+          "reason": "tracker state and calendar bounds"
+        }
+      ],
+      "attempts": [],
+      "diagnostics": [
+        "attempts_missing"
+      ]
+    },
+    {
+      "created_at": "2026-10-19T03:03:44Z",
+      "closed_at": "2026-10-19T03:20:46Z",
+      "command_checks": true,
+      "review_accepted": null,
+      "later_rework": null,
+      "task_id": "RTH-T-0007",
+      "state": "done",
+      "sources": [
+        {
+          "project_id": "",
+          "task_id": "RTH-T-0007",
+          "file": "source:32decccfadf40400667c674095cac6f5c37c3f5fd81b9aedf553d46f7b492570",
+          "availability": "observed",
+          "reason": "durable task acceptance, verification or current rework evidence"
+        },
+        {
+          "project_id": "tusker",
+          "task_id": "RTH-T-0007",
+          "file": "source:32decccfadf40400667c674095cac6f5c37c3f5fd81b9aedf553d46f7b492570",
+          "availability": "observed",
+          "reason": "tracker state and calendar bounds"
+        }
+      ],
+      "attempts": [],
+      "diagnostics": [
+        "attempts_missing"
+      ]
+    },
+    {
+      "created_at": "2026-10-24T05:54:36Z",
+      "closed_at": "2026-10-24T06:31:16Z",
+      "command_checks": true,
+      "review_accepted": true,
+      "later_rework": null,
+      "task_id": "RTH-T-0008",
+      "state": "done",
+      "sources": [
+        {
+          "project_id": "",
+          "task_id": "RTH-T-0008",
+          "file": "source:aa87425cdf671ca6957434cc78135b4a2a20d2b47ba0c516fbc1b4b198395b59",
+          "availability": "observed",
+          "reason": "durable task acceptance, verification or current rework evidence"
+        },
+        {
+          "project_id": "tusker",
+          "task_id": "RTH-T-0008",
+          "file": "source:aa87425cdf671ca6957434cc78135b4a2a20d2b47ba0c516fbc1b4b198395b59",
+          "availability": "observed",
+          "reason": "tracker state and calendar bounds"
+        }
+      ],
+      "attempts": [],
+      "diagnostics": [
+        "attempts_missing"
+      ]
+    },
+    {
+      "created_at": "2026-10-19T15:16:27Z",
+      "closed_at": "2026-10-20T03:46:49Z",
+      "command_checks": true,
+      "review_accepted": true,
+      "later_rework": null,
+      "task_id": "WML-T-0001",
+      "state": "done",
+      "sources": [
+        {
+          "project_id": "",
+          "task_id": "WML-T-0001",
+          "file": "source:4816380c879c92a0a52f4a9075e1757af421789f32315982c708821faa398230",
+          "availability": "observed",
+          "reason": "durable task acceptance, verification or current rework evidence"
+        },
+        {
+          "project_id": "tusker",
+          "task_id": "WML-T-0001",
+          "file": "source:4816380c879c92a0a52f4a9075e1757af421789f32315982c708821faa398230",
+          "availability": "observed",
+          "reason": "tracker state and calendar bounds"
+        }
+      ],
+      "attempts": [],
+      "diagnostics": [
+        "attempts_missing"
+      ]
+    }
+  ],
+  "complete": false,
+  "diagnostics": []
+}

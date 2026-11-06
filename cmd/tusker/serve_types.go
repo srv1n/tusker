@@ -682,3 +682,15 @@ type serveDocContent struct {
 	Outline  []serveDocOutlineEntry `json:"outline"`
 	Rev      string                 `json:"rev"`
 }
+
+// A bounded task-only projection; source paths remain references, never download URLs.
+type serveWorkMeasurement struct {
+	Measurement       WorkMeasurement        `json:"measurement"`
+	Metrics           WorkMeasurementMetrics `json:"metrics"`
+	Offset            int                    `json:"offset"`
+	Limit             int                    `json:"limit"`
+	CollectedAttempts int                    `json:"collectedAttempts"`
+	Evidence          []serveEvidenceCard    `json:"evidence"`
+	Corrections       []serveFeedbackDoc     `json:"corrections"`
+	Verification      []serveVerificationRow `json:"verification"`
+}

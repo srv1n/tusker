@@ -1,0 +1,38 @@
+{
+  "schema": "tusker.work-benchmark-suite/v1",
+  "frozen_at": "2026-11-06",
+  "cases": [
+    {
+      "path": "feedback-public-routing.json",
+      "hash": "sha256:9929f4dda4d74f58fefa70d40de404c3d0290fe54d66543eeec97fa0e48c91b1"
+    }
+  ],
+  "exclusions": [
+    {
+      "source_tasks": [
+        "WMI-T-0005"
+      ],
+      "type": "faithful",
+      "reasons": [
+        "Historical effective input bytes/configuration not recoverable; future metadata-only snapshots are not replay bundles."
+      ]
+    },
+    {
+      "source_tasks": [
+        "WMI-T-0008"
+      ],
+      "reasons": [
+        "Evaluator calibration authoring is not a frozen implementation starting state."
+      ]
+    },
+    {
+      "source_tasks": [
+        "WMI-T-0011"
+      ],
+      "reasons": [
+        "Documentation/curation is legitimate work; no independent runnable acceptance for a benchmark exercise."
+      ]
+    }
+  ],
+  "coverage_limit": "One held-out distilled case; insufficient verified source inputs for three-to-five cases or multiple difficulty classes. No optimization cases yet."
+}

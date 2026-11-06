@@ -1,0 +1,71 @@
+{
+  "schema": "tusker.work-benchmark-case/v1",
+  "id": "feedback-public-routing",
+  "source_tasks": [
+    "WMI-T-0005"
+  ],
+  "type": "distilled",
+  "task_class": "small-cli-routing",
+  "held_out": true,
+  "base_commit": "e99cbc25ee51f28515c5303c9e973a79234d6371",
+  "removed_or_synthesized": [
+    "Historical chat, private feedback note, unrelated dirty documentation/Makefile edits, and later solution omitted. Candidate task condensed from the recorded contract. Fixed benchmark configuration is prospective, not a recovered historical configuration."
+  ],
+  "context": [
+    "candidate/task.txt",
+    "AGENTS.md at base commit"
+  ],
+  "configuration": {
+    "model": "gpt-6.1-sol",
+    "harness": "Codex",
+    "instructions": "sha256:b7ecd2f31922d6e9d6c87e1a458abbb7af5ad813871dd8dc328686210f4a8e1a",
+    "permissions": "isolated local checkout; no network or agent launches",
+    "effort": "low"
+  },
+  "environment": {
+    "setup": "Go toolchain and cached go.mod dependencies; isolated Git checkout of base commit. Evaluator copies evaluation test only after candidate finishes.",
+    "services": []
+  },
+  "candidate_files": [
+    {
+      "path": "candidate/task.txt",
+      "hash": "sha256:b7ecd2f31922d6e9d6c87e1a458abbb7af5ad813871dd8dc328686210f4a8e1a"
+    }
+  ],
+  "evaluation_files": [
+    {
+      "path": "evaluation/feedback_commands_test.go.txt",
+      "hash": "sha256:d8c99f0a606473c845eacd101f4e5c71fe98a4612fc2891ca42b479c9f3a07ef"
+    }
+  ],
+  "acceptance": {
+    "procedure": "After candidate completion only, evaluator copies evaluation/feedback_commands_test.go.txt into cmd/tusker/feedback_commands_test.go, then runs go test ./cmd/tusker -run ^TestFeedbackPublicCommands -count=1 and existing ^TestFeedbackCandidates tests. Must fail if no tests execute.",
+    "reproducible": true
+  },
+  "expected_outcomes": [
+    "Public candidates dispatches in text/JSON; unsupported commands rejected; candidate query writes no state."
+  ],
+  "eligibility": {
+    "verdict": "eligible",
+    "reasons": [
+      "Distilled code exercise from real task; no claim of faithful delivery-workflow replay. Requires local pinned source and cached toolchain."
+    ]
+  },
+  "freeze_revision": 3,
+  "freeze_changes": [
+    {
+      "revision": 2,
+      "previous_evaluator_hash": "sha256:76e0f22ddc3f72ebcc0f6062ec408d55fdb33152891a61e1bedcf695fc02f9e4",
+      "current_evaluator_hash": "sha256:ef23e32c9c994d51d486ff4409cff5abb81637a556ccbacc8258df957c475500",
+      "reason": "Parent confirmed central gofmt formatted every changed/new .go file, including this frozen evaluator; no manual fixture edits or trials occurred. Reviewed evaluator and explicitly re-froze formatted bytes before any trial. Rename to .go.txt protects frozen bytes from source formatters.",
+      "review": "Current evaluator preserves threshold boundaries, cross-repository source counts and deduplication, invalid argument errors, public text/JSON dispatch, unsupported-command/help checks, and add/digest behavior. Evaluator remains separate from candidate files."
+    },
+    {
+      "revision": 3,
+      "previous_evaluator_hash": "sha256:ef23e32c9c994d51d486ff4409cff5abb81637a556ccbacc8258df957c475500",
+      "current_evaluator_hash": "sha256:d8c99f0a606473c845eacd101f4e5c71fe98a4612fc2891ca42b479c9f3a07ef",
+      "reason": "Before any benchmark trials, central Go validation exposed an incorrect evaluator assumption: JSON feedback digest returns summary counts, not friction text. Reviewed source test correction and copied corrected evaluator only.",
+      "review": "JSON digest now checks ok, one note/actionable note, zero flags and absent output_path; separate text digest checks friction text. Existing read-only snapshot assertion covers both reads. Candidate input, base commit, prospective configuration and expected public-routing behavior are unchanged. No benchmark result informed this curation correction."
+    }
+  ]
+}

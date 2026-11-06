@@ -1,0 +1,7 @@
+{"type": "session_meta", "payload": {"id": "redacted-session", "cwd": "/redacted/repo"}}
+{"type": "event_msg", "payload": {"type": "user_message", "message": "Please implement AAA-T-0001; quoted: tusker done AAA-T-0001"}}
+{"type": "response_item", "payload": {"type": "function_call", "call_id": "failed", "name": "exec_command", "arguments": "{\"cmd\": \"tusker done AAA-T-0001\", \"workdir\": \"/redacted/repo\"}"}}
+{"type": "response_item", "payload": {"type": "function_call_output", "call_id": "failed", "output": "Process exited with code 1\npermission denied"}}
+{"type": "event_msg", "payload": {"type": "token_count", "info": {"model": "redacted-model", "total_token_usage": {"input_tokens": 100, "cached_input_tokens": 40, "output_tokens": 20, "total_tokens": 120, "future_counter": 3}}}}
+{"type": "event_msg", "payload": {"type": "token_count", "info": {"total_token_usage": {"input_tokens": 4, "output_tokens": 2, "total_tokens": 6}}}}
+{broken

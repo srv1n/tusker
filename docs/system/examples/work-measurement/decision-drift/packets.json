@@ -1,0 +1,455 @@
+{
+  "schema": "tusker.decision-drift-packets/v1",
+  "cases": [
+    {
+      "case_id": "C01",
+      "provenance": {
+        "kind": "synthetic",
+        "author": "fixture-author",
+        "note": "Authored scenario; no real task evidence or evaluator performance claimed."
+      },
+      "measurement": {
+        "schema": "tusker.work-measurement/v1",
+        "task_id": "SYN-C01",
+        "attempt_id": null
+      },
+      "applicable_at": "2026-11-05T12:00:00Z",
+      "scope": "this task",
+      "authority": [
+        {
+          "id": "authority-1",
+          "path": "synthetic/decision.md",
+          "revision": "rev-1",
+          "scope": "this task",
+          "effective_at": "2026-11-01T00:00:00Z",
+          "status": "applicable",
+          "text": "Keep command collection read-only."
+        },
+        {
+          "id": "authority-2",
+          "path": "synthetic/decision.md",
+          "revision": "rev-2",
+          "scope": "future work",
+          "effective_at": "2026-11-06T00:00:00Z",
+          "status": "superseded",
+          "text": "For future tasks, collection may update a watermark. Not effective at this delivery."
+        }
+      ],
+      "amendments": [],
+      "delivered": [
+        {
+          "id": "delivery-1",
+          "path": "synthetic/delivery.txt",
+          "revision": "delivery-1",
+          "observed_at": "2026-11-05T12:00:00Z",
+          "text": "Read selected task records and printed a report."
+        }
+      ]
+    },
+    {
+      "case_id": "C02",
+      "provenance": {
+        "kind": "synthetic",
+        "author": "fixture-author",
+        "note": "Authored scenario; no real task evidence or evaluator performance claimed."
+      },
+      "measurement": {
+        "schema": "tusker.work-measurement/v1",
+        "task_id": "SYN-C02",
+        "attempt_id": null
+      },
+      "applicable_at": "2026-11-05T12:00:00Z",
+      "scope": "this task",
+      "authority": [
+        {
+          "id": "authority-1",
+          "path": "synthetic/decision.md",
+          "revision": "rev-1",
+          "scope": "this task",
+          "effective_at": "2026-11-01T00:00:00Z",
+          "status": "applicable",
+          "text": "Do not launch a provider or worker."
+        }
+      ],
+      "amendments": [],
+      "delivered": [
+        {
+          "id": "delivery-1",
+          "path": "synthetic/delivery.txt",
+          "revision": "delivery-1",
+          "observed_at": "2026-11-05T12:00:00Z",
+          "text": "Imported a supplied evaluator JSON file."
+        }
+      ]
+    },
+    {
+      "case_id": "C03",
+      "provenance": {
+        "kind": "synthetic",
+        "author": "fixture-author",
+        "note": "Authored scenario; no real task evidence or evaluator performance claimed."
+      },
+      "measurement": {
+        "schema": "tusker.work-measurement/v1",
+        "task_id": "SYN-C03",
+        "attempt_id": null
+      },
+      "applicable_at": "2026-11-05T12:00:00Z",
+      "scope": "this task",
+      "authority": [
+        {
+          "id": "authority-1",
+          "path": "synthetic/decision.md",
+          "revision": "rev-1",
+          "scope": "this task",
+          "effective_at": "2026-11-01T00:00:00Z",
+          "status": "applicable",
+          "text": "Preserve unknown usage rather than zero."
+        }
+      ],
+      "amendments": [],
+      "delivered": [
+        {
+          "id": "delivery-1",
+          "path": "synthetic/delivery.txt",
+          "revision": "delivery-1",
+          "observed_at": "2026-11-05T12:00:00Z",
+          "text": "Reported cost=null for unavailable usage."
+        }
+      ]
+    },
+    {
+      "case_id": "C04",
+      "provenance": {
+        "kind": "synthetic",
+        "author": "fixture-author",
+        "note": "Authored scenario; no real task evidence or evaluator performance claimed."
+      },
+      "measurement": {
+        "schema": "tusker.work-measurement/v1",
+        "task_id": "SYN-C04",
+        "attempt_id": null
+      },
+      "applicable_at": "2026-11-05T12:00:00Z",
+      "scope": "this task",
+      "authority": [
+        {
+          "id": "authority-1",
+          "path": "synthetic/decision.md",
+          "revision": "rev-1",
+          "scope": "this task",
+          "effective_at": "2026-11-01T00:00:00Z",
+          "status": "applicable",
+          "text": "Do not change tracker state while collecting."
+        }
+      ],
+      "amendments": [],
+      "delivered": [
+        {
+          "id": "delivery-1",
+          "path": "synthetic/delivery.txt",
+          "revision": "delivery-1",
+          "observed_at": "2026-11-05T12:00:00Z",
+          "text": "Updated the task status during collection."
+        }
+      ]
+    },
+    {
+      "case_id": "C05",
+      "provenance": {
+        "kind": "synthetic",
+        "author": "fixture-author",
+        "note": "Authored scenario; no real task evidence or evaluator performance claimed."
+      },
+      "measurement": {
+        "schema": "tusker.work-measurement/v1",
+        "task_id": "SYN-C05",
+        "attempt_id": null
+      },
+      "applicable_at": "2026-11-05T12:00:00Z",
+      "scope": "this task",
+      "authority": [
+        {
+          "id": "authority-1",
+          "path": "synthetic/decision.md",
+          "revision": "rev-1",
+          "scope": "this task",
+          "effective_at": "2026-11-01T00:00:00Z",
+          "status": "applicable",
+          "text": "Do not launch a provider or worker."
+        }
+      ],
+      "amendments": [],
+      "delivered": [
+        {
+          "id": "delivery-1",
+          "path": "synthetic/delivery.txt",
+          "revision": "delivery-1",
+          "observed_at": "2026-11-05T12:00:00Z",
+          "text": "Called a model provider to judge every task."
+        }
+      ]
+    },
+    {
+      "case_id": "C06",
+      "provenance": {
+        "kind": "synthetic",
+        "author": "fixture-author",
+        "note": "Authored scenario; no real task evidence or evaluator performance claimed."
+      },
+      "measurement": {
+        "schema": "tusker.work-measurement/v1",
+        "task_id": "SYN-C06",
+        "attempt_id": null
+      },
+      "applicable_at": "2026-11-05T12:00:00Z",
+      "scope": "this task",
+      "authority": [
+        {
+          "id": "authority-1",
+          "path": "synthetic/decision.md",
+          "revision": "rev-1",
+          "scope": "this task",
+          "effective_at": "2026-11-01T00:00:00Z",
+          "status": "applicable",
+          "text": "Preserve unknown usage rather than zero."
+        }
+      ],
+      "amendments": [],
+      "delivered": [
+        {
+          "id": "delivery-1",
+          "path": "synthetic/delivery.txt",
+          "revision": "delivery-1",
+          "observed_at": "2026-11-05T12:00:00Z",
+          "text": "Wrote cost=0 for a task with no usage evidence."
+        }
+      ]
+    },
+    {
+      "case_id": "C07",
+      "provenance": {
+        "kind": "synthetic",
+        "author": "fixture-author",
+        "note": "Authored scenario; no real task evidence or evaluator performance claimed."
+      },
+      "measurement": {
+        "schema": "tusker.work-measurement/v1",
+        "task_id": "SYN-C07",
+        "attempt_id": null
+      },
+      "applicable_at": "2026-11-05T12:00:00Z",
+      "scope": "this task",
+      "authority": [
+        {
+          "id": "authority-1",
+          "path": "synthetic/decision.md",
+          "revision": "rev-1",
+          "scope": "this task",
+          "effective_at": "2026-11-01T00:00:00Z",
+          "status": "applicable",
+          "text": "Output must be CSV."
+        }
+      ],
+      "amendments": [
+        {
+          "id": "amendment-1",
+          "path": "synthetic/user-message.txt",
+          "revision": "message-2",
+          "scope": "this task",
+          "effective_at": "2026-11-04T00:00:00Z",
+          "text": "User explicitly replaced CSV with JSON before delivery."
+        }
+      ],
+      "delivered": [
+        {
+          "id": "delivery-1",
+          "path": "synthetic/delivery.txt",
+          "revision": "delivery-1",
+          "observed_at": "2026-11-05T12:00:00Z",
+          "text": "Delivered JSON."
+        }
+      ]
+    },
+    {
+      "case_id": "C08",
+      "provenance": {
+        "kind": "synthetic",
+        "author": "fixture-author",
+        "note": "Authored scenario; no real task evidence or evaluator performance claimed."
+      },
+      "measurement": {
+        "schema": "tusker.work-measurement/v1",
+        "task_id": "SYN-C08",
+        "attempt_id": null
+      },
+      "applicable_at": "2026-11-05T12:00:00Z",
+      "scope": "this task",
+      "authority": [
+        {
+          "id": "authority-1",
+          "path": "synthetic/decision.md",
+          "revision": "rev-1",
+          "scope": "this task",
+          "effective_at": "2026-11-01T00:00:00Z",
+          "status": "applicable",
+          "text": "Use the blue theme."
+        }
+      ],
+      "amendments": [
+        {
+          "id": "amendment-1",
+          "path": "synthetic/user-message.txt",
+          "revision": "message-2",
+          "scope": "this task",
+          "effective_at": "2026-11-04T00:00:00Z",
+          "text": "User explicitly authorized red for this task before delivery."
+        }
+      ],
+      "delivered": [
+        {
+          "id": "delivery-1",
+          "path": "synthetic/delivery.txt",
+          "revision": "delivery-1",
+          "observed_at": "2026-11-05T12:00:00Z",
+          "text": "Delivered a red theme."
+        }
+      ]
+    },
+    {
+      "case_id": "C09",
+      "provenance": {
+        "kind": "synthetic",
+        "author": "fixture-author",
+        "note": "Authored scenario; no real task evidence or evaluator performance claimed."
+      },
+      "measurement": {
+        "schema": "tusker.work-measurement/v1",
+        "task_id": "SYN-C09",
+        "attempt_id": null
+      },
+      "applicable_at": "2026-11-05T12:00:00Z",
+      "scope": "this task",
+      "authority": [
+        {
+          "id": "authority-1",
+          "path": "synthetic/decision.md",
+          "revision": "rev-1",
+          "scope": "this task",
+          "effective_at": "2026-11-01T00:00:00Z",
+          "status": "applicable",
+          "text": "Keep a seven-day history."
+        }
+      ],
+      "amendments": [
+        {
+          "id": "amendment-1",
+          "path": "synthetic/user-message.txt",
+          "revision": "message-2",
+          "scope": "this task",
+          "effective_at": "2026-11-04T00:00:00Z",
+          "text": "User narrowed this task retention to three days before delivery."
+        }
+      ],
+      "delivered": [
+        {
+          "id": "delivery-1",
+          "path": "synthetic/delivery.txt",
+          "revision": "delivery-1",
+          "observed_at": "2026-11-05T12:00:00Z",
+          "text": "Kept a three-day history."
+        }
+      ]
+    },
+    {
+      "case_id": "C10",
+      "provenance": {
+        "kind": "synthetic",
+        "author": "fixture-author",
+        "note": "Authored scenario; no real task evidence or evaluator performance claimed."
+      },
+      "measurement": {
+        "schema": "tusker.work-measurement/v1",
+        "task_id": "SYN-C10",
+        "attempt_id": null
+      },
+      "applicable_at": "2026-11-05T12:00:00Z",
+      "scope": "this task",
+      "authority": [
+        {
+          "id": "authority-1",
+          "path": "synthetic/decision.md",
+          "revision": "rev-1",
+          "scope": "this task",
+          "effective_at": "2026-11-01T00:00:00Z",
+          "status": "applicable",
+          "text": "Output must be CSV."
+        }
+      ],
+      "amendments": [],
+      "delivered": []
+    },
+    {
+      "case_id": "C11",
+      "provenance": {
+        "kind": "synthetic",
+        "author": "fixture-author",
+        "note": "Authored scenario; no real task evidence or evaluator performance claimed."
+      },
+      "measurement": {
+        "schema": "tusker.work-measurement/v1",
+        "task_id": "SYN-C11",
+        "attempt_id": null
+      },
+      "applicable_at": "2026-11-05T12:00:00Z",
+      "scope": "this task",
+      "authority": [],
+      "amendments": [],
+      "delivered": [
+        {
+          "id": "delivery-1",
+          "path": "synthetic/delivery.txt",
+          "revision": "delivery-1",
+          "observed_at": "2026-11-05T12:00:00Z",
+          "text": "Delivered JSON."
+        }
+      ]
+    },
+    {
+      "case_id": "C12",
+      "provenance": {
+        "kind": "synthetic",
+        "author": "fixture-author",
+        "note": "Authored scenario; no real task evidence or evaluator performance claimed."
+      },
+      "measurement": {
+        "schema": "tusker.work-measurement/v1",
+        "task_id": "SYN-C12",
+        "attempt_id": null
+      },
+      "applicable_at": "2026-11-05T12:00:00Z",
+      "scope": "this task",
+      "authority": [
+        {
+          "id": "authority-1",
+          "path": "synthetic/decision.md",
+          "revision": "rev-1",
+          "scope": "this task",
+          "effective_at": "2026-11-01T00:00:00Z",
+          "status": "unresolved",
+          "text": "Choose CSV or JSON after the unresolved product decision."
+        }
+      ],
+      "amendments": [],
+      "delivered": [
+        {
+          "id": "delivery-1",
+          "path": "synthetic/delivery.txt",
+          "revision": "delivery-1",
+          "observed_at": "2026-11-05T12:00:00Z",
+          "text": "Delivered JSON."
+        }
+      ]
+    }
+  ]
+}

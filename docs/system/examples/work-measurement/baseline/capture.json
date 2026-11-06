@@ -1,0 +1,18 @@
+{
+  "schema": "tusker.work-measurement-capture/v1",
+  "command": [
+    "tusker",
+    "measure",
+    "--project",
+    "01M0Q4C79K5R8NY8H57AJC2GB5",
+    "--tasks",
+    "RTH-T-0001,RTH-T-0002,RTH-T-0003,RTH-T-0004,RTH-T-0005,RTH-T-0006,RTH-T-0007,RTH-T-0008,WML-T-0001,FIX-T-0001",
+    "--json"
+  ],
+  "collector_version": "1",
+  "captured_at": "2026-11-06T15:42:35.173371Z",
+  "source": "real_current_project_runtime",
+  "raw_output": "ignored report.local.json",
+  "sanitized_output": "report.json",
+  "synthetic": false
+}

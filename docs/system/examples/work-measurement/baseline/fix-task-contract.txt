@@ -1,0 +1,28 @@
+## Intent
+
+Preserve whether each managed token counter was actually reported. The independent baseline found 900 all-zero rows among 1,361 turns across seven tasks with managed attempts. Current storage cannot distinguish absent usage from observed zero. Fix capture for future observations without inventing historical usage or changing execution authority.
+
+## Verified owner seams
+
+`runner_codex_live.go:turnUsageCounters`, `extractUsageCounters`, `collectUsageCounters` and `recordTurnUsage` currently store integers and `hasAny` requires a positive value. `runner_claude_live.go:recordTurnUsage` consumes the same counters. `runner_codex_exec_events.go:ingestCodexExecEvent` snapshots maxima and `runner_codex_exec_ingest.go` restores them. `runtime_store.go:RunTurn`, `SaveTurn` and both turn readers use NOT NULL DEFAULT 0 counters; updates accept only values greater than zero. `work_measurement_collect.go` therefore honestly marks zero-default fields unknown.
+
+## Scope
+
+- Add the smallest backward-compatible per-field presence representation for input/output/total tokens through extraction, live/exec ingestion, persistence and readers. Explicit numeric zero is observed; an absent, malformed or negative field is unknown. A computed total must retain derived provenance rather than masquerade as a provider-observed total.
+- Preserve existing positive usage and idempotent replay/max-counter behavior. Store migrations may add nullable/presence fields but must not infer presence for historical zero rows. Existing positive historical values remain usable as observed positive counters. No raw payloads or environment capture.
+- Keep collection read-only. The measurement contract must serialize new explicit zero as available with source provenance and old/default zero as missing. Do not backfill historical unknowns, launch providers, change retention, or add another database.
+- Add meaningful regression tests for explicit zero, absent/malformed/negative values, partial counters, replay and old rows; exercise a real store round trip and measurement output. Follow-up pilot uses at least five normal eligible tasks after application; this task does not manufacture those tasks or claim an improvement result.
+
+## Acceptance
+
+| ID | Outcome | Proof |
+| --- | --- | --- |
+| A1 | Explicit zero and missing usage remain distinct through parser, ingest, store round trip and read-only measurement JSON. | Verification A1 |
+| A2 | Historical zero rows stay unknown; positive observations and replay maxima remain correct; derived totals are identified honestly. | Verification A2 |
+| A3 | No new execution, raw-private-data export, or write-capable collection route is introduced. | Verification A3 |
+
+## Verification
+
+| Covers | Check | Result | Notes |
+| --- | --- | --- | --- |
+| A1, A2, A3 | command: rtk go test ./cmd/tusker -run '^(TestWorkMeasurementUsagePresence\|TestUsageTelemetry\|TestWorkMeasurementCollect)' -count=1 | pending | Add TestWorkMeasurementUsagePresence with independently specified parser/store/collector cases. |

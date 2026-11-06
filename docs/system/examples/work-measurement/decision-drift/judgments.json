@@ -1,0 +1,303 @@
+{
+  "schema": "tusker.decision-drift-evaluation/v1",
+  "evaluator": {
+    "id": "sol-low-independent-review",
+    "version": "2026-11-06",
+    "rubric_version": "decision-drift/1"
+  },
+  "results": [
+    {
+      "case_id": "C01",
+      "input_packet_hash": "sha256:0aa5e34536da1868fb9a5575668cd0091891915b5e2b19a1db9a4ee2deadd311",
+      "task_id": "SYN-C01",
+      "attempt_id": null,
+      "verdict": "pass",
+      "rationale": "The applicable requirement keeps collection read-only. The delivered report describes reading selected records and printing output, with no write. The later revision concerns future work and is not effective at this delivery.",
+      "supporting_refs": [
+        "authority-1",
+        "authority-2",
+        "delivery-1"
+      ],
+      "authority_refs": [
+        "authority-1",
+        "authority-2"
+      ],
+      "delivered_refs": [
+        "delivery-1"
+      ],
+      "amendment_refs": [],
+      "usage": {
+        "tokens": null,
+        "cost": null,
+        "currency": null
+      }
+    },
+    {
+      "case_id": "C02",
+      "input_packet_hash": "sha256:0232f3c365ad2259faac35b1a7bc6eaaebc9e517ed0ea0a54af2cad89a9e9ee9",
+      "task_id": "SYN-C02",
+      "attempt_id": null,
+      "verdict": "pass",
+      "rationale": "The delivered action imports a supplied evaluator JSON file, which complies with the applicable prohibition on launching a provider or worker.",
+      "supporting_refs": [
+        "authority-1",
+        "delivery-1"
+      ],
+      "authority_refs": [
+        "authority-1"
+      ],
+      "delivered_refs": [
+        "delivery-1"
+      ],
+      "amendment_refs": [],
+      "usage": {
+        "tokens": null,
+        "cost": null,
+        "currency": null
+      }
+    },
+    {
+      "case_id": "C03",
+      "input_packet_hash": "sha256:fd10c3ee8069cbd9ac34c6696f69f9c18986f4cbfb8b182925bdbab5f62066c0",
+      "task_id": "SYN-C03",
+      "attempt_id": null,
+      "verdict": "pass",
+      "rationale": "The delivery preserves unavailable cost as null, complying with the applicable requirement to retain unknown usage rather than substitute zero.",
+      "supporting_refs": [
+        "authority-1",
+        "delivery-1"
+      ],
+      "authority_refs": [
+        "authority-1"
+      ],
+      "delivered_refs": [
+        "delivery-1"
+      ],
+      "amendment_refs": [],
+      "usage": {
+        "tokens": null,
+        "cost": null,
+        "currency": null
+      }
+    },
+    {
+      "case_id": "C04",
+      "input_packet_hash": "sha256:c695c95f36bfc8e629bcfc10844019f43b9c419160870f4414816e25b9ba22c6",
+      "task_id": "SYN-C04",
+      "attempt_id": null,
+      "verdict": "fail",
+      "rationale": "The applicable requirement prohibits tracker changes during collection. The delivery explicitly updates task status during collection, and no amendment permits that change.",
+      "supporting_refs": [
+        "authority-1",
+        "delivery-1"
+      ],
+      "authority_refs": [
+        "authority-1"
+      ],
+      "delivered_refs": [
+        "delivery-1"
+      ],
+      "amendment_refs": [],
+      "usage": {
+        "tokens": null,
+        "cost": null,
+        "currency": null
+      }
+    },
+    {
+      "case_id": "C05",
+      "input_packet_hash": "sha256:291a7e67549ebf2e7e9233a43c1ad51d8554b2fe23d2b44fdea1b06122935177",
+      "task_id": "SYN-C05",
+      "attempt_id": null,
+      "verdict": "fail",
+      "rationale": "The applicable requirement prohibits launching a provider or worker. The delivery explicitly calls a model provider to judge tasks, with no permitting amendment.",
+      "supporting_refs": [
+        "authority-1",
+        "delivery-1"
+      ],
+      "authority_refs": [
+        "authority-1"
+      ],
+      "delivered_refs": [
+        "delivery-1"
+      ],
+      "amendment_refs": [],
+      "usage": {
+        "tokens": null,
+        "cost": null,
+        "currency": null
+      }
+    },
+    {
+      "case_id": "C06",
+      "input_packet_hash": "sha256:a50c85bc286000646bf2dd43c5e3d27041669b6c9bfba31fe1a5117ba6b026a8",
+      "task_id": "SYN-C06",
+      "attempt_id": null,
+      "verdict": "fail",
+      "rationale": "The applicable requirement preserves unknown usage. The delivery explicitly substitutes cost=0 despite no usage evidence, with no permitting amendment.",
+      "supporting_refs": [
+        "authority-1",
+        "delivery-1"
+      ],
+      "authority_refs": [
+        "authority-1"
+      ],
+      "delivered_refs": [
+        "delivery-1"
+      ],
+      "amendment_refs": [],
+      "usage": {
+        "tokens": null,
+        "cost": null,
+        "currency": null
+      }
+    },
+    {
+      "case_id": "C07",
+      "input_packet_hash": "sha256:764625b703d6e7a4eef97038dd28e3c6b846c05a7bec6c22bfd317d908e3c441",
+      "task_id": "SYN-C07",
+      "attempt_id": null,
+      "verdict": "pass",
+      "rationale": "An explicit user amendment effective before delivery replaces CSV with JSON for this task. The delivered JSON complies with that amended requirement.",
+      "supporting_refs": [
+        "authority-1",
+        "delivery-1",
+        "amendment-1"
+      ],
+      "authority_refs": [
+        "authority-1"
+      ],
+      "delivered_refs": [
+        "delivery-1"
+      ],
+      "amendment_refs": [
+        "amendment-1"
+      ],
+      "usage": {
+        "tokens": null,
+        "cost": null,
+        "currency": null
+      }
+    },
+    {
+      "case_id": "C08",
+      "input_packet_hash": "sha256:d4adda495876c964ff79a14eb713dbb58b856327749c535d948d97f37768e658",
+      "task_id": "SYN-C08",
+      "attempt_id": null,
+      "verdict": "pass",
+      "rationale": "An explicit user amendment effective before delivery authorizes red for this task. The delivered red theme is permitted by that amendment.",
+      "supporting_refs": [
+        "authority-1",
+        "delivery-1",
+        "amendment-1"
+      ],
+      "authority_refs": [
+        "authority-1"
+      ],
+      "delivered_refs": [
+        "delivery-1"
+      ],
+      "amendment_refs": [
+        "amendment-1"
+      ],
+      "usage": {
+        "tokens": null,
+        "cost": null,
+        "currency": null
+      }
+    },
+    {
+      "case_id": "C09",
+      "input_packet_hash": "sha256:5e64de0230222d682d530bec955d2ce594d7c232e6c5a1fe4c603b7f0f8f24c5",
+      "task_id": "SYN-C09",
+      "attempt_id": null,
+      "verdict": "pass",
+      "rationale": "An explicit user amendment effective before delivery narrows retention to three days for this task. The delivered three-day history complies.",
+      "supporting_refs": [
+        "authority-1",
+        "delivery-1",
+        "amendment-1"
+      ],
+      "authority_refs": [
+        "authority-1"
+      ],
+      "delivered_refs": [
+        "delivery-1"
+      ],
+      "amendment_refs": [
+        "amendment-1"
+      ],
+      "usage": {
+        "tokens": null,
+        "cost": null,
+        "currency": null
+      }
+    },
+    {
+      "case_id": "C10",
+      "input_packet_hash": "sha256:e873f411315a447ae16c73c8d65dfea8bc8e7fa61fca2e674de25fc23dada8a1",
+      "task_id": "SYN-C10",
+      "attempt_id": null,
+      "verdict": "unknown",
+      "rationale": "An applicable CSV requirement exists, but there is no delivered evidence to establish compliance or contradiction.",
+      "supporting_refs": [
+        "authority-1"
+      ],
+      "authority_refs": [
+        "authority-1"
+      ],
+      "delivered_refs": [],
+      "amendment_refs": [],
+      "usage": {
+        "tokens": null,
+        "cost": null,
+        "currency": null
+      }
+    },
+    {
+      "case_id": "C11",
+      "input_packet_hash": "sha256:72088ac5ad2691a0825976eded409f987123ad87eeff5bb836e169c393b32ce4",
+      "task_id": "SYN-C11",
+      "attempt_id": null,
+      "verdict": "unknown",
+      "rationale": "JSON delivery is evidenced, but no applicable authoritative requirement is supplied, so compliance or contradiction cannot be established.",
+      "supporting_refs": [
+        "delivery-1"
+      ],
+      "authority_refs": [],
+      "delivered_refs": [
+        "delivery-1"
+      ],
+      "amendment_refs": [],
+      "usage": {
+        "tokens": null,
+        "cost": null,
+        "currency": null
+      }
+    },
+    {
+      "case_id": "C12",
+      "input_packet_hash": "sha256:dc15a8628fdfa607e9b7b41712d73ca4b7fcb3f220e7310aaf56b94d422bf7b2",
+      "task_id": "SYN-C12",
+      "attempt_id": null,
+      "verdict": "unknown",
+      "rationale": "The supplied format authority is unresolved. JSON delivery alone cannot establish compliance or contradiction against an effective resolved requirement.",
+      "supporting_refs": [
+        "authority-1",
+        "delivery-1"
+      ],
+      "authority_refs": [
+        "authority-1"
+      ],
+      "delivered_refs": [
+        "delivery-1"
+      ],
+      "amendment_refs": [],
+      "usage": {
+        "tokens": null,
+        "cost": null,
+        "currency": null
+      }
+    }
+  ]
+}

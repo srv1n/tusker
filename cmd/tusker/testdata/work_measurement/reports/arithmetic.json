@@ -1,0 +1,10 @@
+{
+ "explanation": "Cumulative 10/20/3/8 includes reset: 20 + 8 = 28. Duplicate 20 contributes zero. Delta 0 is measured zero.",
+ "cumulative": [10,20,20,3,8],
+ "expected_total": 28,
+ "input": 1000000,
+ "cached_input": 250000,
+ "output": 500000,
+ "rates": [2,0.5,4],
+ "expected_api_usd": 3.625
+}

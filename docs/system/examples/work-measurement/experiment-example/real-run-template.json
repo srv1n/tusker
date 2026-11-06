@@ -1,0 +1,25 @@
+{
+  "schema": "tusker.work-experiment-plan/v1",
+  "id": null,
+  "synthetic": false,
+  "suite_hash": null,
+  "cases": [],
+  "configurations": {
+    "baseline": {},
+    "candidate": {}
+  },
+  "changed_factor": null,
+  "rubric_hash": null,
+  "acceptance_hash": null,
+  "repetitions": null,
+  "trial_limit": null,
+  "per_trial_seconds": null,
+  "total_seconds": null,
+  "resource_ceiling": {
+    "unit": null,
+    "amount": null
+  },
+  "environment": null,
+  "seed": null,
+  "execution_order": []
+}

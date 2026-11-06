@@ -61,7 +61,7 @@ test("stream keys map to live query invalidations", () => {
     qk.needs("tusker"),
     ["projects"],
   ]);
-  expect(streamKeyToQueryKeys("runs:AGX-T-0005", "tusker")).toEqual([qk.runs("tusker"), ["run", "tusker", "AGX-T-0005"]]);
+  expect(streamKeyToQueryKeys("runs:AGX-T-0005", "tusker")).toEqual([qk.runs("tusker"), ["run", "tusker", "AGX-T-0005"], ["task", "tusker", "AGX-T-0005"]]);
   expect(streamKeyToQueryKeys("docs", "tusker")).toEqual([
     ["docs", "tusker"],
     ["doc", "tusker"],
@@ -84,6 +84,7 @@ test("stream keys map to live query invalidations", () => {
     { queryKey: ["projects"], exact: false },
     { queryKey: qk.runs("tusker"), exact: false },
     { queryKey: ["run"], exact: false },
+    { queryKey: ["task", "tusker"], exact: false },
     { queryKey: ["processes"], exact: false },
   ]);
 });
@@ -172,7 +173,7 @@ test("literal project all invalidates only its scoped panel caches", () => {
 
 test("unscoped stream events retain family-wide invalidation for warm project caches", () => {
   expect(streamKeyToQueryKeys("needs")).toEqual([["needs"]]);
-  expect(streamKeyToQueryKeys("runs")).toEqual([["runs"], ["run"]]);
+  expect(streamKeyToQueryKeys("runs")).toEqual([["runs"], ["run"], ["task"]]);
   expect(streamKeyToQueryKeys("review:batch")).toEqual([
     ["needs"],
     ["tasks"],

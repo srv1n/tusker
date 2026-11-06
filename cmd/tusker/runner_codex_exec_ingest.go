@@ -94,7 +94,8 @@ func (d *Daemon) codexExecIngestState(run RunStatus) (*codexExecIngestState, err
 		state.known[turn.TurnID] = codexExecTurnSnapshot{
 			index: turn.TurnIndex, status: turn.Status, inputTokens: turn.InputTokens,
 			outputTokens: turn.OutputTokens, totalTokens: turn.TotalTokens,
-			started: turn.StartedAt != "",
+			started:     turn.StartedAt != "",
+			inputSource: turn.InputTokensSource, outputSource: turn.OutputTokensSource, totalSource: turn.TotalTokensSource,
 		}
 		if turn.TurnIndex >= state.nextIndex {
 			state.nextIndex = turn.TurnIndex + 1
@@ -291,7 +292,7 @@ func codexExecIngestEventKey(kind string, payload map[string]any) string {
 	case "turn_completed":
 		return kind + ":" + stringValue(payload["turn_id"]) + ":" + firstNonEmpty(stringValue(payload["status"]), "completed")
 	case "turn_usage_updated":
-		return fmt.Sprintf("%s:%s:%s:%s:%s", kind, stringValue(payload["turn_id"]), stringValue(payload["input_tokens"]), stringValue(payload["output_tokens"]), stringValue(payload["total_tokens"]))
+		return fmt.Sprintf("%s:%s:%s:%s:%s:%s:%s:%s", kind, stringValue(payload["turn_id"]), stringValue(payload["input_tokens"]), stringValue(payload["output_tokens"]), stringValue(payload["total_tokens"]), stringValue(payload["input_tokens_source"]), stringValue(payload["output_tokens_source"]), stringValue(payload["total_tokens_source"]))
 	default:
 		return kind + ":" + stringValue(payload["turn_id"])
 	}
@@ -321,11 +322,14 @@ func (s *codexExecIngestState) turn(store *RuntimeStore, run RunStatus, turnID s
 		found := false
 		if s.turnOverflow {
 			var startedAt string
-			err := store.queryRowScan(`SELECT turn_index, status, input_tokens, output_tokens, total_tokens, started_at FROM turns WHERE attempt_id = ? AND turn_id = ?`, []any{run.ActiveAttemptID, turnID}, &snapshot.index, &snapshot.status, &snapshot.inputTokens, &snapshot.outputTokens, &snapshot.totalTokens, &startedAt)
+			err := store.queryRowScan(`SELECT turn_index, status, input_tokens, output_tokens, total_tokens, input_tokens_source, output_tokens_source, total_tokens_source, started_at FROM turns WHERE attempt_id = ? AND turn_id = ?`, []any{run.ActiveAttemptID, turnID}, &snapshot.index, &snapshot.status, &snapshot.inputTokens, &snapshot.outputTokens, &snapshot.totalTokens, &snapshot.inputSource, &snapshot.outputSource, &snapshot.totalSource, &startedAt)
 			if err != nil && !errors.Is(err, sql.ErrNoRows) {
 				return snapshot, err
 			}
 			found, snapshot.started = err == nil, startedAt != ""
+			snapshot.inputSource = normalizeTokenUsageSource(snapshot.inputTokens, snapshot.inputSource)
+			snapshot.outputSource = normalizeTokenUsageSource(snapshot.outputTokens, snapshot.outputSource)
+			snapshot.totalSource = normalizeTokenUsageSource(snapshot.totalTokens, snapshot.totalSource)
 		}
 		if !found {
 			snapshot.index = s.nextIndex

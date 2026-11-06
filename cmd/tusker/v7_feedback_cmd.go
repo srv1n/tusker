@@ -915,21 +915,17 @@ func printFeedbackHelp() {
 
 Commands:
   tusker feedback add --context <text> --friction <text> --product-idea <text> --impact <text> --related <text>
-  tusker feedback candidates [--threshold 3]
+  tusker feedback candidates [--repo <path[,path...]>] [--since <YYYY-MM-DD>] [--threshold 3] [--json]
   tusker feedback digest --since <YYYY-MM-DD> --repo <path[,path...]>
-  tusker feedback signals --since <YYYY-MM-DD> [--repo <path[,path...]>] [--write]
-  tusker feedback review --since <YYYY-MM-DD> [--repo <path[,path...]>] [--write]
-  tusker feedback promote --candidate <id> --domain <domain> --class <prohibition|pattern|preference>
 
-Concepts:
-  Events are history: timestamped facts about what happened.
-  Feedback notes are subjective input: concise agent or human observations.
-  Signals are derived product facts stored under .tusker/feedback/signals/YYYY-MM-DD/*.json.
-  Intake -> review -> promote -> fanout: ingest explicit notes into an output vault, review note/task/event signals together, promote one finding, and dispatch only if fanout is explicitly enabled.
-  Explicit feedback notes are human/agent product observations; mechanical task/event signals are reducer facts from Tusker state.
+Behavior:
+  Candidates groups distinct source notes and is read-only; it creates no notes, tasks, or files.
+  The public feedback commands are add, candidates, digest, and improvement add/update/list.
+  Improvement add requires --file <json>; update <id> requires --file with revision.
+  Proposals preserve separate review, application, and measurement evidence.
 
 Options:
-  --repo <path>          Repo root. For digest/signals/review, comma or newline separated paths are accepted.
+  --repo <path>          Repo root. For candidates/digest, comma or newline separated paths are accepted.
   --vault <path>         Tusker vault path.
   --actor <name>         Feedback actor for generated filenames.
   --slug <slug>          Feedback filename slug.
@@ -939,8 +935,8 @@ Options:
   --dedupe-key <key>     Reject duplicate recent feedback with the same key.
   --allow-duplicate      Allow a duplicate --dedupe-key.
   --write                Write digest to .tusker/feedback/digests/<date>.md.
-  --output-vault <path>  Vault where --write should place generated feedback output, imports, signals, and reviews.
-  --review <path>        Review packet path for feedback promote.
-  --finding <id>         Select one structured review finding for feedback promote.
-  --action <kind>        Promotion action, e.g. create-task, decision, skip.`)
+  --output-vault <path>  Vault where digest --write places generated output.
+  --since <YYYY-MM-DD>   Optional candidate date filter; required for digest.
+  --threshold <count>   Positive distinct-note threshold for candidates (default 3).
+  --json                 Return structured output.`)
 }

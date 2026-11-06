@@ -1,0 +1,47 @@
+{
+  "schema": "tusker.work-measurement-pilot-protocol/v1",
+  "pilot_id": "usage-presence-2026-11-06",
+  "fix_task": "WMI-T-0014",
+  "proposal_id": null,
+  "frozen_at": "2026-11-06T15:38:47.189522+00:00",
+  "candidate_outcomes_inspected": false,
+  "changed_factor": "Per-field managed usage presence through parser/store/export; no other factor intentionally changed.",
+  "evaluator_version": "usage-presence-pilot/1",
+  "primary_measure": "Field-level agreement of observed-zero versus absent/malformed source receipts with parsed, stored and exported values. Report numerator, denominator, qualifying zero/absence observations and unknown coverage.",
+  "quality_guardrails": [
+    "historical_unknown_preserved",
+    "positive_counters_preserved",
+    "duplicate_turn_max_preserved",
+    "acceptance_not_worse",
+    "rescue_not_worse",
+    "privacy_preserved"
+  ],
+  "fresh_eligibility": {
+    "minimum_tasks": 5,
+    "selection": "First five or more normal post-application Tusker tasks with attributable managed usage receipts; include every attempt regardless of outcome.",
+    "exclude": [
+      "WMI implementation/fix/pilot tasks",
+      "synthetic or replay-only tasks",
+      "tasks started before application"
+    ],
+    "unavailable": "Retain every excluded task and reason; unavailable receipt fields remain unknown.",
+    "qualifying_observations": "Require at least one independently observed numeric zero and one absent/malformed field; no such observations means incomplete evidence."
+  },
+  "fixed_input_rule": "Freeze bounded independently labeled held-out provider receipt cases and baseline/candidate configurations before candidate outcomes; do not substitute easier cases after scoring.",
+  "baseline_refs": [
+    {
+      "path": "docs/system/examples/work-measurement/baseline/cohort.json",
+      "sha256": "sha256:b3fd879234ec05c8c28bf43d42550fd5e5bf925203c0701277879d522ef2e33c"
+    },
+    {
+      "path": "docs/system/examples/work-measurement/baseline/ledger.json",
+      "sha256": "sha256:656f8a45b91d868ca8c8a127091df96dd52ab47c856c24acbb5c1aae4ae0e597"
+    },
+    {
+      "path": "docs/system/examples/work-measurement/baseline/intervention.json",
+      "sha256": "sha256:a59d47fda131baa1207031193e10951db08a5f330594ae1dd00432cc5ea613f8"
+    }
+  ],
+  "execution_authority": "Offline saved artifacts only. No provider spend, daemon, live trials, deployment or fix application authorized by this protocol.",
+  "attribution_limits": "Purposive tiny sample; time, configuration and difficulty may confound comparisons. No causal, reliability or monetary claim."
+}

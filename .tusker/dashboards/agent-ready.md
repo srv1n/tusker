@@ -6,6 +6,8 @@
 
 | Task | Priority | Next action |
 |---|---|---|
-
+| [[FIX-T-0001]] |  | Implement the contract, commit, then run tusker done. |
+| [[WMI-T-0001]] |  | Implement the contract, commit, then run tusker done. |
+| [[WMI-T-0005]] |  | Implement the contract, commit, then run tusker done. |
 
 <!-- tusker:generated:end -->

@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
+	"math/big"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -1561,26 +1563,32 @@ func (h *codexLiveHandle) recordTurnUsage(source, at string, usage turnUsageCoun
 	h.ensureTurnIndex()
 	threadID, _, _, turnIndex := h.liveState()
 	if !h.appendNormalizedTurnEvent("turn_usage_updated", at, payloadWithTurn(h, turnID, map[string]any{
-		"source":        source,
-		"input_tokens":  usage.inputTokens,
-		"output_tokens": usage.outputTokens,
-		"total_tokens":  usage.totalTokens,
+		"source":               source,
+		"input_tokens":         usage.inputTokens,
+		"output_tokens":        usage.outputTokens,
+		"total_tokens":         usage.totalTokens,
+		"input_tokens_source":  usage.inputSource,
+		"output_tokens_source": usage.outputSource,
+		"total_tokens_source":  usage.totalSource,
 	})) {
 		return
 	}
 	h.saveTurn(RunTurn{
-		AttemptID:       h.attemptID,
-		ProjectID:       h.projectID,
-		RecordID:        h.recordID,
-		TurnID:          turnID,
-		TurnIndex:       turnIndex,
-		SessionRef:      threadID,
-		Status:          "running",
-		InputTokens:     usage.inputTokens,
-		OutputTokens:    usage.outputTokens,
-		TotalTokens:     usage.totalTokens,
-		LastEventAt:     at,
-		LeaseGeneration: h.leaseGeneration,
+		AttemptID:          h.attemptID,
+		ProjectID:          h.projectID,
+		RecordID:           h.recordID,
+		TurnID:             turnID,
+		TurnIndex:          turnIndex,
+		SessionRef:         threadID,
+		Status:             "running",
+		InputTokens:        usage.inputTokens,
+		OutputTokens:       usage.outputTokens,
+		TotalTokens:        usage.totalTokens,
+		InputTokensSource:  usage.inputSource,
+		OutputTokensSource: usage.outputSource,
+		TotalTokensSource:  usage.totalSource,
+		LastEventAt:        at,
+		LeaseGeneration:    h.leaseGeneration,
 	})
 }
 
@@ -1828,22 +1836,32 @@ type turnUsageCounters struct {
 	outputTokens int
 	totalTokens  int
 	turnID       string
+	inputSource  string
+	outputSource string
+	totalSource  string
 }
 
 func (u turnUsageCounters) hasAny() bool {
-	return u.inputTokens > 0 || u.outputTokens > 0 || u.totalTokens > 0
+	return normalizeTokenUsageSource(u.inputTokens, u.inputSource) != "" || normalizeTokenUsageSource(u.outputTokens, u.outputSource) != "" || normalizeTokenUsageSource(u.totalTokens, u.totalSource) != ""
 }
 
 func extractUsageCounters(raw json.RawMessage) turnUsageCounters {
 	var value any
-	if len(raw) == 0 || json.Unmarshal(raw, &value) != nil {
+	if len(raw) == 0 {
+		return turnUsageCounters{}
+	}
+	decoder := json.NewDecoder(strings.NewReader(string(raw)))
+	decoder.UseNumber()
+	if decoder.Decode(&value) != nil {
+		return turnUsageCounters{}
+	}
+	var extra any
+	if decoder.Decode(&extra) != io.EOF {
 		return turnUsageCounters{}
 	}
 	var usage turnUsageCounters
 	collectUsageCounters(value, &usage)
-	if usage.totalTokens == 0 && (usage.inputTokens > 0 || usage.outputTokens > 0) {
-		usage.totalTokens = usage.inputTokens + usage.outputTokens
-	}
+	usage.deriveTotal()
 	return usage
 }
 
@@ -1857,11 +1875,17 @@ func collectUsageCounters(value any, usage *turnUsageCounters) {
 					usage.turnID = strings.TrimSpace(stringValue(nested))
 				}
 			case "inputtokens", "inputtoken", "prompttokens", "prompttoken":
-				usage.inputTokens = maxInt(usage.inputTokens, intValue(nested))
+				if n, ok := usageTokenNumber(nested); ok {
+					usage.inputTokens, usage.inputSource = mergeTokenUsageCounter(usage.inputTokens, usage.inputSource, n, tokenUsageObserved)
+				}
 			case "outputtokens", "outputtoken", "completiontokens", "completiontoken":
-				usage.outputTokens = maxInt(usage.outputTokens, intValue(nested))
+				if n, ok := usageTokenNumber(nested); ok {
+					usage.outputTokens, usage.outputSource = mergeTokenUsageCounter(usage.outputTokens, usage.outputSource, n, tokenUsageObserved)
+				}
 			case "totaltokens", "totaltoken":
-				usage.totalTokens = maxInt(usage.totalTokens, intValue(nested))
+				if n, ok := usageTokenNumber(nested); ok {
+					usage.totalTokens, usage.totalSource = mergeTokenUsageCounter(usage.totalTokens, usage.totalSource, n, tokenUsageObserved)
+				}
 			}
 			collectUsageCounters(nested, usage)
 		}
@@ -1870,6 +1894,53 @@ func collectUsageCounters(value any, usage *turnUsageCounters) {
 			collectUsageCounters(nested, usage)
 		}
 	}
+}
+
+// usageTokenNumber rejects malformed counters rather than converting them to
+// apparent observations of zero. Decimal strings and booleans are not numbers.
+func usageTokenNumber(value any) (int, bool) {
+	maxToken := int(^uint(0) >> 1)
+	switch n := value.(type) {
+	case json.Number:
+		// Keep integer validity exact before float conversion can round a
+		// fractional or overflowing JSON number into a plausible counter.
+		exact, ok := new(big.Rat).SetString(string(n))
+		if !ok || !exact.IsInt() || !exact.Num().IsInt64() {
+			return 0, false
+		}
+		integer := exact.Num().Int64()
+		if integer >= 0 && uint64(integer) <= uint64(maxToken) {
+			return int(integer), true
+		}
+		return 0, false
+	case float64:
+		if math.IsNaN(n) || math.IsInf(n, 0) || n < 0 || math.Trunc(n) != n || n >= float64(maxToken) {
+			return 0, false
+		}
+		return int(n), true
+	case int:
+		if n >= 0 {
+			return n, true
+		}
+	case int64:
+		if n >= 0 && uint64(n) <= uint64(maxToken) {
+			return int(n), true
+		}
+	}
+	return 0, false
+}
+func (u *turnUsageCounters) deriveTotal() {
+	if normalizeTokenUsageSource(u.totalTokens, u.totalSource) != "" {
+		return
+	}
+	if normalizeTokenUsageSource(u.inputTokens, u.inputSource) == "" || normalizeTokenUsageSource(u.outputTokens, u.outputSource) == "" {
+		return
+	}
+	if u.inputTokens > int(^uint(0)>>1)-u.outputTokens {
+		return
+	}
+	u.totalTokens = u.inputTokens + u.outputTokens
+	u.totalSource = tokenUsageDerived
 }
 
 func normalizeUsageKey(key string) string {

@@ -17,7 +17,7 @@ func TestTrustCliGuideUsesExecutorRecordedCommandProof(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(string(guide), `--check "command: go test ./..." --result pass`) || !strings.Contains(string(guide), "executor records PASS/FAIL") {
+	if strings.Contains(string(guide), `--check "command: go test ./..." --result pass`) || !strings.Contains(string(guide), "Record results through execution or explicit evidence import") {
 		t.Fatalf("tracker guide does not preserve the executor boundary:\n%s", guide)
 	}
 	if !strings.Contains(newHelp, "--owned-paths <csv>") || !strings.Contains(newHelp, "--generated-outputs <csv>") ||

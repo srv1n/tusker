@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
@@ -633,6 +634,11 @@ func validateNote(note Note, ctx validationContext) ([]Issue, []Issue) {
 		where = "<unknown>"
 	}
 
+	if schema == feedbackImprovementSchema || stringField(data, "kind") == "feedback_improvement" || strings.HasPrefix(filepath.ToSlash(note.RelativePath), "feedback/improvements/") {
+		errors = append(errors, validateFeedbackImprovementNote(note, ctx, where)...)
+		validateV7RecordSecrets(note, where, &errors)
+		return errors, warnings
+	}
 	if schema == "" && noteType == "" && stringField(data, "kind") == "" {
 		return errors, warnings
 	}

@@ -8,6 +8,7 @@ import { Mono } from "@/components/ui/primitives";
 import { PageScroll, SectionLabel } from "@/components/ui/page";
 import { QueryBoundary, SkeletonRows } from "@/components/ui/states";
 import { diskPressurePresentation } from "./daemonStatus";
+import { ImprovementReview } from "./ImprovementReview";
 import { FactoryOperationsSurface } from "./FactoryOperations";
 import {
   useDaemon,
@@ -69,6 +70,8 @@ export function ProjectOps() {
             <QueryBoundary q={gates} loading={<SkeletonRows rows={3} />}>
               {(items) => <GatePanel gates={items} projectId={projectId} />}
             </QueryBoundary>
+
+            <ImprovementReview projectId={projectId} />
 
             <ReadTables
               evidence={evidence.data ?? []}

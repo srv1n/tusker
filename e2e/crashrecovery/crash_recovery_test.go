@@ -7,7 +7,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"math"
+	"net"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -33,6 +38,159 @@ var builtE2EBinaries struct {
 	tusker     string
 	fakeRunner string
 	err        error
+}
+
+// Read the production switch rather than pinning recovery tests to a permanent
+// skip. The unchanged recovery assertions resume when dispatch is re-enabled.
+func backgroundDispatchDisabled(t *testing.T) bool {
+	t.Helper()
+	file, err := parser.ParseFile(token.NewFileSet(), filepath.Join(repoRoot(t), "cmd", "tusker", "operator_commands.go"), nil, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, decl := range file.Decls {
+		group, ok := decl.(*ast.GenDecl)
+		if !ok || group.Tok != token.CONST {
+			continue
+		}
+		for _, spec := range group.Specs {
+			value, ok := spec.(*ast.ValueSpec)
+			if !ok {
+				continue
+			}
+			for i, name := range value.Names {
+				if name.Name != "daemonDisabled" {
+					continue
+				}
+				if i >= len(value.Values) {
+					t.Fatal("daemonDisabled must have an explicit boolean value")
+				}
+				literal, ok := value.Values[i].(*ast.Ident)
+				if !ok || (literal.Name != "true" && literal.Name != "false") {
+					t.Fatal("daemonDisabled is not a literal boolean; update fixture capability detection")
+				}
+				return literal.Name == "true"
+			}
+		}
+	}
+	t.Fatal("daemonDisabled capability switch not found; update fixture capability detection")
+	return false
+}
+
+func requireBackgroundDispatch(t *testing.T) {
+	t.Helper()
+	if backgroundDispatchDisabled(t) {
+		t.Skip("production daemonDisabled=true: daemon hosts UI/control only; recovery assertions require background dispatch")
+	}
+}
+
+func (h *harness) control(command string) (map[string]any, error) {
+	conn, err := net.DialTimeout("unix", filepath.Join(h.stateRoot, "daemon.sock"), time.Second)
+	if err != nil {
+		return nil, err
+	}
+	defer conn.Close()
+	conn.SetDeadline(time.Now().Add(time.Second))
+	if err := json.NewEncoder(conn).Encode(map[string]string{"command": command}); err != nil {
+		return nil, err
+	}
+	var response map[string]any
+	err = json.NewDecoder(conn).Decode(&response)
+	return response, err
+}
+
+func TestServeOnlyDaemonHostsUIWithoutDispatch(t *testing.T) {
+	if !backgroundDispatchDisabled(t) {
+		t.Skip("serve-only behavior applies only while production dispatch is disabled")
+	}
+	h := newHarness(t, "serve-only")
+	h.configureFakeRunner(fakeRunnerConfig{Mode: "hold", RunnerKind: "codex_exec", MaxAttempts: 1})
+	h.createRunnableTask("serve-only must not dispatch this eligible task")
+	path := filepath.Join(h.vaultDir, "WORKFLOW.md")
+	workflow := h.readFile(path)
+	workflow = strings.Replace(workflow, "    serve:\n        enabled: false", "    serve:\n        enabled: true", 1)
+	workflow = replaceYAMLScalarUnder(workflow, "    serve:", "        addr:", "        addr: 127.0.0.1:0")
+	h.writeFile(path, workflow)
+	daemon := h.startDaemon("serve-only-daemon")
+	var addr string
+	eventually(t, crashRunnerWait, 25*time.Millisecond, func() (bool, string) {
+		raw, err := os.ReadFile(filepath.Join(h.stateRoot, "daemon.pid"))
+		if err != nil {
+			return false, err.Error()
+		}
+		var pid struct {
+			ServeAddr    string `json:"serve_addr"`
+			ServeEnabled bool   `json:"serve_enabled"`
+		}
+		if err := json.Unmarshal(raw, &pid); err != nil {
+			return false, err.Error()
+		}
+		addr = pid.ServeAddr
+		return pid.ServeEnabled && addr != "", "UI address not published"
+	})
+	client := http.Client{Timeout: time.Second}
+	response, err := client.Get("http://" + addr + "/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("UI response status=%d", response.StatusCode)
+	}
+	h.cliOK(h.repoDir, "projects", "set", "--on", "--repo", h.repoDir, "--json")
+	control, err := h.control("reconcile_registry")
+	if err != nil || control["ok"] != true {
+		t.Fatalf("control wake rejected: %v %v", control, err)
+	}
+	// Observe several live-loop cadences: a successful wake must not dispatch.
+	deadline := time.Now().Add(1200 * time.Millisecond)
+	for time.Now().Before(deadline) {
+		status := h.automationStatus()
+		for _, raw := range sliceAt(mapAtPath(t, status, "status"), "projects") {
+			project := raw.(map[string]any)
+			if runString(project, "last_poll_at") != "" {
+				t.Fatalf("serve-only daemon polled project: %s", prettyJSON(project))
+			}
+		}
+		task := findQueueTask(t, h.automationQueue(), crashTaskID)
+		if task["existing_run"] != nil {
+			t.Fatalf("serve-only daemon created a run: %s", prettyJSON(task))
+		}
+		if _, err := os.Stat(filepath.Join(h.tempRoot, "runner.pid")); !os.IsNotExist(err) {
+			t.Fatalf("serve-only daemon launched runner: %v", err)
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	control, err = h.control("stop")
+	if err != nil || control["ok"] != true {
+		t.Fatalf("control stop rejected: %v %v", control, err)
+	}
+	exitErr, output, exited := daemon.waitWithin(3 * time.Second)
+	if !exited || exitErr != nil {
+		t.Fatalf("serve-only daemon failed clean stop: %v %s", exitErr, output)
+	}
+	assertNoFixtureProcesses(t, h.tempRoot)
+}
+
+func TestFixtureProcessCleanupReapsStandaloneRunner(t *testing.T) {
+	h := newHarness(t, "standalone-cleanup")
+	ready := filepath.Join(h.tempRoot, "standalone-ready")
+	cmd := exec.Command(h.fakeRunner, "--mode", "hold", "--ready-file", ready, "--hold-timeout", "10s")
+	cmd.Env = h.env()
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() { done <- cmd.Wait() }()
+	eventually(t, 2*time.Second, 25*time.Millisecond, func() (bool, string) { _, err := os.Stat(ready); return err == nil, "fake runner not ready" })
+	h.reapFixtureProcesses()
+	select {
+	case <-done:
+	case <-time.After(3 * time.Second):
+		t.Fatal("fixture cleanup left standalone runner alive")
+	}
+	assertNoFixtureProcesses(t, h.tempRoot)
 }
 
 func TestHarnessEnvScrubsAgentSessionMarkers(t *testing.T) {
@@ -66,6 +224,7 @@ func TestMain(m *testing.M) {
 }
 
 func TestFixtureProcessCleanupReapsWrapperAndRunner(t *testing.T) {
+	requireBackgroundDispatch(t)
 	h := newHarness(t, "fixture-process-cleanup")
 	h.configureFakeRunner(fakeRunnerConfig{
 		Mode:           "hold",
@@ -155,6 +314,7 @@ func TestNoSurvivingFixtureProcesses(t *testing.T) {
 }
 
 func TestDaemonKillNineAdoptsSurvivingWrapper(t *testing.T) {
+	requireBackgroundDispatch(t)
 	h := newHarness(t, "daemon-kill-adoption")
 	releaseFile := filepath.Join(h.tempRoot, "release")
 	h.configureFakeRunner(fakeRunnerConfig{
@@ -204,6 +364,7 @@ func TestDaemonKillNineAdoptsSurvivingWrapper(t *testing.T) {
 }
 
 func TestDaemonRestartRedispatchesDeadWrapper(t *testing.T) {
+	requireBackgroundDispatch(t)
 	h := newHarness(t, "daemon-restart-dead-wrapper")
 	h.configureFakeRunner(fakeRunnerConfig{
 		Mode:           "hold",
@@ -234,6 +395,7 @@ func TestDaemonRestartRedispatchesDeadWrapper(t *testing.T) {
 }
 
 func TestArmedWaveCrashRestartConverges(t *testing.T) {
+	requireBackgroundDispatch(t)
 	h := newHarness(t, "armed-wave-crash-restart")
 	releasePattern := filepath.Join(h.tempRoot, "release-{task}")
 	h.configureFakeRunner(fakeRunnerConfig{
@@ -326,6 +488,7 @@ func TestArmedWaveCrashRestartConverges(t *testing.T) {
 }
 
 func TestSpecToWaveDelivery(t *testing.T) {
+	requireBackgroundDispatch(t)
 	h := newHarness(t, "spec-to-wave-delivery")
 	h.configureFakeRunner(fakeRunnerConfig{Delivery: true, RunnerKind: "codex_exec", Reviewer: true, MaxActive: 3, WorkspaceStrategy: "worktree", StallTimeoutMS: 10000, MaxAttempts: 2})
 	h.installWaveCompatibleOperatorSkill()
@@ -580,6 +743,7 @@ func (h *harness) installWaveCompatibleOperatorSkill() {
 }
 
 func TestDeadRunnerMarkedInterruptedOnNextPoll(t *testing.T) {
+	requireBackgroundDispatch(t)
 	h := newHarness(t, "dead-runner-interrupted")
 	h.configureFakeRunner(fakeRunnerConfig{
 		Mode:           "hold",
@@ -605,6 +769,7 @@ func TestDeadRunnerMarkedInterruptedOnNextPoll(t *testing.T) {
 }
 
 func TestNeverStartedRunnerKilledAtFirstEventDeadline(t *testing.T) {
+	requireBackgroundDispatch(t)
 	h := newHarness(t, "stdin-wedge-first-event")
 	h.configureFakeRunner(fakeRunnerConfig{
 		Mode:           "wedge",
@@ -658,6 +823,7 @@ func TestSecondDaemonStartExitsLoudly(t *testing.T) {
 }
 
 func TestRetryCapProducesTerminalRun(t *testing.T) {
+	requireBackgroundDispatch(t)
 	h := newHarness(t, "retry-cap-terminal")
 	h.configureFakeRunner(fakeRunnerConfig{
 		Mode:           "fail",
@@ -691,6 +857,7 @@ func TestRetryCapProducesTerminalRun(t *testing.T) {
 }
 
 func TestCleanExitContinuationLoopParksAtCap(t *testing.T) {
+	requireBackgroundDispatch(t)
 	h := newHarness(t, "clean-exit-continuation-cap")
 	h.configureFakeRunner(fakeRunnerConfig{
 		Mode:                   "success",
@@ -1200,6 +1367,17 @@ func (h *harness) waitRun(taskID string, timeout time.Duration, accept func(map[
 
 func (h *harness) waitForAutomationStatus(timeout time.Duration) {
 	h.t.Helper()
+	if backgroundDispatchDisabled(h.t) {
+		eventually(h.t, timeout, 25*time.Millisecond, func() (bool, string) {
+			response, err := h.control("reconcile_registry")
+			if err != nil {
+				return false, err.Error()
+			}
+			return response["ok"] == true, "control socket not serving"
+		})
+		return
+	}
+
 	eventually(h.t, timeout, 100*time.Millisecond, func() (bool, string) {
 		payload := h.automationStatus()
 		if status, ok := payload["status"].(map[string]any); ok && projectHasPoll(status) {
@@ -1264,6 +1442,20 @@ func (h *harness) startDaemon(name string) *daemonProcess {
 // up quietly if the daemon exits (a second instance is expected to).
 func (h *harness) wakeProject(proc *daemonProcess) {
 	h.t.Helper()
+	if backgroundDispatchDisabled(h.t) {
+		eventually(h.t, crashRunnerWait, 25*time.Millisecond, func() (bool, string) {
+			if !proc.alive() {
+				return true, "daemon exited (single-instance fixture)"
+			}
+			response, err := h.control("reconcile_registry")
+			if err != nil {
+				return false, err.Error()
+			}
+			return response["ok"] == true, "control socket not serving"
+		})
+		return
+	}
+
 	pid := proc.cmd.Process.Pid
 	deadline := time.Now().Add(crashRunnerWait)
 	for time.Now().Before(deadline) && proc.alive() {

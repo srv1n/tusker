@@ -720,9 +720,7 @@ func (h *claudeLiveHandle) observeStreamPayload(payload map[string]any) {
 	}
 	var usage turnUsageCounters
 	collectUsageCounters(payload, &usage)
-	if usage.totalTokens == 0 && (usage.inputTokens > 0 || usage.outputTokens > 0) {
-		usage.totalTokens = usage.inputTokens + usage.outputTokens
-	}
+	usage.deriveTotal()
 	if usage.hasAny() {
 		h.recordTurnUsage("claude_stream_json", now, usage)
 	}
@@ -934,23 +932,29 @@ func (h *claudeLiveHandle) recordTurnUsage(source, at string, usage turnUsageCou
 	h.turnID = turnID
 	h.ensureTurnIndex()
 	h.appendNormalizedTurnEvent("turn_usage_updated", at, h.payloadWithTurn(turnID, map[string]any{
-		"source":        source,
-		"input_tokens":  usage.inputTokens,
-		"output_tokens": usage.outputTokens,
-		"total_tokens":  usage.totalTokens,
+		"source":               source,
+		"input_tokens":         usage.inputTokens,
+		"output_tokens":        usage.outputTokens,
+		"total_tokens":         usage.totalTokens,
+		"input_tokens_source":  usage.inputSource,
+		"output_tokens_source": usage.outputSource,
+		"total_tokens_source":  usage.totalSource,
 	}))
 	h.saveTurn(RunTurn{
-		AttemptID:    h.attemptID,
-		ProjectID:    h.projectID,
-		RecordID:     h.recordID,
-		TurnID:       turnID,
-		TurnIndex:    h.turnIndex,
-		SessionRef:   h.SessionRef(),
-		Status:       "running",
-		InputTokens:  usage.inputTokens,
-		OutputTokens: usage.outputTokens,
-		TotalTokens:  usage.totalTokens,
-		LastEventAt:  at,
+		AttemptID:          h.attemptID,
+		ProjectID:          h.projectID,
+		RecordID:           h.recordID,
+		TurnID:             turnID,
+		TurnIndex:          h.turnIndex,
+		SessionRef:         h.SessionRef(),
+		Status:             "running",
+		InputTokens:        usage.inputTokens,
+		OutputTokens:       usage.outputTokens,
+		TotalTokens:        usage.totalTokens,
+		InputTokensSource:  usage.inputSource,
+		OutputTokensSource: usage.outputSource,
+		TotalTokensSource:  usage.totalSource,
+		LastEventAt:        at,
 	})
 }
 

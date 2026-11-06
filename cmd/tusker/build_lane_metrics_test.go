@@ -57,7 +57,7 @@ func TestBuildAdmissionCache(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	second := strings.Replace(first, "100", "900", 1)
+	second := strings.Replace(first, `"wait_ms":100`, `"wait_ms":900`, 1)
 	writeBuildAdmissionLog(t, root, second)
 	if err := os.Chtimes(path, info.ModTime(), info.ModTime()); err != nil {
 		t.Fatal(err)

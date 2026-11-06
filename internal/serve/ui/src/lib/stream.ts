@@ -83,7 +83,7 @@ export function streamKeyToQueryKeys(key: string, project?: string): QueryKey[] 
     case "needs":
       return [panelScoped("needs")];
     case "runs":
-      return id && project ? [panelScoped("runs"), ["run", project, id]] : [panelScoped("runs"), ["run"]];
+      return id && project ? [panelScoped("runs"), ["run", project, id], ["task", project, id]] : [panelScoped("runs"), ["run"], scoped("task")];
     case "tasks":
       return id && project
         ? [["tasks", project], ["task", project, id], scoped("wave-list"), panelScoped("needs"), ["projects"]]
@@ -102,15 +102,15 @@ export function streamKeyToQueryKeys(key: string, project?: string): QueryKey[] 
     case "gates":
       return [scoped("gates"), scoped("tasks"), panelScoped("needs")];
     case "evidence":
-      return [scoped("evidence"), scoped("tasks")];
+      return [scoped("evidence"), scoped("tasks"), scoped("task")];
     case "decisions":
       return [scoped("decisions"), scoped("docs")];
     case "feedback":
-      return [scoped("feedback")];
+      return [scoped("feedback"), scoped("task")];
     case "attempts":
       return id && project
-        ? [["attempts", project], scoped("attempt"), panelScoped("runs"), ["run", project, id]]
-        : [scoped("attempts"), scoped("attempt"), panelScoped("runs"), ["run"]];
+        ? [["attempts", project], scoped("attempt"), panelScoped("runs"), ["run", project, id], ["task", project, id]]
+        : [scoped("attempts"), scoped("attempt"), panelScoped("runs"), ["run"], scoped("task")];
     case "agent-access-approvals":
       return [scoped("agent-access-approvals")];
     case "executions":

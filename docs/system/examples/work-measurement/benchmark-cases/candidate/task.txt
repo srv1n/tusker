@@ -1,0 +1,1 @@
+Expose the existing feedback candidates implementation through public Tusker CLI routing. Preserve grouping, threshold, repository scope and read-only behavior. Align help with implemented feedback commands. Starting code is fixed at e99cbc25ee51f28515c5303c9e973a79234d6371. Run in an isolated checkout; no daemon, nested agent, network service or automatic dispatch.

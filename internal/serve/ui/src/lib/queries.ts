@@ -39,6 +39,7 @@ export const qk = {
   feedback: (projectId?: string) => ["feedback", projectId ?? "all"] as const,
   attempts: (taskId?: string, projectId?: string) => ["attempts", projectId ?? "all", taskId ?? "all"] as const,
   tasks: (projectId?: string) => ["tasks", projectId ?? "all"] as const,
+  workMeasurement: (id: string, projectId: string, offset = 0) => ["task", projectId, id, "work-measurement", offset] as const,
   task: (id: string, projectId?: string) => ["task", projectId ?? "all", id] as const,
   docs: (projectId?: string) => ["docs", projectId ?? "all"] as const,
   doc: (path: string, projectId?: string) => ["doc", projectId ?? "all", path] as const,
@@ -630,4 +631,18 @@ export const useDaemonAction = () => {
     mutationFn: (input: { action: "start" | "stop" | "resume" | "limits"; body?: Record<string, unknown> }) => api.daemonAction(input.action, input.body ?? {}).then(requireAccepted),
     onSettled: () => invalidateOperatorState(qc),
   });
+};
+
+// Keys include both identities and page; never retain another task's evidence.
+export const useWorkMeasurement = (taskId: string, projectId: string, offset = 0) =>
+ useQuery({ queryKey: qk.workMeasurement(taskId, projectId, offset), queryFn: () => api.workMeasurement(taskId, projectId, offset), enabled: !!taskId && !!projectId, refetchInterval: useLiveRefetchInterval() });
+
+export const useImprovements = (projectId: string) =>
+  useQuery({ queryKey: [...qk.feedback(projectId), "improvements"], queryFn: () => api.improvements(projectId), refetchInterval: useLiveRefetchInterval() });
+export const useImprovementUpdate = (projectId: string) => {
+ const qc = useQueryClient();
+ return useMutation({
+  mutationFn: (proposal: import("@/types/domain").FeedbackImprovement) => api.updateImprovement(proposal, projectId).then(requireAccepted),
+  onSettled: () => invalidateOperatorState(qc, undefined, projectId),
+ });
 };

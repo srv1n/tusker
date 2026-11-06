@@ -1,0 +1,4 @@
+{"type": "user", "sessionId": "redacted-claude", "cwd": "/redacted/repo", "message": {"content": "AAA-T-0001"}}
+{"type": "assistant", "uuid": "assistant-1", "sessionId": "redacted-claude", "message": {"model": "redacted-model", "content": [{"type": "tool_use", "id": "call-1", "name": "Bash", "input": {"command": "tusker show AAA-T-0001"}}], "usage": {"input_tokens": 10, "output_tokens": 0, "cache_read_input_tokens": 5}}}
+{"type": "user", "sessionId": "redacted-claude", "message": {"content": [{"type": "tool_result", "tool_use_id": "call-1", "is_error": false, "content": "AAA-T-0002"}]}}
+{"type": "user", "isMeta": true, "message": {"content": "injected message"}}

@@ -1,0 +1,529 @@
+{
+  "schema": "tusker.work-measurement-audit/v1",
+  "audited_before_report_at": "2026-11-06T15:15:27.131234+00:00",
+  "method": "Independent read-only SQLite project/task-scoped queries plus one capsule/task-file chain per task; no collector output inspected.",
+  "project_id": "01M0Q4C79K5R8NY8H57AJC2GB5",
+  "tasks": [
+    {
+      "task_id": "RTH-T-0001",
+      "state": "done",
+      "coverage": "linked",
+      "attempts": [
+        {
+          "attempt_id": "01M590BHWST5YMQX71MEZZSV1D",
+          "outcome": "succeeded",
+          "usage_rows": 0,
+          "positive_input_sum": 0,
+          "positive_output_sum": 0,
+          "positive_total_sum": 0,
+          "unknown_input_rows": 0,
+          "missing_artifacts": 4
+        },
+        {
+          "attempt_id": "01M590RHXXN6XG1JCN10BR9MRP",
+          "outcome": "succeeded",
+          "usage_rows": 76,
+          "positive_input_sum": 70,
+          "positive_output_sum": 4926,
+          "positive_total_sum": 4996,
+          "unknown_input_rows": 50,
+          "missing_artifacts": 4
+        },
+        {
+          "attempt_id": "01M5ABK8E36TQEBKNS523C42XQ",
+          "outcome": "cancelled",
+          "usage_rows": 0,
+          "positive_input_sum": 0,
+          "positive_output_sum": 0,
+          "positive_total_sum": 0,
+          "unknown_input_rows": 0,
+          "missing_artifacts": 4
+        }
+      ],
+      "selected_sources": [
+        {
+          "attempt_id": "01M590RHXXN6XG1JCN10BR9MRP",
+          "turn_id": "01c9c6d3-8427-47e8-b516-6a6aef945331",
+          "content_id": "sha256:331029c9e349945cceb0ee27c0e757755ca0026c8158d025c0d10ae39e181c69"
+        }
+      ],
+      "human_rescue": "unknown",
+      "interpretation": "Runtime attempt outcomes do not independently establish task acceptance or rescue."
+    },
+    {
+      "task_id": "RTH-T-0002",
+      "state": "done",
+      "coverage": "linked",
+      "attempts": [
+        {
+          "attempt_id": "01M590VXKZTRRQZPSS9EBN47PW",
+          "outcome": "succeeded",
+          "usage_rows": 0,
+          "positive_input_sum": 0,
+          "positive_output_sum": 0,
+          "positive_total_sum": 0,
+          "unknown_input_rows": 0,
+          "missing_artifacts": 4
+        },
+        {
+          "attempt_id": "01M5918FWFSVPPJ2W64SFM04DW",
+          "outcome": "succeeded",
+          "usage_rows": 61,
+          "positive_input_sum": 60,
+          "positive_output_sum": 4579,
+          "positive_total_sum": 4639,
+          "unknown_input_rows": 38,
+          "missing_artifacts": 4
+        },
+        {
+          "attempt_id": "01M591N5BKF2KB2EMS87VZ49RG",
+          "outcome": "succeeded",
+          "usage_rows": 0,
+          "positive_input_sum": 0,
+          "positive_output_sum": 0,
+          "positive_total_sum": 0,
+          "unknown_input_rows": 0,
+          "missing_artifacts": 4
+        },
+        {
+          "attempt_id": "01M592R1FZ6R6N8YGC7RT8T3XW",
+          "outcome": "succeeded",
+          "usage_rows": 74,
+          "positive_input_sum": 70,
+          "positive_output_sum": 7094,
+          "positive_total_sum": 7164,
+          "unknown_input_rows": 48,
+          "missing_artifacts": 4
+        },
+        {
+          "attempt_id": "01M592XX3P9CYA6WH0KFAMBKJ9",
+          "outcome": "succeeded",
+          "usage_rows": 0,
+          "positive_input_sum": 0,
+          "positive_output_sum": 0,
+          "positive_total_sum": 0,
+          "unknown_input_rows": 0,
+          "missing_artifacts": 4
+        },
+        {
+          "attempt_id": "01M593282PWB5F6MBDKY4X6TT6",
+          "outcome": "succeeded",
+          "usage_rows": 89,
+          "positive_input_sum": 86,
+          "positive_output_sum": 6979,
+          "positive_total_sum": 7065,
+          "unknown_input_rows": 56,
+          "missing_artifacts": 4
+        },
+        {
+          "attempt_id": "01M593PETWGDCNAY22MB1QFAYV",
+          "outcome": "succeeded",
+          "usage_rows": 0,
+          "positive_input_sum": 0,
+          "positive_output_sum": 0,
+          "positive_total_sum": 0,
+          "unknown_input_rows": 0,
+          "missing_artifacts": 4
+        }
+      ],
+      "selected_sources": [
+        {
+          "attempt_id": "01M5918FWFSVPPJ2W64SFM04DW",
+          "turn_id": "0b3899bc-90cb-4341-a192-e6da8e436c4c",
+          "content_id": "sha256:c303cf86cdebce1f9d652be95cc554524f112afd69dadb42f541095757f0909c"
+        }
+      ],
+      "human_rescue": "unknown",
+      "interpretation": "Runtime attempt outcomes do not independently establish task acceptance or rescue."
+    },
+    {
+      "task_id": "RTH-T-0003",
+      "state": "done",
+      "coverage": "linked",
+      "attempts": [
+        {
+          "attempt_id": "01M591C3M71GNZQ8EJ2BQPT6Z4",
+          "outcome": "succeeded",
+          "usage_rows": 0,
+          "positive_input_sum": 0,
+          "positive_output_sum": 0,
+          "positive_total_sum": 0,
+          "unknown_input_rows": 0,
+          "missing_artifacts": 4
+        },
+        {
+          "attempt_id": "01M592V2WVWZDPVXE52F1N91X2",
+          "outcome": "succeeded",
+          "usage_rows": 60,
+          "positive_input_sum": 52,
+          "positive_output_sum": 4132,
+          "positive_total_sum": 4184,
+          "unknown_input_rows": 41,
+          "missing_artifacts": 4
+        },
+        {
+          "attempt_id": "01M593563BHAZV6BANQM26K00M",
+          "outcome": "early_exit",
+          "usage_rows": 0,
+          "positive_input_sum": 0,
+          "positive_output_sum": 0,
+          "positive_total_sum": 0,
+          "unknown_input_rows": 0,
+          "missing_artifacts": 4
+        }
+      ],
+      "selected_sources": [
+        {
+          "attempt_id": "01M592V2WVWZDPVXE52F1N91X2",
+          "turn_id": "01aaf319-3219-407f-b1b4-f29d41f11340",
+          "content_id": "sha256:da61026751db67e30e16ee3eeef551bac0419300e415d28c01fcdedfaa1ff83e"
+        }
+      ],
+      "human_rescue": "unknown",
+      "interpretation": "Runtime attempt outcomes do not independently establish task acceptance or rescue."
+    },
+    {
+      "task_id": "RTH-T-0004",
+      "state": "done",
+      "coverage": "linked",
+      "attempts": [
+        {
+          "attempt_id": "01M593TBP33T0V37ESGM60WVGB",
+          "outcome": "succeeded",
+          "usage_rows": 0,
+          "positive_input_sum": 0,
+          "positive_output_sum": 0,
+          "positive_total_sum": 0,
+          "unknown_input_rows": 0,
+          "missing_artifacts": 4
+        },
+        {
+          "attempt_id": "01M5942TYB27VF9ZG7G6R7623D",
+          "outcome": "succeeded",
+          "usage_rows": 81,
+          "positive_input_sum": 78,
+          "positive_output_sum": 7561,
+          "positive_total_sum": 7639,
+          "unknown_input_rows": 51,
+          "missing_artifacts": 4
+        },
+        {
+          "attempt_id": "01M594J4A8VJ7527F87RCP4WJA",
+          "outcome": "succeeded",
+          "usage_rows": 0,
+          "positive_input_sum": 0,
+          "positive_output_sum": 0,
+          "positive_total_sum": 0,
+          "unknown_input_rows": 0,
+          "missing_artifacts": 4
+        },
+        {
+          "attempt_id": "01M594RDY2CATVAG6T699K7YRR",
+          "outcome": "blocked",
+          "usage_rows": 68,
+          "positive_input_sum": 72,
+          "positive_output_sum": 4305,
+          "positive_total_sum": 4377,
+          "unknown_input_rows": 41,
+          "missing_artifacts": 4
+        },
+        {
+          "attempt_id": "01M5A173H839PZNZ4QMK9D9V0Z",
+          "outcome": "blocked",
+          "usage_rows": 123,
+          "positive_input_sum": 88,
+          "positive_output_sum": 5867,
+          "positive_total_sum": 5955,
+          "unknown_input_rows": 89,
+          "missing_artifacts": 4
+        },
+        {
+          "attempt_id": "01M5A2Z5N5WJQ5TYMQY1XASZ1C",
+          "outcome": "succeeded",
+          "usage_rows": 47,
+          "positive_input_sum": 44,
+          "positive_output_sum": 4320,
+          "positive_total_sum": 4364,
+          "unknown_input_rows": 30,
+          "missing_artifacts": 4
+        },
+        {
+          "attempt_id": "01M5A3ARF57F11MJQYHZ07235D",
+          "outcome": "succeeded",
+          "usage_rows": 0,
+          "positive_input_sum": 0,
+          "positive_output_sum": 0,
+          "positive_total_sum": 0,
+          "unknown_input_rows": 0,
+          "missing_artifacts": 4
+        },
+        {
+          "attempt_id": "01M5A3GDFH06X3862J0XT911X4",
+          "outcome": "succeeded",
+          "usage_rows": 48,
+          "positive_input_sum": 46,
+          "positive_output_sum": 3865,
+          "positive_total_sum": 3911,
+          "unknown_input_rows": 31,
+          "missing_artifacts": 4
+        },
+        {
+          "attempt_id": "01M5A3RCC5PYB39WYE66DWW8K3",
+          "outcome": "succeeded",
+          "usage_rows": 0,
+          "positive_input_sum": 0,
+          "positive_output_sum": 0,
+          "positive_total_sum": 0,
+          "unknown_input_rows": 0,
+          "missing_artifacts": 4
+        },
+        {
+          "attempt_id": "01M5A3XCSCECPJFBNB3BKTXKJG",
+          "outcome": "succeeded",
+          "usage_rows": 61,
+          "positive_input_sum": 64,
+          "positive_output_sum": 4578,
+          "positive_total_sum": 4642,
+          "unknown_input_rows": 38,
+          "missing_artifacts": 4
+        },
+        {
+          "attempt_id": "01M5A464Y2DANXAR9WDGC5FD7H",
+          "outcome": "succeeded",
+          "usage_rows": 0,
+          "positive_input_sum": 0,
+          "positive_output_sum": 0,
+          "positive_total_sum": 0,
+          "unknown_input_rows": 0,
+          "missing_artifacts": 4
+        },
+        {
+          "attempt_id": "01M5A47XDHZQB3CHEWR5FJWW8D",
+          "outcome": "succeeded",
+          "usage_rows": 62,
+          "positive_input_sum": 44,
+          "positive_output_sum": 3409,
+          "positive_total_sum": 3453,
+          "unknown_input_rows": 44,
+          "missing_artifacts": 4
+        },
+        {
+          "attempt_id": "01M5A49YXKNQRG29AF3S8XVGVK",
+          "outcome": "succeeded",
+          "usage_rows": 0,
+          "positive_input_sum": 0,
+          "positive_output_sum": 0,
+          "positive_total_sum": 0,
+          "unknown_input_rows": 0,
+          "missing_artifacts": 4
+        },
+        {
+          "attempt_id": "01M5A4CFW5AJG5T84NDW4X0CJN",
+          "outcome": "succeeded",
+          "usage_rows": 82,
+          "positive_input_sum": 44,
+          "positive_output_sum": 4600,
+          "positive_total_sum": 4644,
+          "unknown_input_rows": 64,
+          "missing_artifacts": 4
+        },
+        {
+          "attempt_id": "01M5A4EFNT24VV9VTDGVVN729E",
+          "outcome": "succeeded",
+          "usage_rows": 0,
+          "positive_input_sum": 0,
+          "positive_output_sum": 0,
+          "positive_total_sum": 0,
+          "unknown_input_rows": 0,
+          "missing_artifacts": 4
+        },
+        {
+          "attempt_id": "01M5A4HEGJ7GAG8RC2JX9ZSCSR",
+          "outcome": "failed",
+          "usage_rows": 38,
+          "positive_input_sum": 32,
+          "positive_output_sum": 2363,
+          "positive_total_sum": 2395,
+          "unknown_input_rows": 26,
+          "missing_artifacts": 4
+        }
+      ],
+      "selected_sources": [
+        {
+          "attempt_id": "01M5942TYB27VF9ZG7G6R7623D",
+          "turn_id": "0af374ab-852d-437f-ace4-99159c0f2b0c",
+          "content_id": "sha256:7cb31c240ed579249281d93041ec2db881a4bf164f643566ed97f0113c42a0b4"
+        }
+      ],
+      "human_rescue": "unknown",
+      "interpretation": "Runtime attempt outcomes do not independently establish task acceptance or rescue."
+    },
+    {
+      "task_id": "RTH-T-0005",
+      "state": "done",
+      "coverage": "linked",
+      "attempts": [
+        {
+          "attempt_id": "01M5945DKECZFP938YEZX1AMDR",
+          "outcome": "succeeded",
+          "usage_rows": 0,
+          "positive_input_sum": 0,
+          "positive_output_sum": 0,
+          "positive_total_sum": 0,
+          "unknown_input_rows": 0,
+          "missing_artifacts": 4
+        },
+        {
+          "attempt_id": "01M594ZPE7CAWC203W7TYZ0HWF",
+          "outcome": "succeeded",
+          "usage_rows": 61,
+          "positive_input_sum": 68,
+          "positive_output_sum": 5081,
+          "positive_total_sum": 5149,
+          "unknown_input_rows": 35,
+          "missing_artifacts": 4
+        }
+      ],
+      "selected_sources": [
+        {
+          "attempt_id": "01M594ZPE7CAWC203W7TYZ0HWF",
+          "turn_id": "02ed0e12-96d1-4bcd-bc03-c41f90ad4615",
+          "content_id": "sha256:2244ad2844ada6adb88c531ec7b4f20b6ff26667a7f1d05640559b09df62ff0b"
+        }
+      ],
+      "human_rescue": "unknown",
+      "interpretation": "Runtime attempt outcomes do not independently establish task acceptance or rescue."
+    },
+    {
+      "task_id": "RTH-T-0006",
+      "state": "done",
+      "coverage": "linked",
+      "attempts": [
+        {
+          "attempt_id": "01M5952V75SJXNZP00S69SFW51",
+          "outcome": "succeeded",
+          "usage_rows": 0,
+          "positive_input_sum": 0,
+          "positive_output_sum": 0,
+          "positive_total_sum": 0,
+          "unknown_input_rows": 0,
+          "missing_artifacts": 4
+        },
+        {
+          "attempt_id": "01M595A1CYBGJJ3HPNZNYSBAZC",
+          "outcome": "succeeded",
+          "usage_rows": 85,
+          "positive_input_sum": 84,
+          "positive_output_sum": 5744,
+          "positive_total_sum": 5828,
+          "unknown_input_rows": 53,
+          "missing_artifacts": 4
+        },
+        {
+          "attempt_id": "01M595BTYRHKEJQPZZVMMGAME3",
+          "outcome": "succeeded",
+          "usage_rows": 0,
+          "positive_input_sum": 0,
+          "positive_output_sum": 0,
+          "positive_total_sum": 0,
+          "unknown_input_rows": 0,
+          "missing_artifacts": 4
+        },
+        {
+          "attempt_id": "01M595RVY5YSMTBX2X0D5V8EER",
+          "outcome": "succeeded",
+          "usage_rows": 185,
+          "positive_input_sum": 158,
+          "positive_output_sum": 11286,
+          "positive_total_sum": 11444,
+          "unknown_input_rows": 123,
+          "missing_artifacts": 4
+        },
+        {
+          "attempt_id": "01M595W4YVSGF449Z24R6R9CXZ",
+          "outcome": "succeeded",
+          "usage_rows": 0,
+          "positive_input_sum": 0,
+          "positive_output_sum": 0,
+          "positive_total_sum": 0,
+          "unknown_input_rows": 0,
+          "missing_artifacts": 4
+        },
+        {
+          "attempt_id": "01M5964HXFP9WG2AX663RWM32M",
+          "outcome": "blocked",
+          "usage_rows": 60,
+          "positive_input_sum": 44,
+          "positive_output_sum": 3594,
+          "positive_total_sum": 3638,
+          "unknown_input_rows": 42,
+          "missing_artifacts": 4
+        }
+      ],
+      "selected_sources": [
+        {
+          "attempt_id": "01M595A1CYBGJJ3HPNZNYSBAZC",
+          "turn_id": "094b4f41-676e-4aa5-a165-e22a00dc62f2",
+          "content_id": "sha256:ca65e21d752e786135a750d3a2822e7e528b9ad7ef1c9fb6901dee06305be7f7"
+        }
+      ],
+      "human_rescue": "unknown",
+      "interpretation": "Runtime attempt outcomes do not independently establish task acceptance or rescue."
+    },
+    {
+      "task_id": "RTH-T-0007",
+      "state": "done",
+      "coverage": "linked",
+      "attempts": [
+        {
+          "attempt_id": "01M591ZFR3CPKE3BB4PKE9AXKD",
+          "outcome": "cancelled",
+          "usage_rows": 0,
+          "positive_input_sum": 0,
+          "positive_output_sum": 0,
+          "positive_total_sum": 0,
+          "unknown_input_rows": 0,
+          "missing_artifacts": 4
+        }
+      ],
+      "selected_sources": [],
+      "human_rescue": "unknown",
+      "interpretation": "Runtime attempt outcomes do not independently establish task acceptance or rescue."
+    },
+    {
+      "task_id": "RTH-T-0008",
+      "state": "done",
+      "coverage": "missing",
+      "attempts": [],
+      "selected_sources": [],
+      "human_rescue": "unknown",
+      "interpretation": "Runtime attempt outcomes do not independently establish task acceptance or rescue."
+    },
+    {
+      "task_id": "WML-T-0001",
+      "state": "done",
+      "coverage": "missing",
+      "attempts": [],
+      "selected_sources": [],
+      "human_rescue": "unknown",
+      "interpretation": "Runtime attempt outcomes do not independently establish task acceptance or rescue."
+    },
+    {
+      "task_id": "FIX-T-0001",
+      "state": "ready",
+      "coverage": "missing",
+      "attempts": [],
+      "selected_sources": [],
+      "human_rescue": "unknown",
+      "interpretation": "Runtime attempt outcomes do not independently establish task acceptance or rescue."
+    }
+  ],
+  "report_complete": false,
+  "metric_expectations": {
+    "cohort_tasks": 10,
+    "closed_tasks": 9,
+    "unresolved_tasks": 1,
+    "attempts": 38,
+    "attempts_with_usage": 18
+  }
+}

@@ -1,0 +1,2 @@
+usage-presence-pilot/1
+For each source field independently classify observed numeric zero, observed positive, absent, or malformed. Compare independent source observation to parsed, stored and exported values. Explicit numeric zero must stay zero; absent/malformed stays null. Historical unknown fields stay null. Merge duplicate turn counters by per-field maximum rather than sum; missing fields never overwrite observed fields. Include failed/cancelled/reworked attempts and source-unavailable exclusions. Count every discrepancy; no inferred savings or causal claim.

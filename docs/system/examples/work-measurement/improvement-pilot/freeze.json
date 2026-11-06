@@ -1,0 +1,6 @@
+{
+  "schema": "tusker.work-measurement-pilot-freeze/v1",
+  "frozen_at": "2026-11-06T15:38:47.189522+00:00",
+  "protocol_hash": "sha256:ab7d1a603147dd9ce0b989e9746f8f75ff5288cec8f5e9e3398ea235dbd67b82",
+  "rubric_hash": "sha256:1df657903a12d06a6cd6183a0e0a1b08d077dba86c0fce9de0ee1d1af0112b47"
+}

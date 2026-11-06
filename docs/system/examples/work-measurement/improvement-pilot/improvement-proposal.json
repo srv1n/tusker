@@ -1,0 +1,33 @@
+{
+  "schema": "tusker.feedback-improvement/v1",
+  "groupKey": "managed-usage-field-presence",
+  "topic": "Preserve managed usage field presence",
+  "problem": "Managed integer usage storage and positive-only updates cannot distinguish an explicitly observed zero from absent input; historical zero-default fields are unknown rather than proof of zero cost.",
+  "examples": [
+    "Baseline independent ledger identifies 900 rows with all counters at default zero among 1361 managed turns; these are unknown usage observations, requiring per-field provenance.",
+    "RunTurn and SaveTurn inspected source use integer counters/positive-only updates."
+  ],
+  "uncertainties": "Baseline explicit-project capture reconciles with the immutable independent audit ledger for 10 tasks, 38 attempts and 1361 turns; default project lookup correction is implemented with parent regression validation pending. No fresh outcomes, measured benefit, rescue minutes or monetary savings established.",
+  "expectedImpact": "Future usage exports can distinguish observed zero from missing/malformed fields.",
+  "smallestChange": "WMI-T-0014: per-field provenance through existing usage parser, RunTurn store/readers and measurement export; preserve historical unknowns.",
+  "scope": "Managed provider usage ingestion and measurement fields only.",
+  "qualityGuardrail": "Preserve positive counters, historical unknowns and per-turn maximum dedup; no additional provider execution or private raw exports.",
+  "measurementPlan": "Frozen usage-presence-pilot/1 protocol in docs/system/examples/work-measurement/improvement-pilot; independently reviewed held-out receipts and first >=5 fresh normal tasks with qualifying zero/absence observations.",
+  "singleIssueReason": "Concrete source-backed storage ambiguity affects 900 rows; recurrence across separate subjective notes is not claimed.",
+  "sources": [
+    {
+      "kind": "evaluation",
+      "ref": "docs/system/examples/work-measurement/baseline/ledger.json"
+    },
+    {
+      "kind": "evaluation",
+      "ref": "docs/system/examples/work-measurement/baseline/intervention.json"
+    }
+  ],
+  "review": {
+    "decision": "pending"
+  },
+  "measurement": {
+    "outcome": "not_measured"
+  }
+}

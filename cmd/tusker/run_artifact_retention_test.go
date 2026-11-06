@@ -92,3 +92,46 @@ func TestSettingsRunArtifactPurgeAction(t *testing.T) {
 		t.Fatalf("purge report: %+v", report)
 	}
 }
+
+func TestWorkMeasurementSnapshotRetention(t *testing.T) {
+	state := t.TempDir()
+	store, err := OpenRuntimeStore(state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	now := time.Date(2026, 11, 6, 0, 0, 0, 0, time.UTC)
+	for _, tc := range []struct {
+		name     string
+		terminal bool
+		lease    LeaseState
+		age      time.Duration
+		keep     bool
+	}{
+		{"expired", true, LeaseStateReleased, 8 * 24 * time.Hour, false},
+		{"recent", true, LeaseStateReleased, 6 * 24 * time.Hour, true},
+		{"active", false, LeaseStateRunning, 8 * 24 * time.Hour, true},
+		{"recovery", true, LeaseStateInterrupted, 8 * 24 * time.Hour, true},
+	} {
+		dir := filepath.Join(state, "runs", "project", tc.name)
+		os.MkdirAll(dir, 0700)
+		prompt := filepath.Join(dir, "attempt.prompt.md")
+		path := attemptSnapshotPath(prompt)
+		os.WriteFile(path, []byte("{}"), 0600)
+		ended := now.Add(-tc.age)
+		os.Chtimes(path, ended, ended)
+		if err := store.UpsertRun(RunStatus{ProjectID: "project", RecordID: tc.name, Terminal: tc.terminal, LeaseState: string(tc.lease), PromptPath: prompt, UpdatedAt: ended.Format(time.RFC3339)}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := purgeRunArtifacts(store, now, false); err != nil {
+			t.Fatal(err)
+		}
+		_, err := os.Stat(path)
+		if tc.keep && err != nil {
+			t.Fatalf("protected snapshot %s removed: %v", tc.name, err)
+		}
+		if !tc.keep && !os.IsNotExist(err) {
+			t.Fatalf("expired snapshot %s retained: %v", tc.name, err)
+		}
+	}
+}

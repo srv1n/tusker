@@ -1,0 +1,95 @@
+{
+  "class_counts": {
+    "amended": 3,
+    "compliant": 3,
+    "insufficient": 3,
+    "violating": 3
+  },
+  "confusion": {
+    "fail": {
+      "fail": 3,
+      "pass": 0,
+      "unknown": 0
+    },
+    "pass": {
+      "fail": 0,
+      "pass": 6,
+      "unknown": 0
+    },
+    "unknown": {
+      "fail": 0,
+      "pass": 0,
+      "unknown": 3
+    }
+  },
+  "cost_by_currency": {},
+  "cost_unknown": 12,
+  "coverage": 1.0,
+  "disagreements": [],
+  "evaluator": {
+    "id": "sol-low-independent-review",
+    "rubric_version": "decision-drift/1",
+    "version": "2026-11-06"
+  },
+  "excluded": [],
+  "failure_precision": 1.0,
+  "failures_on_unknown_truth": 0,
+  "false_positives": 0,
+  "misses": 0,
+  "missing_cases": [],
+  "provenance_counts": {
+    "redacted_real": 0,
+    "synthetic": 12
+  },
+  "sample_size": 12,
+  "schema": "tusker.decision-drift-calibration/v1",
+  "splits": {
+    "development": {
+      "cases": 8,
+      "confusion": {
+        "fail": {
+          "fail": 2,
+          "pass": 0,
+          "unknown": 0
+        },
+        "pass": {
+          "fail": 0,
+          "pass": 4,
+          "unknown": 0
+        },
+        "unknown": {
+          "fail": 0,
+          "pass": 0,
+          "unknown": 2
+        }
+      },
+      "valid_judgments": 8
+    },
+    "held_out": {
+      "cases": 4,
+      "confusion": {
+        "fail": {
+          "fail": 1,
+          "pass": 0,
+          "unknown": 0
+        },
+        "pass": {
+          "fail": 0,
+          "pass": 2,
+          "unknown": 0
+        },
+        "unknown": {
+          "fail": 0,
+          "pass": 0,
+          "unknown": 1
+        }
+      },
+      "valid_judgments": 4
+    }
+  },
+  "tokens_observed": 0,
+  "tokens_unknown": 12,
+  "unknown_rate": 0.25,
+  "valid_judgments": 12,
+  "warning": "Tiny authored sample; descriptive counts only, no reliability or automatic acceptance threshold."
+}

@@ -16,6 +16,7 @@ import type {
 } from "@/features/knowledge/types";
 import type { TaskCreateBody, TaskEditBody } from "@/features/product/taskAuthoring";
 import type {
+  WorkMeasurementSummary,
   DaemonStatus,
   ActionResult,
   ConfigResolution,
@@ -28,6 +29,7 @@ import type {
   EvidenceDoc,
   FactoryOperationsProjection,
   FeedbackDoc,
+  FeedbackImprovement,
   GateDetail,
   InterruptResult,
   NeedItem,
@@ -361,6 +363,7 @@ export const api = {
   reviewBatch: (projectId?: string): Promise<ReviewBatch> => real(withProject("/review/batch", projectId)),
 
   // GET /api/runs/:taskId
+  workMeasurement: (taskId: string, projectId: string, offset = 0): Promise<WorkMeasurementSummary> => real(withProject(`/work-measurement/${encodeURIComponent(taskId)}?offset=${offset}&limit=25`, projectId)),
   run: (taskId: string, projectId?: string): Promise<RunDetail> => real(withProject(`/runs/${taskId}`, projectId)),
 
   sayRun: (taskId: string, message: string, idempotencyKey: string, projectId: string): Promise<{ ok: boolean; refused?: boolean; reason?: string }> =>
@@ -438,6 +441,11 @@ export const api = {
 
   addEvidence: (body: Record<string, unknown>, projectId?: string): Promise<ActionResult> =>
     serveOperatorActor().then((actor) => post(withProject("/evidence", projectId), { ...body, actor })),
+
+  improvements: (projectId: string): Promise<FeedbackImprovement[]> =>
+    real(withProject("/feedback?improvements=true", projectId)),
+  updateImprovement: (proposal: FeedbackImprovement, projectId: string): Promise<ActionResult> =>
+    serveOperatorActor().then((actor) => post(withProject("/feedback/improvements", projectId), { id: proposal.id, proposal, actor })),
 
   addFeedback: (body: Record<string, unknown>, projectId?: string): Promise<ActionResult> =>
     post(withProject("/feedback", projectId), body),

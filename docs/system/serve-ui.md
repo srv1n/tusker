@@ -152,3 +152,32 @@ starts the bundled daemon. It does not store task state.
 - `internal/serve/ui/src/lib/api.ts`
 - `internal/serve/ui/src/lib/queries.ts`
 - `apps/mac/TuskerBar/Sources/TuskerBar/RuntimeSupervisor.swift`
+
+
+## Task work evidence
+
+Task contracts and run detail lazily read a project-scoped work-evidence summary
+from `GET /api/work-measurement/<task-id>?project=<registered-project-id>`.
+The endpoint uses the versioned measurement collector and metrics semantics.
+It requires a single task in that project, accepts only `project`, `offset` and
+`limit`, and never selects historical home-directory sessions. It does not
+signal operator activity, dispatch work, update acceptance, or expose a raw
+filesystem download route.
+
+Attempt pages default to 25 and are capped at 50; collection is capped at 200
+attempts and 100 turns per attempt. `collectedAttempts` counts the bounded
+collected set, not a claim of complete historical coverage. Collector limits,
+missing usage, unavailable artifacts and ongoing attempts remain explicit.
+Artifact cards and recorded checks are capped at 100; linked feedback annotations
+at 50. Reaching a cap marks coverage incomplete. Metrics summarize the bounded
+collected cohort before attempt pagination. Historical effective configuration
+is shown only as captured by the attempt, with missing configuration identified.
+
+The compact section connects observed metrics to source references, attempts,
+existing artifact cards and checks. Attempt details load only on selection through
+the existing authorized route. Source paths are display-only references. Expired
+and missing artifacts have no download link. Task feedback keeps its task ID;
+linked corrections retain author, time and source as annotations and never rewrite
+transcripts or acceptance. Existing project/task/run events invalidate these
+reads. Project/task/page keys and an identity check prevent stale navigation
+responses from appearing under another task. Run recovery controls are unchanged.

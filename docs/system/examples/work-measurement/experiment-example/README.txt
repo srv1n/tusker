@@ -1,0 +1,1 @@
+Synthetic arithmetic demonstration only; these values are not Tusker or model performance. No trials were executed. real-run-template.json is intentionally incomplete and rejected until an operator freezes every identity and limit. Offline limits cannot enforce live spending or cancellation. No cached pricing exists in this example, so dollar costs remain unknown.

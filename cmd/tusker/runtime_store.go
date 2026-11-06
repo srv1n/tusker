@@ -504,6 +504,10 @@ type RunTurn struct {
 	CompletedAt     string `json:"completed_at"`
 	LastEventAt     string `json:"last_event_at"`
 	LastError       string `json:"last_error"`
+	// Empty is historical/unknown. Explicit provider zero requires observed.
+	InputTokensSource  string `json:"input_tokens_source,omitempty"`
+	OutputTokensSource string `json:"output_tokens_source,omitempty"`
+	TotalTokensSource  string `json:"total_tokens_source,omitempty"`
 }
 
 type SupervisorDecisionKind string
@@ -1155,6 +1159,9 @@ func (s *RuntimeStore) Migrate() error {
 			input_tokens INTEGER NOT NULL DEFAULT 0,
 			output_tokens INTEGER NOT NULL DEFAULT 0,
 			total_tokens INTEGER NOT NULL DEFAULT 0,
+ input_tokens_source TEXT NOT NULL DEFAULT '',
+ output_tokens_source TEXT NOT NULL DEFAULT '',
+ total_tokens_source TEXT NOT NULL DEFAULT '',
 			started_at TEXT NOT NULL DEFAULT '',
 			completed_at TEXT NOT NULL DEFAULT '',
 			last_event_at TEXT NOT NULL DEFAULT '',
@@ -1712,6 +1719,9 @@ func (s *RuntimeStore) Migrate() error {
 		{"input_tokens", `ALTER TABLE turns ADD COLUMN input_tokens INTEGER NOT NULL DEFAULT 0`},
 		{"output_tokens", `ALTER TABLE turns ADD COLUMN output_tokens INTEGER NOT NULL DEFAULT 0`},
 		{"total_tokens", `ALTER TABLE turns ADD COLUMN total_tokens INTEGER NOT NULL DEFAULT 0`},
+		{"input_tokens_source", `ALTER TABLE turns ADD COLUMN input_tokens_source TEXT NOT NULL DEFAULT ''`},
+		{"output_tokens_source", `ALTER TABLE turns ADD COLUMN output_tokens_source TEXT NOT NULL DEFAULT ''`},
+		{"total_tokens_source", `ALTER TABLE turns ADD COLUMN total_tokens_source TEXT NOT NULL DEFAULT ''`},
 		{"started_at", `ALTER TABLE turns ADD COLUMN started_at TEXT NOT NULL DEFAULT ''`},
 		{"completed_at", `ALTER TABLE turns ADD COLUMN completed_at TEXT NOT NULL DEFAULT ''`},
 		{"last_event_at", `ALTER TABLE turns ADD COLUMN last_event_at TEXT NOT NULL DEFAULT ''`},
@@ -4400,6 +4410,68 @@ func (s *RuntimeStore) FinalizeRunLease(run RunStatus, attempt RunAttempt, owner
 	return true, nil
 }
 
+const tokenUsageObserved = "observed"
+const tokenUsageDerived = "derived"
+
+// Positive legacy counters were captured; zero defaults do not establish presence.
+func normalizeTokenUsageSource(value int, source string) string {
+	if value < 0 {
+		return ""
+	}
+	if source == tokenUsageObserved || source == tokenUsageDerived {
+		return source
+	}
+	if source == "" && value > 0 {
+		return tokenUsageObserved
+	}
+	return ""
+}
+func normalizeRunTurnUsageSources(turn *RunTurn) {
+	turn.InputTokensSource = normalizeTokenUsageSource(turn.InputTokens, turn.InputTokensSource)
+	turn.OutputTokensSource = normalizeTokenUsageSource(turn.OutputTokens, turn.OutputTokensSource)
+	turn.TotalTokensSource = normalizeTokenUsageSource(turn.TotalTokens, turn.TotalTokensSource)
+}
+func mergeTokenUsageCounter(current int, currentSource string, incoming int, incomingSource string) (int, string) {
+	currentSource = normalizeTokenUsageSource(current, currentSource)
+	incomingSource = normalizeTokenUsageSource(incoming, incomingSource)
+	if incomingSource != "" && (incoming > current || incoming == current && (currentSource != tokenUsageObserved || incomingSource == tokenUsageObserved)) {
+		return incoming, incomingSource
+	}
+	return current, currentSource
+}
+
+// A historical store may be measured before its writer next opens it. Missing
+// presence columns are read as unknown; this path never performs a migration.
+func (s *RuntimeStore) turnUsageSourceColumns() (string, error) {
+	rows, err := s.query(`PRAGMA table_info(turns)`)
+	if err != nil {
+		return "", err
+	}
+	defer rows.Close()
+	present := map[string]bool{}
+	for rows.Next() {
+		var cid, notNull, pk int
+		var name, kind string
+		var defaultValue any
+		if err := rows.Scan(&cid, &name, &kind, &notNull, &defaultValue, &pk); err != nil {
+			return "", err
+		}
+		present[name] = true
+	}
+	if err := rows.Err(); err != nil {
+		return "", err
+	}
+	cols := []string{}
+	for _, name := range []string{"input_tokens_source", "output_tokens_source", "total_tokens_source"} {
+		if present[name] {
+			cols = append(cols, name)
+		} else {
+			cols = append(cols, "'' AS "+name)
+		}
+	}
+	return strings.Join(cols, ", "), nil
+}
+
 func (s *RuntimeStore) SaveTurn(turn RunTurn) error {
 	if strings.TrimSpace(turn.TurnID) == "" {
 		return tuskerError(errorInvalidArg, "turn_id is required")
@@ -4415,9 +4487,21 @@ func (s *RuntimeStore) SaveTurn(turn RunTurn) error {
 	if strings.TrimSpace(turn.LastEventAt) == "" {
 		turn.LastEventAt = time.Now().UTC().Format(time.RFC3339)
 	}
+	turn.InputTokensSource = normalizeTokenUsageSource(turn.InputTokens, turn.InputTokensSource)
+	turn.OutputTokensSource = normalizeTokenUsageSource(turn.OutputTokens, turn.OutputTokensSource)
+	turn.TotalTokensSource = normalizeTokenUsageSource(turn.TotalTokens, turn.TotalTokensSource)
+	if turn.InputTokens < 0 {
+		turn.InputTokens = 0
+	}
+	if turn.OutputTokens < 0 {
+		turn.OutputTokens = 0
+	}
+	if turn.TotalTokens < 0 {
+		turn.TotalTokens = 0
+	}
 	_, err := s.exec(`INSERT INTO turns (
-		attempt_id, project_id, record_id, turn_id, turn_index, session_ref, status, input_tokens, output_tokens, total_tokens, started_at, completed_at, last_event_at, last_error
-	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		attempt_id, project_id, record_id, turn_id, turn_index, session_ref, status, input_tokens, output_tokens, total_tokens, input_tokens_source, output_tokens_source, total_tokens_source, started_at, completed_at, last_event_at, last_error
+	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	ON CONFLICT(attempt_id, turn_id) DO UPDATE SET
 		project_id=excluded.project_id,
 		record_id=excluded.record_id,
@@ -4428,9 +4512,12 @@ func (s *RuntimeStore) SaveTurn(turn RunTurn) error {
 			WHEN excluded.status != '' THEN excluded.status
 			ELSE turns.status
 		END,
-		input_tokens=CASE WHEN excluded.input_tokens > 0 THEN excluded.input_tokens ELSE turns.input_tokens END,
-		output_tokens=CASE WHEN excluded.output_tokens > 0 THEN excluded.output_tokens ELSE turns.output_tokens END,
-		total_tokens=CASE WHEN excluded.total_tokens > 0 THEN excluded.total_tokens ELSE turns.total_tokens END,
+		input_tokens=CASE WHEN excluded.input_tokens_source != '' AND excluded.input_tokens >= turns.input_tokens THEN excluded.input_tokens ELSE turns.input_tokens END,
+ input_tokens_source=CASE WHEN excluded.input_tokens_source != '' AND (excluded.input_tokens > turns.input_tokens OR (excluded.input_tokens = turns.input_tokens AND ((turns.input_tokens_source != 'observed' AND NOT (turns.input_tokens_source = '' AND turns.input_tokens > 0)) OR excluded.input_tokens_source = 'observed'))) THEN excluded.input_tokens_source ELSE turns.input_tokens_source END,
+		output_tokens=CASE WHEN excluded.output_tokens_source != '' AND excluded.output_tokens >= turns.output_tokens THEN excluded.output_tokens ELSE turns.output_tokens END,
+ output_tokens_source=CASE WHEN excluded.output_tokens_source != '' AND (excluded.output_tokens > turns.output_tokens OR (excluded.output_tokens = turns.output_tokens AND ((turns.output_tokens_source != 'observed' AND NOT (turns.output_tokens_source = '' AND turns.output_tokens > 0)) OR excluded.output_tokens_source = 'observed'))) THEN excluded.output_tokens_source ELSE turns.output_tokens_source END,
+		total_tokens=CASE WHEN excluded.total_tokens_source != '' AND excluded.total_tokens >= turns.total_tokens THEN excluded.total_tokens ELSE turns.total_tokens END,
+ total_tokens_source=CASE WHEN excluded.total_tokens_source != '' AND (excluded.total_tokens > turns.total_tokens OR (excluded.total_tokens = turns.total_tokens AND ((turns.total_tokens_source != 'observed' AND NOT (turns.total_tokens_source = '' AND turns.total_tokens > 0)) OR excluded.total_tokens_source = 'observed'))) THEN excluded.total_tokens_source ELSE turns.total_tokens_source END,
 		started_at=CASE WHEN excluded.started_at != '' THEN excluded.started_at ELSE turns.started_at END,
 		completed_at=CASE WHEN excluded.completed_at != '' THEN excluded.completed_at ELSE turns.completed_at END,
 		last_event_at=CASE
@@ -4439,7 +4526,7 @@ func (s *RuntimeStore) SaveTurn(turn RunTurn) error {
 			ELSE turns.last_event_at
 		END,
 		last_error=CASE WHEN excluded.last_error != '' THEN excluded.last_error ELSE turns.last_error END`,
-		turn.AttemptID, turn.ProjectID, turn.RecordID, turn.TurnID, turn.TurnIndex, turn.SessionRef, turn.Status, turn.InputTokens, turn.OutputTokens, turn.TotalTokens, turn.StartedAt, turn.CompletedAt, turn.LastEventAt, turn.LastError)
+		turn.AttemptID, turn.ProjectID, turn.RecordID, turn.TurnID, turn.TurnIndex, turn.SessionRef, turn.Status, turn.InputTokens, turn.OutputTokens, turn.TotalTokens, turn.InputTokensSource, turn.OutputTokensSource, turn.TotalTokensSource, turn.StartedAt, turn.CompletedAt, turn.LastEventAt, turn.LastError)
 	return err
 }
 
@@ -4468,7 +4555,11 @@ func (s *RuntimeStore) ListTurnsForRunPage(projectID, recordID string, limit int
 }
 
 func (s *RuntimeStore) listTurnsForRun(projectID, recordID string, limit int) ([]RunTurn, error) {
-	query := `SELECT attempt_id, project_id, record_id, turn_id, turn_index, session_ref, status, input_tokens, output_tokens, total_tokens, started_at, completed_at, last_event_at, last_error
+	sources, err := s.turnUsageSourceColumns()
+	if err != nil {
+		return nil, err
+	}
+	query := `SELECT attempt_id, project_id, record_id, turn_id, turn_index, session_ref, status, input_tokens, output_tokens, total_tokens, ` + sources + `, started_at, completed_at, last_event_at, last_error
 		FROM turns
 		WHERE project_id = ? AND record_id = ?
 		ORDER BY turn_index ASC, started_at ASC, last_event_at ASC, turn_id ASC`
@@ -4485,9 +4576,10 @@ func (s *RuntimeStore) listTurnsForRun(projectID, recordID string, limit int) ([
 	var out []RunTurn
 	for rows.Next() {
 		var turn RunTurn
-		if err := rows.Scan(&turn.AttemptID, &turn.ProjectID, &turn.RecordID, &turn.TurnID, &turn.TurnIndex, &turn.SessionRef, &turn.Status, &turn.InputTokens, &turn.OutputTokens, &turn.TotalTokens, &turn.StartedAt, &turn.CompletedAt, &turn.LastEventAt, &turn.LastError); err != nil {
+		if err := rows.Scan(&turn.AttemptID, &turn.ProjectID, &turn.RecordID, &turn.TurnID, &turn.TurnIndex, &turn.SessionRef, &turn.Status, &turn.InputTokens, &turn.OutputTokens, &turn.TotalTokens, &turn.InputTokensSource, &turn.OutputTokensSource, &turn.TotalTokensSource, &turn.StartedAt, &turn.CompletedAt, &turn.LastEventAt, &turn.LastError); err != nil {
 			return nil, err
 		}
+		normalizeRunTurnUsageSources(&turn)
 		out = append(out, turn)
 	}
 	return out, rows.Err()
@@ -4510,7 +4602,11 @@ func (s *RuntimeStore) ListTurnsForAttemptPage(attemptID string, limit int) ([]R
 }
 
 func (s *RuntimeStore) listTurnsForAttempt(attemptID string, limit int) ([]RunTurn, error) {
-	query := `SELECT attempt_id, project_id, record_id, turn_id, turn_index, session_ref, status, input_tokens, output_tokens, total_tokens, started_at, completed_at, last_event_at, last_error
+	sources, err := s.turnUsageSourceColumns()
+	if err != nil {
+		return nil, err
+	}
+	query := `SELECT attempt_id, project_id, record_id, turn_id, turn_index, session_ref, status, input_tokens, output_tokens, total_tokens, ` + sources + `, started_at, completed_at, last_event_at, last_error
 		FROM turns
 		WHERE attempt_id = ?
 		ORDER BY turn_index ASC, started_at ASC, last_event_at ASC, turn_id ASC`
@@ -4527,9 +4623,10 @@ func (s *RuntimeStore) listTurnsForAttempt(attemptID string, limit int) ([]RunTu
 	var out []RunTurn
 	for rows.Next() {
 		var turn RunTurn
-		if err := rows.Scan(&turn.AttemptID, &turn.ProjectID, &turn.RecordID, &turn.TurnID, &turn.TurnIndex, &turn.SessionRef, &turn.Status, &turn.InputTokens, &turn.OutputTokens, &turn.TotalTokens, &turn.StartedAt, &turn.CompletedAt, &turn.LastEventAt, &turn.LastError); err != nil {
+		if err := rows.Scan(&turn.AttemptID, &turn.ProjectID, &turn.RecordID, &turn.TurnID, &turn.TurnIndex, &turn.SessionRef, &turn.Status, &turn.InputTokens, &turn.OutputTokens, &turn.TotalTokens, &turn.InputTokensSource, &turn.OutputTokensSource, &turn.TotalTokensSource, &turn.StartedAt, &turn.CompletedAt, &turn.LastEventAt, &turn.LastError); err != nil {
 			return nil, err
 		}
+		normalizeRunTurnUsageSources(&turn)
 		out = append(out, turn)
 	}
 	return out, rows.Err()

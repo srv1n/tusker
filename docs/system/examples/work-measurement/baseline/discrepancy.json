@@ -1,0 +1,12 @@
+{
+  "schema": "tusker.work-measurement-audit-discrepancy/v1",
+  "observation": "Initial CLI resolved config project slug tusker rather than the runtime registration UUID; all managed attempts were omitted.",
+  "expected_project_id": "01M0Q4C79K5R8NY8H57AJC2GB5",
+  "actual_project_id": "tusker",
+  "expected_attempts": 38,
+  "actual_attempts": 0,
+  "independent_ledger_changed": false,
+  "diagnostic_report": "identity-mismatch-report.json",
+  "resolution": "explicit_project_uuid_capture_reconciles_all_38_attempts; default_route_fix_pending",
+  "reconciled_report": "report.json"
+}

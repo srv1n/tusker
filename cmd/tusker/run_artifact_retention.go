@@ -126,7 +126,7 @@ func purgeRunArtifacts(store *RuntimeStore, now time.Time, all bool) (runArtifac
 }
 
 func isRunArtifactFile(name string) bool {
-	for _, suffix := range []string{".raw.log", ".events.jsonl", ".prompt.md", ".status.json", ".events.jsonl.seq", ".events.jsonl.lock", ".status.json.wrapper-request.json"} {
+	for _, suffix := range []string{".input-snapshot.json", ".raw.log", ".events.jsonl", ".prompt.md", ".status.json", ".events.jsonl.seq", ".events.jsonl.lock", ".status.json.wrapper-request.json"} {
 		if strings.HasSuffix(name, suffix) {
 			return true
 		}

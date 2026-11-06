@@ -64,6 +64,12 @@ func feedbackCandidatesCmd(args Args) error {
 }
 
 func buildFeedbackCandidates(args Args) ([]feedbackLessonCandidate, error) {
+	if raw, supplied := args["threshold"]; supplied {
+		threshold, err := strconv.Atoi(raw)
+		if err != nil || threshold <= 0 {
+			return nil, tuskerError(errorInvalidArg, "feedback candidates --threshold must be a positive integer: "+raw, withContext(map[string]any{"arg": "--threshold"}))
+		}
+	}
 	threshold := feedbackCandidateThreshold(args)
 	targets, err := feedbackDigestTargets(args)
 	if err != nil {

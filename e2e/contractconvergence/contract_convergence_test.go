@@ -68,7 +68,10 @@ func TestContractConvergence(t *testing.T) {
 		"TestMaterializedSkillProvenanceClassifiesFreshnessAndLocalEdits",
 		"TestSymlinkProvenanceReadsLiveTarget",
 		"TestSkillBundleProvenanceIsPortable",
-		"TestSkillSyncCopyUsesValidatedCanonicalSource",
+		// skill sync was retired; the supported install path owns copy mode,
+		// while setup repair must validate canonical sources before mutation.
+		"TestInstallCommandCopyModeMaterializesRepoSkills",
+		"TestSetupRepairRejectsCanonicalLookalikeWithoutFalseSuccess",
 		"TestSetupDoctorRepairsGeneratedSkillInstallsFromCanonicalSource",
 		"TestSetupDoctorRepairsLocallyModifiedSkillInstall",
 		"TestAsymmetricManagedSkillMetadataBlocksClaimedWaveAndSetupRepairs",

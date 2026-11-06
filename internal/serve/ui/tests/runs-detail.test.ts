@@ -172,7 +172,8 @@ test("runs-detail interrupt confirms, guards double fire, and polls canonical re
   expect(detail).toContain("await confirm({");
   expect(detail).toContain('!runActionLock.tryAcquire("interrupt")');
   expect(detail).toContain("interrupt.mutate(undefined, {");
-  expect(detail).toContain("<TaskRunDetail key={taskId}");
+  // Reset pending actions when either the project or task identity changes.
+  expect(detail).toContain('<TaskRunDetail key={`${projectId}:${taskId}`}');
   expect(detail).toContain('!runActionLock.tryAcquire("redrive")');
   expect(detail).toContain("redrive.mutate(undefined, {");
   // 834e84a4 used local run state; W-0044 makes interrupt presence server declared.

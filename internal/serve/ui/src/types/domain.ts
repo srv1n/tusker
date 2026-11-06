@@ -1714,3 +1714,36 @@ export interface ModelLevelsReport {
   }>;
   private_folders?: string[];
 }
+
+export interface WorkMeasurementSource {
+ project_id: string; task_id?: string; attempt_id?: string; file: string;
+ event_id?: string; turn_id?: string; start_line?: number; end_line?: number;
+ availability: string; reason?: string;
+}
+export interface WorkMeasurementValue { value: number | null; availability: string; reason?: string; sources: WorkMeasurementSource[] }
+export interface WorkMeasurementAttempt {
+ attempt_id: string; parent_attempt_id?: string; outcome: string; provider?: string;
+ session_id?: string; model?: string; effort?: string; started_at?: string; finished_at?: string;
+ configuration: WorkMeasurementSource; sources: WorkMeasurementSource[]; diagnostics: string[];
+ attribution: { state: string; basis: string; confidence: string };
+ usage: { id: string; total_tokens: WorkMeasurementValue; input_tokens: WorkMeasurementValue; output_tokens: WorkMeasurementValue; sources: WorkMeasurementSource[] }[];
+}
+export interface WorkMeasurementSummary {
+ measurement: { schema: string; collector_version: string; captured_at: string; project_id: string; complete: boolean; diagnostics: string[];
+ tasks: { task_id: string; state: string; attempts: WorkMeasurementAttempt[]; diagnostics: string[]; sources: WorkMeasurementSource[] }[] };
+ metrics: { tokens: WorkMeasurementValue; human_turns: WorkMeasurementValue; calendar_seconds: WorkMeasurementValue; active_seconds: WorkMeasurementValue; waiting_seconds: WorkMeasurementValue; api_equivalent_usd: WorkMeasurementValue };
+ offset: number; limit: number; collectedAttempts: number;
+ evidence: EvidenceCard[]; corrections: FeedbackDoc[]; verification: TaskDetail["verification"];
+}
+
+export interface FeedbackImprovement {
+ schema: string; id: string; projectKey: string; groupKey: string; revision: string;
+ topic: string; problem: string; examples: string[]; uncertainties: string;
+ expectedImpact: string; smallestChange: string; scope: string;
+ qualityGuardrail: string; measurementPlan: string; singleIssueReason?: string;
+ sources: Array<{ kind: "note" | "signal" | "evaluation"; ref: string; missing?: boolean }>;
+ review: { decision: "pending" | "accepted" | "rejected" | "deferred"; actor?: string; time?: string; reason?: string };
+ application?: { reference: string; actor: string; time: string };
+ measurement: { outcome: "not_measured" | "improved" | "regressed" | "inconclusive"; report?: string; rubric?: string; cohort?: string };
+ createdBy: string; createdAt: string;
+}
