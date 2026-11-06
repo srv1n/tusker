@@ -104,11 +104,20 @@ formatting, vet, vault validation, release integrity fixtures and the local buil
 Nine dispatch-dependent recovery tests are explicitly dormant while the existing
 production switch disables dispatch; UI/control and process cleanup are tested.
 The GNU-tar release reproducibility check is skipped because that tool is absent.
-The installed app and runtime were not updated.
+The installed app and runtime were not updated. All 23 task checks passed at
+commit `2a318445`; Tusker recorded 13 tasks as done.
+
+The wave summary currently contradicts those task states: its older proof
+projection expects authenticated receipts that the supported `done` path does
+not produce. It reports zero delivered and missing proof; the pilot also retains
+a stale dependency next action. These reporting defects are recorded in
+[completion projection feedback](../../../.tusker/feedback/agents/2026-11-06-codex-done-wave-proof-projection.md).
+The executed check results and task closure records remain separate evidence;
+the wave's delivered count is not a reliable completion summary here.
 
 WMI-T-0013 remains open. Its protocol and rubric are frozen, but the empirical
-pilot still needs an actual application receipt, held-out paired evidence and
-at least five fresh eligible normal tasks. Implementation is not a measured
+pilot has a repository application receipt and still needs held-out paired
+evidence and at least five fresh eligible normal tasks. Implementation is not a measured
 benefit; no savings or causal improvement is claimed. This proposal remains
 accepted rather than implemented until that work is complete. See
 [the pilot protocol](work-measurement-pilot.md).

@@ -2,7 +2,17 @@
   "schema": "tusker.work-measurement-pilot/v1",
   "pilot_id": "usage-presence-2026-11-06",
   "status": "pending_prerequisites",
-  "application": null,
+  "application": {
+    "fix_task": "WMI-T-0014",
+    "commit": "2a318445b17197a57ed2717b1fdae62a19cdb7be",
+    "config_revision": "2a318445b17197a57ed2717b1fdae62a19cdb7be",
+    "proposal_id": "IMP-583aad075045743bc7fddb5c",
+    "applied_at": "2026-11-06T22:24:01+05:30",
+    "source": {
+      "path": "application.json",
+      "sha256": "sha256:6698cb4991fd8289a1b5fa17c4985c0c6380bba48dd1f97c645689cb335006b5"
+    }
+  },
   "held_out": [],
   "fresh_tasks": [],
   "exclusions": [],
@@ -21,7 +31,7 @@
   },
   "result": null,
   "pending": [
-    "Actual fix application commit/configuration and improvement proposal linkage",
+    "Use the candidate in a supported execution path; the installed runtime is unchanged and background dispatch remains intentionally disabled.",
     "Frozen independently reviewed held-out input suite and actual baseline/candidate results",
     "At least five fresh eligible normal post-application tasks and qualifying zero/absence source observations",
     "Independent quality/rescue checks and effect update on the existing improvement record"

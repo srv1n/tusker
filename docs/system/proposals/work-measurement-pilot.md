@@ -18,10 +18,11 @@ decisions_locked: false # set true only when its updates are ready to land
 # Usage presence pilot: frozen protocol, evidence pending
 
 This pilot remains **open**. The baseline selected WMI-T-0014, preservation of
-per-field observed numeric zero versus absent/malformed usage. The fix is implemented and validated locally; this pilot still lacks an
-actual application receipt, held-out paired evidence and at least five fresh
-eligible normal tasks. A recommendation or completed implementation is not an
-application receipt or measured benefit. Zero fresh tasks is incomplete work,
+per-field observed numeric zero versus absent/malformed usage. The fix is implemented and validated locally. A source-bound repository
+application receipt records commit `2a318445`; the installed runtime is unchanged
+and background dispatch remains intentionally disabled. The pilot still lacks
+held-out paired evidence and at least five fresh eligible normal tasks. A code
+application is not a deployment or measured benefit. Zero fresh tasks is incomplete work,
 not a completed inconclusive experiment. No savings are claimed.
 
 The protocol, rubric and exact freeze manifest live at
@@ -56,8 +57,11 @@ observations still leave the measure unsupported.
 
 ## Evidence inventory and import contract
 
-`pilot.json` is a pending inventory, not a trial result. Currently it contains no
-application evidence, held-out pairs or fresh tasks. Supply actual evidence only:
+`pilot.json` remains a pending inventory, not a trial result. Its application
+reference points to `application.json`, which pins the implementation commit,
+local binary and source identities, validation scope, and explicit skips. It
+contains no held-out pairs or fresh tasks. Use the candidate in a supported
+execution path before collecting qualifying normal work. Supply actual evidence only:
 
 - `application`: fix_task, actual commit, config_revision, proposal_id,
   applied_at and a hash-bound source artifact.
@@ -94,6 +98,6 @@ python3 scripts/audit-work-measurement.py --bundle docs/system/examples/work-mea
 Both strict commands must currently fail with explicit missing prerequisites.
 That is the expected preparatory result. Once the real sample exists, recompute
 and review the result, then explicitly update the existing improvement record
-with the actual application/report/effect. This protocol changes no tracker
+with the actual report/effect; its repository application is already recorded. This protocol changes no tracker
 state, launches no provider, daemon or worker, and authorizes no deployment,
 live trial, default change or revert.

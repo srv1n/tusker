@@ -1,11 +1,10 @@
 {
   "schema": "tusker.work-measurement-pilot-readiness/v1",
-  "checked_at": "2026-11-06T15:42:27.007370+00:00",
+  "checked_at": "2026-11-06T16:58:10.205146+00:00",
   "pilot_id": "usage-presence-2026-11-06",
   "ready": false,
   "fresh_tasks": 0,
   "strict_audit_errors": [
-    "missing actual application evidence (commit/config/proposal/source)",
     "missing held-out paired evidence",
     "missing fresh evidence: need at least five eligible normal tasks",
     "missing qualifying zero and absent/malformed observations",
@@ -19,7 +18,8 @@
     "missing evidence-based recommendation",
     "effect disagrees with aligned mismatch counts (pending is not inconclusive)",
     "unsupported causal/monetary claim or missing uncertainty",
-    "existing improvement record not found or duplicated"
+    "improvement effect mismatch",
+    "improvement record lacks pilot/report reference"
   ],
-  "interpretation": "Preparation completed; empirical pilot incomplete. No trials, application, performance or benefit are claimed."
+  "interpretation": "Repository application is recorded with source identities; installed runtime is unchanged. Empirical pilot remains incomplete. No held-out/fresh trials, performance benefit, or savings are claimed."
 }

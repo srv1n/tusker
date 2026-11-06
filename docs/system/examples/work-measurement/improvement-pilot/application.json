@@ -1,0 +1,40 @@
+{
+  "schema": "tusker.work-measurement-application/v1",
+  "fix_task": "WMI-T-0014",
+  "commit": "2a318445b17197a57ed2717b1fdae62a19cdb7be",
+  "config_revision": "2a318445b17197a57ed2717b1fdae62a19cdb7be",
+  "applied_at": "2026-11-06T22:24:01+05:30",
+  "recorded_at": "2026-11-06T16:57:19.065657+00:00",
+  "proposal_id": "IMP-583aad075045743bc7fddb5c",
+  "scope": "Repository implementation and local built CLI only; not a deployment or fresh-task outcome.",
+  "installed_runtime_updated": false,
+  "background_dispatch_enabled": false,
+  "binary": {
+    "path": "dist/tusker",
+    "sha256": "sha256:72ba8b4807ac878d702ae6c8749af0af21c7a53876a06f986c37ce3f9a9208d9"
+  },
+  "source_identities": {
+    "cmd/tusker/runtime_store.go": "sha256:d7296b2793a0f86854d784ded26a0d6203ee6591e0341d3440f094193afa299f",
+    "cmd/tusker/runner_codex_live.go": "sha256:fa051b35bfe5f4c1dd4f40ef0848e6d8c476d18552e9c5a17a4a9bb8aff71683",
+    "cmd/tusker/runner_claude_live.go": "sha256:d46c4930bde8e710b8dd1ba40333d1d40f9fdee34416ccf1b5d86159ff3728c4",
+    "cmd/tusker/runner_codex_exec_events.go": "sha256:e32652620c10cac95a2c721d15b7ab3ed3464cb711316f8a44a8bcc0b4b53e92",
+    "cmd/tusker/runner_codex_exec_ingest.go": "sha256:5a2c4612d3d0e42654d2aa9448449d594c5c0d8902b0abfbb514afcaf0998253",
+    "cmd/tusker/work_measurement_collect.go": "sha256:f095701f186946da1857250885ff592a313c5828125787cb7c81d551d5f6fa45"
+  },
+  "verification": {
+    "mode": "Completed in stages after integration failures were repaired; affected checks rerun after the final validator change.",
+    "ui_tests": 386,
+    "python_tests": 29,
+    "core_go_and_internal_packages": "passed",
+    "repaired_end_to_end_suites": "passed",
+    "focused_final_validator_regressions": "passed",
+    "format_vet_vault_validation_release_integrity_and_build": "passed",
+    "tusker_done_tasks": 13,
+    "tusker_done_check_rows": 23,
+    "explicit_skips": [
+      "Nine background-dispatch recovery cases: production dispatch intentionally disabled; active UI/control/cleanup checks pass.",
+      "Release reproducibility: GNU tar/gtar unavailable."
+    ]
+  },
+  "measured_effect": "not_measured"
+}
