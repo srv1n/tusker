@@ -83,6 +83,15 @@ states, and commands exact. Run `tusker check --fix` after a system page changes
 | `make validate` | Check tracker and document state. |
 | `make skill-doctor` | Check project skills. |
 | `make check` | Run the full local gate. |
+| `make clean` | Remove local build outputs, dependencies, obsolete pnpm, and codebase ZIP exports. |
+
+Run `make clean` after development to reclaim disk space; `make -n clean` previews
+the commands. It preserves tracked UI assets, Git history, task records, and
+installed applications. Stop builds and checkout-local processes before cleaning.
+`make build` restores frontend dependencies and builds the CLI; `make mac-app`
+also rebuilds the macOS app. These require Bun, Go, and (for the app) Swift to
+remain installed. Deleted ZIP exports are snapshots: `make codebasezip` creates
+a new snapshot of the current source, not the old exports.
 
 ## Platforms
 

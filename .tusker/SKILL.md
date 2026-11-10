@@ -17,8 +17,8 @@ canonical_files:
   - "knowledge/domains/*/INDEX.md"
   - "knowledge/domains/*/CANON.md"
 created_at: "2026-09-05T08:36:27Z"
-updated_at: "2026-10-05T05:29:59Z"
-state_rev: "sha256:f9df1c5515d3c0b6bab88ac031645258974dc9c9979fdee3256ee80225537523"
+updated_at: "2026-10-27T03:40:34Z"
+state_rev: "sha256:a1b55a37b7595b938b7a8ea8f63e2597f6ae2c5d2ac753d9d9c8086c425cd792"
 ---
 
 # Project Knowledge Skill
@@ -38,7 +38,7 @@ This is the project knowledge skill for this repository. Use it after the Tusker
 
 ## First Action
 
-Task agents must run `tusker packet <TASK-ID> --for agent`, then read only the routed domains from that packet unless the task contract names a narrower file.
+Task agents must run `tusker show <TASK-ID> --packet agent`, then read only the routed domains from that packet unless the task contract names a narrower file.
 
 ## Routing Algorithm
 
@@ -63,9 +63,9 @@ Task agents must run `tusker packet <TASK-ID> --for agent`, then read only the r
 ## Updating Canon
 
 - Project canon lives in `docs/system/` (chapters, `proposals/`, `decisions/`, and `domains/<domain>/`). Update the narrowest owning doc when durable truth changes.
-- Find and open canon with `tusker docs find <query>` and `tusker docs read <subject>`; create new docs, proposals, or decisions with `tusker docs new` instead of hand-writing files.
-- Run `tusker docs check` after editing canon.
-- Legacy `knowledge/domains/<domain>/CANON.md` records remain compatibility pointers; run `tusker validate --json` after changing them.
+- Find and open canon with `tusker list docs --grep <query>` and `tusker show <subject>`; create new docs, proposals, or decisions with `tusker new doc` instead of hand-writing files.
+- Run `tusker check --only docs` after editing canon.
+- Legacy `knowledge/domains/<domain>/CANON.md` records remain compatibility pointers; run `tusker check --only validate --json` after changing them.
 - Do not put proof logs, task history, attempts, event streams, generated packets, or raw terminal output in canon.
 
 ## Forbidden Source Truth
@@ -77,6 +77,6 @@ Task agents must run `tusker packet <TASK-ID> --for agent`, then read only the r
 
 ## Validation
 
-- `tusker skill doctor --strict --json` checks project skill routes and package hygiene.
-- `tusker docs check` checks canon front matter, links, and placement under `docs/system/`.
-- `tusker validate --json` checks domain layout and task-domain coverage.
+- `tusker check --only skills --strict --json` checks project skill routes and package hygiene.
+- `tusker check --only docs` checks canon front matter, links, and placement under `docs/system/`.
+- `tusker check --only validate --json` checks domain layout and task-domain coverage.

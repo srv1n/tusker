@@ -24,6 +24,11 @@ DEMO_CLI ?= tusker
 
 .DEFAULT_GOAL := help
 
+.PHONY: clean
+clean: ## Remove local build outputs, dependencies, obsolete pnpm, and codebase ZIP exports
+	rm -rf -- internal/serve/ui/node_modules apps/mac/TuskerBar/.build .tools/pnpm
+	rm -f -- tusker cmd/tusker/tusker dist/tusker artifacts/tusker-codebase-*.zip
+
 .NOTPARALLEL: check-unlocked ui-check-unlocked
 .PHONY: help build build-go build-go-unlocked require-macos mac-app mac-install mac-preview-install mac-uninstall mac-open mac-preview ui-install ui-test ui-build ui-check ui-check-unlocked fmt fmt-check test test-unlocked test-fast test-fast-unlocked vet vet-unlocked validate validate-unlocked check check-unlocked check-fast check-fast-unlocked release-test skill-doctor install install-cli install-bin install-user install-repo sync-repo-contract setup-demo demo demo-acceptance release-artifacts tag-release codebasezip codebase zip
 
