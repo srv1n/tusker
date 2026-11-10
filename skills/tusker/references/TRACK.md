@@ -36,8 +36,8 @@ tusker done --since <ref> --by <agent>
 
 `done` runs each distinct check once at HEAD with your environment. All pass:
 the task closes. A failure prints the tail and the log path; fix, commit, and
-rerun. Uncommitted changes in owned paths are refused, and a run during which
-HEAD or owned paths change records nothing. Unrelated writers are allowed.
+rerun. Only the task's owned paths must be committed; a run during which they
+change records nothing. Other lanes' uncommitted files and commits never block.
 Reuse a central gate with `--check-evidence <json>` as described in `RUN.md`. Record results through execution or explicit evidence import; never edit a
 Result cell or status by hand to clear a refusal.
 

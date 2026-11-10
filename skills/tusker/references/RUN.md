@@ -26,7 +26,7 @@ Refusals from `start` and `done`, and what to do:
 | `overlaps <ID>, owned by <owner>` | Pick another task or coordinate with that owner |
 | `uncommitted changes in owned paths; commit first` | Commit, then rerun |
 | `checks failed` | Read the tail and `.tusker/scratch/<ID>/check-N.log`; fix, commit, rerun |
-| `HEAD or owned paths changed while checks ran` | Commit the affected work and rerun; unrelated writers are allowed |
+| `owned paths changed while checks ran` | Commit the affected work and rerun; other lanes' files and commits never block |
 
 ## Reuse a central gate
 
@@ -34,7 +34,8 @@ For checks already passed at the current full HEAD, use `tusker done <IDs>
 --by <actor> --check-evidence <json-file>`. The caller attests that each exact
 command ran against that commit. Tusker checks the commit, exit status and
 readable nonempty log, then records the actor, log path and SHA-256 in the
-verification ledger. Source outside the vault must be clean when importing.
+verification ledger. The task's owned paths must be committed; other lanes' uncommitted files
+outside them do not block the import.
 This is an attributed report, not independent execution or log authentication.
 
 ```json

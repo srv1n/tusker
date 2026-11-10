@@ -143,39 +143,36 @@ func thinDoneOneWithChecks(vault, id, actor string, shared map[string]thinCheck)
 			return "", fmt.Errorf("depends on %s, which is not done", edge.ID)
 		}
 	}
+	// Only the task's own owned paths must be committed. Other lanes'
+	// uncommitted files and commits never block a close; a task with no
+	// owned_paths is closed on its checks alone.
 	repo := v7RepoRoot(vault)
 	owned := normalizeList(task.Data["owned_paths"])
-	if dirty := thinDirty(repo, vault, owned); dirty != "" {
-		return "", fmt.Errorf("uncommitted changes in owned paths; commit first:\n%s", dirty)
+	if len(owned) > 0 {
+		if dirty := thinDirty(repo, vault, owned); dirty != "" {
+			return "", fmt.Errorf("uncommitted changes in owned paths; commit first:\n%s", dirty)
+		}
 	}
 	head, err := gitOutputTrim(repo, "rev-parse", "HEAD")
 	if err != nil || head == "" {
 		return "", fmt.Errorf("cannot resolve committed HEAD: %v", err)
 	}
-	// Share results only on a clean whole checkout; owned paths still govern
-	// whether this task can finish alongside unrelated writers.
-	clean := thinDirty(repo, vault, nil) == ""
 	rows := parseV7VerificationRows(task.Body)
 	timeout := v7VerificationSettingsFor(vault).timeout
-	ran := map[string]thinCheck{}
+	ran := map[string]bool{}
 	var failed []string
 	for i, row := range rows {
 		command, ok := v7VerificationCommand(row.Check)
 		if !ok || command == "" {
 			continue
 		}
-		check, seen := ran[command]
+		ran[command] = true
+		// Identical commands run once per done invocation and HEAD.
+		key := head + "\x00" + command
+		check, seen := shared[key]
 		if !seen {
-			if clean && thinDirty(repo, vault, nil) == "" {
-				check, seen = shared[head+"\x00"+command]
-			}
-			if !seen {
-				check = thinRunCheck(repo, command, timeout)
-			}
-			ran[command] = check
-			if clean && check.exit == 0 && thinDirty(repo, vault, nil) == "" {
-				shared[head+"\x00"+command] = check
-			}
+			check = thinRunCheck(repo, command, timeout)
+			shared[key] = check
 		}
 		if check.exit == 0 {
 			rows[i].Result, rows[i].Notes = "pass", fmt.Sprintf("exit 0 in %s at %s", check.took, shortSHA(head))
@@ -191,8 +188,14 @@ func thinDoneOneWithChecks(vault, id, actor string, shared map[string]thinCheck)
 		rows[i].Result, rows[i].Notes = "fail", fmt.Sprintf("exit %d at %s; log %s", check.exit, shortSHA(head), log)
 		failed = append(failed, fmt.Sprintf("  %s (exit %d) — %s\n%s", command, check.exit, log, thinTail(check.output, 15)))
 	}
-	if after, _ := gitOutputTrim(repo, "rev-parse", "HEAD"); after != head || thinDirty(repo, vault, owned) != "" {
-		return "", fmt.Errorf("HEAD or owned paths changed while checks ran; commit the affected work and rerun")
+	if len(owned) > 0 {
+		changed := thinDirty(repo, vault, owned)
+		if after, _ := gitOutputTrim(repo, "rev-parse", "HEAD"); changed == "" && after != head {
+			changed, _ = gitOutputTrim(repo, append([]string{"diff", "--name-only", head, after, "--"}, owned...)...)
+		}
+		if changed != "" {
+			return "", fmt.Errorf("owned paths changed while checks ran; commit the affected work and rerun:\n%s", changed)
+		}
 	}
 	now := time.Now().UTC().Format(time.RFC3339)
 	_, _, err = mutateV7DocumentLocked(task.AbsolutePath, v7FrontmatterOrder["task"], func(data map[string]any, body string) (map[string]any, string, bool, error) {

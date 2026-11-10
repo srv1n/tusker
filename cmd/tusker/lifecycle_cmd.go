@@ -32,9 +32,6 @@ func doneCmd(args Args) error {
 	if err != nil {
 		return tuskerError(errorInvalidArg, err.Error())
 	}
-	if len(evidence) > 0 && thinDirty(v7RepoRoot(vault), vault, nil) != "" {
-		return tuskerError(errorInvalidArg, "importing check evidence requires a clean source checkout at HEAD; commit source changes first")
-	}
 	return thinDoneWithEvidence(vault, ids, actor, evidence)
 }
 

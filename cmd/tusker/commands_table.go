@@ -110,7 +110,7 @@ func commandRows() []cliCommand {
 			Run:     run0(startCmd), Mutates: true},
 		{Name: "done", Group: "work",
 			Summary: "Run a task's checks; tasks whose checks pass close.",
-			Use:     "Use whenever work is finished and committed, by whoever did it. Identical `command:` checks run once per invocation at clean HEAD; when all exit 0 the task closes as done. --check-evidence <json> imports caller-attested passing checks at full HEAD; see the Tusker RUN reference for its format. A failing check prints its tail and keeps the log under .tusker/scratch/<ID>/. Select by IDs, --wave <W-ID>, or --since <git-ref> (open tasks whose owned paths changed).",
+			Use:     "Use whenever work is finished and committed, by whoever did it. Identical `command:` checks run once per invocation at HEAD; only the task's owned paths must be committed; when all exit 0 the task closes as done. --check-evidence <json> imports caller-attested passing checks at full HEAD; see the Tusker RUN reference for its format. A failing check prints its tail and keeps the log under .tusker/scratch/<ID>/. Select by IDs, --wave <W-ID>, or --since <git-ref> (open tasks whose owned paths changed).",
 			Avoid:   "Not for giving up; use `tusker stop`. A task with an open blocking gate waits for the person named on it.",
 			Usage:   "tusker done <TASK-ID> [<TASK-ID> ...] --by <actor> [--check-evidence <json>]\ntusker done --wave <W-ID> --by <actor>\ntusker done --since <git-ref> --by <actor>",
 			Run:     run0(doneCmd), Mutates: true},

@@ -15,7 +15,8 @@ func TestThinDoneConcurrentWriters(t *testing.T) {
 	}{
 		{"unrelated", "echo log > other-agent.log; mkdir -p .tusker/scratch/peer; echo log > .tusker/scratch/peer/log", false},
 		{"owned", "echo changed >> submitted.txt", true},
-		{"head", "git -c user.name=Test -c user.email=test@example.com commit -q --allow-empty -m peer", true},
+		{"peer commit", "git -c user.name=Test -c user.email=test@example.com commit -q --allow-empty -m peer", false},
+		{"owned commit", "echo changed >> submitted.txt && git add submitted.txt && git -c user.name=Test -c user.email=test@example.com commit -q -m owned", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			vault, _, _ := adoptFixture(t, "APP-T-0001", nil)
@@ -104,12 +105,8 @@ func TestThinDoneImportsAttributedEvidence(t *testing.T) {
 	if err := writeText(filepath.Join(repo, "peer.txt"), "dirty"); err != nil {
 		t.Fatal(err)
 	}
-	if err := doneCmd(Args{"vault": vault, "_pos": "APP-T-0001", "by": "agent:gate-owner", "check-evidence": receipt}); err == nil || !strings.Contains(err.Error(), "clean source checkout") {
-		t.Fatalf("dirty evidence import: %v", err)
-	}
-	if err := os.Remove(filepath.Join(repo, "peer.txt")); err != nil {
-		t.Fatal(err)
-	}
+	// peer.txt is another lane's uncommitted file outside this task's owned
+	// paths; it must not block the import.
 	if err := doneCmd(Args{"vault": vault, "_pos": "APP-T-0001", "by": "agent:gate-owner", "check-evidence": receipt}); err != nil {
 		t.Fatal(err)
 	}
