@@ -1,0 +1,122 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; }
+    .cap { position: absolute; left: 0; right: 0; bottom: 84px; text-align: center; opacity: 0;
+      font-family: Inter, sans-serif; font-size: 32px; font-weight: 450; color: #57606A; letter-spacing: -0.005em; }
+  </style>
+  <div id="root" data-composition-id="captions" data-width="1920" data-height="1080">
+    <div class="cap" id="cap-s1-0">Coding agents write good code.</div>
+    <div class="cap" id="cap-s1-1">They also make decisions you didn't ask for.</div>
+    <div class="cap" id="cap-s1-2">The problem usually isn't code quality.</div>
+    <div class="cap" id="cap-s1-3">It's intent.</div>
+    <div class="cap" id="cap-s2-0">Tusker is a task tracker for coding agents.</div>
+    <div class="cap" id="cap-s2-1">It lives in your Git repo.</div>
+    <div class="cap" id="cap-s3-0">You start with a spec.</div>
+    <div class="cap" id="cap-s3-1">You and a planning agent break it into tasks.</div>
+    <div class="cap" id="cap-s3-2">Each task says what done looks like,</div>
+    <div class="cap" id="cap-s3-3">and which commands prove it.</div>
+    <div class="cap" id="cap-s4-0">Tasks group into waves.</div>
+    <div class="cap" id="cap-s4-1">A wave is a small dependency graph,</div>
+    <div class="cap" id="cap-s4-2">so independent tasks can run in parallel.</div>
+    <div class="cap" id="cap-s5-0">A coding agent, like Claude Code or Codex,</div>
+    <div class="cap" id="cap-s5-1">picks up a task, does the work, and commits.</div>
+    <div class="cap" id="cap-s6-0">Then tusker done runs the task's checks.</div>
+    <div class="cap" id="cap-s6-1">If they pass, the task closes.</div>
+    <div class="cap" id="cap-s6-2">If they fail, the agent gets the output and tries again.</div>
+    <div class="cap" id="cap-s7-0">A person steps in only where an agent can't:</div>
+    <div class="cap" id="cap-s7-1">credentials, OAuth access, payment,</div>
+    <div class="cap" id="cap-s7-2">or something destructive outside the repo.</div>
+    <div class="cap" id="cap-s7-3">Tusker calls that a gate.</div>
+    <div class="cap" id="cap-s8-0">Everything is plain Markdown in the repo.</div>
+    <div class="cap" id="cap-s8-1">Specs, tasks and decisions are reviewable in a pull request,</div>
+    <div class="cap" id="cap-s8-2">and readable by the next agent.</div>
+    <div class="cap" id="cap-s9-0">Tusker is early.</div>
+    <div class="cap" id="cap-s9-1">Try it on one repo, and tell us what breaks.</div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#cap-s1-0", {opacity: 0}, {opacity: 1, duration: 0.2, ease: "power1.out"}, 0.8);
+    tl.to("#cap-s1-0", {opacity: 0, duration: 0.15, ease: "power1.in"}, 2.78);
+    tl.set("#cap-s1-0", {opacity: 0, visibility: "hidden"}, 2.93);
+    tl.fromTo("#cap-s1-1", {opacity: 0}, {opacity: 1, duration: 0.2, ease: "power1.out"}, 3.08);
+    tl.to("#cap-s1-1", {opacity: 0, duration: 0.15, ease: "power1.in"}, 5.25);
+    tl.set("#cap-s1-1", {opacity: 0, visibility: "hidden"}, 5.4);
+    tl.fromTo("#cap-s1-2", {opacity: 0}, {opacity: 1, duration: 0.2, ease: "power1.out"}, 5.55);
+    tl.to("#cap-s1-2", {opacity: 0, duration: 0.15, ease: "power1.in"}, 7.78);
+    tl.set("#cap-s1-2", {opacity: 0, visibility: "hidden"}, 7.93);
+    tl.fromTo("#cap-s1-3", {opacity: 0}, {opacity: 1, duration: 0.2, ease: "power1.out"}, 8.08);
+    tl.to("#cap-s1-3", {opacity: 0, duration: 0.15, ease: "power1.in"}, 9.04);
+    tl.set("#cap-s1-3", {opacity: 0, visibility: "hidden"}, 9.19);
+    tl.fromTo("#cap-s2-0", {opacity: 0}, {opacity: 1, duration: 0.2, ease: "power1.out"}, 10.14);
+    tl.to("#cap-s2-0", {opacity: 0, duration: 0.15, ease: "power1.in"}, 12.71);
+    tl.set("#cap-s2-0", {opacity: 0, visibility: "hidden"}, 12.86);
+    tl.fromTo("#cap-s2-1", {opacity: 0}, {opacity: 1, duration: 0.2, ease: "power1.out"}, 13.01);
+    tl.to("#cap-s2-1", {opacity: 0, duration: 0.15, ease: "power1.in"}, 14.61);
+    tl.set("#cap-s2-1", {opacity: 0, visibility: "hidden"}, 14.76);
+    tl.fromTo("#cap-s3-0", {opacity: 0}, {opacity: 1, duration: 0.2, ease: "power1.out"}, 15.71);
+    tl.to("#cap-s3-0", {opacity: 0, duration: 0.15, ease: "power1.in"}, 16.93);
+    tl.set("#cap-s3-0", {opacity: 0, visibility: "hidden"}, 17.08);
+    tl.fromTo("#cap-s3-1", {opacity: 0}, {opacity: 1, duration: 0.2, ease: "power1.out"}, 17.23);
+    tl.to("#cap-s3-1", {opacity: 0, duration: 0.15, ease: "power1.in"}, 19.98);
+    tl.set("#cap-s3-1", {opacity: 0, visibility: "hidden"}, 20.13);
+    tl.fromTo("#cap-s3-2", {opacity: 0}, {opacity: 1, duration: 0.2, ease: "power1.out"}, 20.31);
+    tl.to("#cap-s3-2", {opacity: 0, duration: 0.15, ease: "power1.in"}, 22.17);
+    tl.set("#cap-s3-2", {opacity: 0, visibility: "hidden"}, 22.32);
+    tl.fromTo("#cap-s3-3", {opacity: 0}, {opacity: 1, duration: 0.2, ease: "power1.out"}, 22.47);
+    tl.to("#cap-s3-3", {opacity: 0, duration: 0.15, ease: "power1.in"}, 24.04);
+    tl.set("#cap-s3-3", {opacity: 0, visibility: "hidden"}, 24.19);
+    tl.fromTo("#cap-s4-0", {opacity: 0}, {opacity: 1, duration: 0.2, ease: "power1.out"}, 25.14);
+    tl.to("#cap-s4-0", {opacity: 0, duration: 0.15, ease: "power1.in"}, 26.84);
+    tl.set("#cap-s4-0", {opacity: 0, visibility: "hidden"}, 26.99);
+    tl.fromTo("#cap-s4-1", {opacity: 0}, {opacity: 1, duration: 0.2, ease: "power1.out"}, 27.14);
+    tl.to("#cap-s4-1", {opacity: 0, duration: 0.15, ease: "power1.in"}, 29.32);
+    tl.set("#cap-s4-1", {opacity: 0, visibility: "hidden"}, 29.47);
+    tl.fromTo("#cap-s4-2", {opacity: 0}, {opacity: 1, duration: 0.2, ease: "power1.out"}, 29.62);
+    tl.to("#cap-s4-2", {opacity: 0, duration: 0.15, ease: "power1.in"}, 32.36);
+    tl.set("#cap-s4-2", {opacity: 0, visibility: "hidden"}, 32.51);
+    tl.fromTo("#cap-s5-0", {opacity: 0}, {opacity: 1, duration: 0.2, ease: "power1.out"}, 33.46);
+    tl.to("#cap-s5-0", {opacity: 0, duration: 0.15, ease: "power1.in"}, 36.08);
+    tl.set("#cap-s5-0", {opacity: 0, visibility: "hidden"}, 36.23);
+    tl.fromTo("#cap-s5-1", {opacity: 0}, {opacity: 1, duration: 0.2, ease: "power1.out"}, 36.38);
+    tl.to("#cap-s5-1", {opacity: 0, duration: 0.15, ease: "power1.in"}, 38.97);
+    tl.set("#cap-s5-1", {opacity: 0, visibility: "hidden"}, 39.12);
+    tl.fromTo("#cap-s6-0", {opacity: 0}, {opacity: 1, duration: 0.2, ease: "power1.out"}, 40.07);
+    tl.to("#cap-s6-0", {opacity: 0, duration: 0.15, ease: "power1.in"}, 42.69);
+    tl.set("#cap-s6-0", {opacity: 0, visibility: "hidden"}, 42.84);
+    tl.fromTo("#cap-s6-1", {opacity: 0}, {opacity: 1, duration: 0.2, ease: "power1.out"}, 42.99);
+    tl.to("#cap-s6-1", {opacity: 0, duration: 0.15, ease: "power1.in"}, 44.99);
+    tl.set("#cap-s6-1", {opacity: 0, visibility: "hidden"}, 45.14);
+    tl.fromTo("#cap-s6-2", {opacity: 0}, {opacity: 1, duration: 0.2, ease: "power1.out"}, 45.29);
+    tl.to("#cap-s6-2", {opacity: 0, duration: 0.15, ease: "power1.in"}, 48.55);
+    tl.set("#cap-s6-2", {opacity: 0, visibility: "hidden"}, 48.7);
+    tl.fromTo("#cap-s7-0", {opacity: 0}, {opacity: 1, duration: 0.2, ease: "power1.out"}, 49.65);
+    tl.to("#cap-s7-0", {opacity: 0, duration: 0.15, ease: "power1.in"}, 52.38);
+    tl.set("#cap-s7-0", {opacity: 0, visibility: "hidden"}, 52.53);
+    tl.fromTo("#cap-s7-1", {opacity: 0}, {opacity: 1, duration: 0.2, ease: "power1.out"}, 52.68);
+    tl.to("#cap-s7-1", {opacity: 0, duration: 0.15, ease: "power1.in"}, 55.38);
+    tl.set("#cap-s7-1", {opacity: 0, visibility: "hidden"}, 55.53);
+    tl.fromTo("#cap-s7-2", {opacity: 0}, {opacity: 1, duration: 0.2, ease: "power1.out"}, 55.68);
+    tl.to("#cap-s7-2", {opacity: 0, duration: 0.15, ease: "power1.in"}, 58.13);
+    tl.set("#cap-s7-2", {opacity: 0, visibility: "hidden"}, 58.28);
+    tl.fromTo("#cap-s7-3", {opacity: 0}, {opacity: 1, duration: 0.2, ease: "power1.out"}, 58.55);
+    tl.to("#cap-s7-3", {opacity: 0, duration: 0.15, ease: "power1.in"}, 60.13);
+    tl.set("#cap-s7-3", {opacity: 0, visibility: "hidden"}, 60.28);
+    tl.fromTo("#cap-s8-0", {opacity: 0}, {opacity: 1, duration: 0.2, ease: "power1.out"}, 61.23);
+    tl.to("#cap-s8-0", {opacity: 0, duration: 0.15, ease: "power1.in"}, 63.71);
+    tl.set("#cap-s8-0", {opacity: 0, visibility: "hidden"}, 63.86);
+    tl.fromTo("#cap-s8-1", {opacity: 0}, {opacity: 1, duration: 0.2, ease: "power1.out"}, 64.14);
+    tl.to("#cap-s8-1", {opacity: 0, duration: 0.15, ease: "power1.in"}, 68.04);
+    tl.set("#cap-s8-1", {opacity: 0, visibility: "hidden"}, 68.19);
+    tl.fromTo("#cap-s8-2", {opacity: 0}, {opacity: 1, duration: 0.2, ease: "power1.out"}, 68.34);
+    tl.to("#cap-s8-2", {opacity: 0, duration: 0.15, ease: "power1.in"}, 70.28);
+    tl.set("#cap-s8-2", {opacity: 0, visibility: "hidden"}, 70.43);
+    tl.fromTo("#cap-s9-0", {opacity: 0}, {opacity: 1, duration: 0.2, ease: "power1.out"}, 71.38);
+    tl.to("#cap-s9-0", {opacity: 0, duration: 0.15, ease: "power1.in"}, 72.45);
+    tl.set("#cap-s9-0", {opacity: 0, visibility: "hidden"}, 72.6);
+    tl.fromTo("#cap-s9-1", {opacity: 0}, {opacity: 1, duration: 0.2, ease: "power1.out"}, 72.75);
+    tl.to("#cap-s9-1", {opacity: 0, duration: 0.15, ease: "power1.in"}, 75.34);
+    tl.set("#cap-s9-1", {opacity: 0, visibility: "hidden"}, 75.49);
+    tl.set({}, {}, 79.03);
+    window.__timelines["captions"] = tl;
+  </script>
+</template>

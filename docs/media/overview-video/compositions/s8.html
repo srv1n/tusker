@@ -1,0 +1,58 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; font-family: Inter, sans-serif; color: #1F2328; }
+    #s8-wrap { position: absolute; inset: 0; }
+    .box { position: absolute; background: #fff; border: 2px solid #D0D7DE; border-radius: 16px; }
+    #s8-tree { left: 180px; top: 190px; width: 700px; height: 600px; padding: 34px 36px; }
+    .tr { font-family: "JetBrains Mono", monospace; font-size: 25px; line-height: 56px; white-space: pre; color: #1F2328; border-radius: 8px; padding: 0 10px; margin: 0 -10px; }
+    .tr .g { color: #8C959F; }
+    .tr .m { color: #6E7781; }
+    #s8-pr { left: 1000px; top: 190px; width: 740px; height: 300px; padding: 30px 34px; }
+    #s8-pr .k { font-size: 20px; color: #6E7781; }
+    #s8-pr .t { font-size: 32px; font-weight: 600; margin: 8px 0 24px; }
+    .fc { font-family: "JetBrains Mono", monospace; font-size: 20px; line-height: 44px; white-space: pre; }
+    .fc .plus { color: #1A7F37; }
+    #s8-arrow { position: absolute; left: 1360px; top: 494px; width: 20px; height: 70px; overflow: visible; }
+    #s8-next { left: 1000px; top: 570px; width: 740px; height: 130px; padding: 28px 34px; display: flex; flex-direction: column; justify-content: center; }
+    #s8-next .t { font-size: 30px; font-weight: 600; }
+    #s8-next .s { font-size: 23px; color: #6E7781; margin-top: 6px; }
+  </style>
+  <div id="root" data-composition-id="s8" data-width="1920" data-height="1080">
+    <div id="s8-wrap">
+      <div id="s8-tree" class="box">
+        <div class="tr" id="s8-r1">your-repo/</div>
+        <div class="tr" id="s8-r2"><span class="g">├─ </span>docs/system/</div>
+        <div class="tr" id="s8-r3"><span class="g">│  └─ </span>webhooks.md<span class="m">     spec</span></div>
+        <div class="tr" id="s8-r4"><span class="g">└─ </span>.tusker/work/</div>
+        <div class="tr" id="s8-r5"><span class="g">   ├─ </span>tasks/WEB-T-0001.md</div>
+        <div class="tr" id="s8-r6"><span class="g">   ├─ </span>gates/WEB-G-0001.md</div>
+        <div class="tr" id="s8-r7"><span class="g">   ├─ </span>waves/W-0001.md</div>
+        <div class="tr" id="s8-r8"><span class="g">   └─ </span>decisions/WEB-D-0001.md</div>
+      </div>
+      <div id="s8-pr" class="box">
+        <div class="k">Pull request</div>
+        <div class="t">Retry failed webhooks</div>
+        <div class="fc"><span class="plus">+</span> docs/system/webhooks.md</div>
+        <div class="fc"><span class="plus">+</span> .tusker/work/tasks/WEB-T-0001.md</div>
+        <div class="fc"><span class="plus">+</span> .tusker/work/decisions/WEB-D-0001.md</div>
+      </div>
+      <svg id="s8-arrow" viewBox="0 0 20 70"><path id="s8-arrow-p" d="M10 4 V62 M3 54 L10 64 L17 54" fill="none" stroke="#6E7781" stroke-width="2.5" pathLength="1" stroke-dasharray="1 1.2" stroke-dashoffset="1.1" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <div id="s8-next" class="box"><div class="t">The next agent</div><div class="s">reads the same files</div></div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    const E = "power2.out";
+    tl.fromTo("#s8-tree", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.6, ease: E }, 0.3);
+    ["#s8-r1", "#s8-r2", "#s8-r3", "#s8-r4", "#s8-r5", "#s8-r6", "#s8-r7", "#s8-r8"].forEach((id, i) =>
+      tl.fromTo(id, { opacity: 0 }, { opacity: 1, duration: 0.3 }, 0.6 + i * 0.22));
+    tl.to("#s8-r3", { backgroundColor: "#EEF4FE", duration: 0.35 }, 3.4);
+    tl.to("#s8-r5", { backgroundColor: "#EEF4FE", duration: 0.35 }, 3.9);
+    tl.to("#s8-r8", { backgroundColor: "#EEF4FE", duration: 0.35 }, 4.4);
+    tl.fromTo("#s8-pr", { opacity: 0, x: -16 }, { opacity: 1, x: 0, duration: 0.6, ease: E }, 5.3);
+    tl.fromTo("#s8-arrow-p", { strokeDashoffset: 1.1 }, { strokeDashoffset: 0, duration: 0.4, ease: "power1.inOut" }, 7.7);
+    tl.fromTo("#s8-next", { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.6, ease: E }, 7.95);
+    tl.to("#s8-wrap", { opacity: 0, duration: 0.4, ease: "power1.in" }, 9.7);
+    window.__timelines["s8"] = tl;
+  </script>
+</template>

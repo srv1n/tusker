@@ -1,0 +1,70 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; font-family: Inter, sans-serif; color: #1F2328; }
+    #s1-wrap { position: absolute; inset: 0; }
+    .box { position: absolute; background: #fff; border: 2px solid #D0D7DE; border-radius: 16px; }
+    .mono { font-family: "JetBrains Mono", monospace; }
+    #s1-agent { left: 200px; top: 330px; width: 320px; height: 120px; display: flex; align-items: center; justify-content: center; font-size: 32px; font-weight: 600; }
+    #s1-diff { left: 640px; top: 210px; width: 560px; height: 420px; padding: 28px 32px; }
+    #s1-diff .file { font-size: 22px; color: #6E7781; margin-bottom: 22px; }
+    .dl { font-size: 21px; line-height: 40px; white-space: pre; color: #1F2328; }
+    .dl.add { color: #1A7F37; }
+    .dl.del { color: #CF222E; }
+    #s1-arrow { position: absolute; left: 520px; top: 380px; width: 120px; height: 20px; overflow: visible; }
+    #s1-notes { position: absolute; left: 1290px; top: 230px; width: 460px; }
+    #s1-notes .head { font-size: 22px; color: #6E7781; margin-bottom: 18px; letter-spacing: 0.02em; }
+    .note { display: flex; align-items: center; gap: 14px; font-size: 26px; padding: 16px 20px; margin-bottom: 14px;
+      background: #fff; border: 2px solid #D0D7DE; border-radius: 12px; opacity: 0; }
+    .dot { width: 12px; height: 12px; border-radius: 6px; background: #CF222E; flex: none; }
+    #s1-bottom { position: absolute; left: 640px; top: 690px; width: 1110px; display: flex; gap: 90px; align-items: baseline; }
+    .verdict { font-size: 40px; font-weight: 600; opacity: 0; display: flex; align-items: center; gap: 16px; }
+    #s1-quality { color: #1F2328; }
+    #s1-quality .mark { color: #1A7F37; }
+    #s1-intent { color: #2F6FEB; }
+    #s1-intent-line { position: absolute; left: 0; bottom: -10px; height: 3px; width: 100%; background: #2F6FEB; transform-origin: left center; }
+  </style>
+  <div id="root" data-composition-id="s1" data-width="1920" data-height="1080">
+    <div id="s1-wrap">
+      <div id="s1-agent" class="box">Coding agent</div>
+      <svg id="s1-arrow" viewBox="0 0 120 20"><path id="s1-arrow-p" d="M8 10 H104 M96 3 L106 10 L96 17" fill="none" stroke="#6E7781" stroke-width="2.5" pathLength="1" stroke-dasharray="1 1.2" stroke-dashoffset="1.1" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <div id="s1-diff" class="box">
+        <div class="file mono">webhooks/handler.go</div>
+        <div class="dl mono del" id="s1-l1">-  send(event)</div>
+        <div class="dl mono add" id="s1-l2">+  if err := send(event); err != nil {</div>
+        <div class="dl mono add" id="s1-l3">+      return queue.Retry(event)</div>
+        <div class="dl mono add" id="s1-l4">+  }</div>
+        <div class="dl mono add" id="s1-l5">+  cache.Store(event.ID, event)</div>
+        <div class="dl mono add" id="s1-l6">+  metrics.Count("sent")</div>
+      </div>
+      <div id="s1-notes">
+        <div class="head" id="s1-notes-head">Not asked for</div>
+        <div class="note" id="s1-n1"><span class="dot"></span>added a cache layer</div>
+        <div class="note" id="s1-n2"><span class="dot"></span>renamed a public function</div>
+        <div class="note" id="s1-n3"><span class="dot"></span>pulled in a new dependency</div>
+      </div>
+      <div id="s1-bottom">
+        <div class="verdict" id="s1-quality">Code quality <span class="mark">&#10003;</span></div>
+        <div class="verdict" id="s1-intent"><span style="position:relative">Intent<span id="s1-intent-line"></span></span> ?</div>
+      </div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    const E = "power2.out";
+    tl.fromTo("#s1-agent", { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.6, ease: E }, 0.3);
+    tl.fromTo("#s1-arrow-p", { strokeDashoffset: 1.1 }, { strokeDashoffset: 0, duration: 0.5, ease: "power1.inOut" }, 0.9);
+    tl.fromTo("#s1-diff", { opacity: 0, x: -16 }, { opacity: 1, x: 0, duration: 0.6, ease: E }, 1.2);
+    ["#s1-l1", "#s1-l2", "#s1-l3", "#s1-l4", "#s1-l5", "#s1-l6"].forEach((id, i) =>
+      tl.fromTo(id, { opacity: 0 }, { opacity: 1, duration: 0.3, ease: "power1.out" }, 1.5 + i * 0.18));
+    tl.fromTo("#s1-notes-head", { opacity: 0 }, { opacity: 1, duration: 0.4 }, 3.1);
+    ["#s1-n1", "#s1-n2", "#s1-n3"].forEach((id, i) =>
+      tl.fromTo(id, { opacity: 0, x: 16 }, { opacity: 1, x: 0, duration: 0.5, ease: E }, 3.3 + i * 0.45));
+    tl.fromTo("#s1-quality", { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.6, ease: E }, 5.7);
+    tl.to(["#s1-diff", "#s1-agent", "#s1-arrow", "#s1-notes"], { opacity: 0.45, duration: 0.8, ease: "power1.inOut" }, 7.6);
+    tl.to("#s1-quality", { opacity: 0.45, duration: 0.8, ease: "power1.inOut" }, 7.9);
+    tl.fromTo("#s1-intent", { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.6, ease: E }, 8.15);
+    tl.fromTo("#s1-intent-line", { scaleX: 0 }, { scaleX: 1, duration: 0.5, ease: "power2.inOut" }, 8.5);
+    tl.to("#s1-wrap", { opacity: 0, duration: 0.4, ease: "power1.in" }, 9.3);
+    window.__timelines["s1"] = tl;
+  </script>
+</template>

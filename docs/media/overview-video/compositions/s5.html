@@ -1,0 +1,57 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; font-family: Inter, sans-serif; color: #1F2328; }
+    #s5-wrap { position: absolute; inset: 0; }
+    .box { position: absolute; background: #fff; border: 2px solid #D0D7DE; border-radius: 16px; }
+    .mono { font-family: "JetBrains Mono", monospace; }
+    .fname { font-size: 22px; color: #6E7781; }
+    #s5-task { left: 180px; top: 355px; width: 380px; height: 130px; padding: 24px 26px; border-color: #2F6FEB; }
+    #s5-task .t { font-size: 28px; font-weight: 600; margin-top: 10px; }
+    #s5-agent { left: 720px; top: 280px; width: 480px; height: 280px; padding: 34px 36px; }
+    #s5-agent .t { font-size: 36px; font-weight: 600; }
+    #s5-agent .sub { font-size: 24px; color: #6E7781; margin-top: 10px; }
+    #s5-work { margin-top: 34px; }
+    .wl { font-family: "JetBrains Mono", monospace; font-size: 21px; color: #6E7781; line-height: 34px; }
+    .wl span { color: #1A7F37; }
+    .arrow { position: absolute; width: 150px; height: 20px; overflow: visible; }
+    #s5-a1 { left: 566px; top: 410px; }
+    #s5-a2 { left: 1206px; top: 410px; }
+    #s5-commit { left: 1360px; top: 350px; width: 400px; height: 140px; padding: 24px 26px; }
+    #s5-commit .h { display: flex; align-items: center; gap: 14px; font-family: "JetBrains Mono", monospace; font-size: 22px; }
+    #s5-commit .c { width: 18px; height: 18px; border-radius: 9px; border: 3px solid #1F2328; background: #fff; flex: none; }
+    #s5-commit .m { font-size: 22px; margin-top: 14px; color: #1F2328; }
+  </style>
+  <div id="root" data-composition-id="s5" data-width="1920" data-height="1080">
+    <div id="s5-wrap">
+      <div id="s5-task" class="box"><div class="fname mono">WEB-T-0001</div><div class="t">Add a retry queue</div></div>
+      <svg id="s5-a1" class="arrow" viewBox="0 0 150 20"><path id="s5-a1-p" d="M8 10 H136 M128 3 L138 10 L128 17" fill="none" stroke="#6E7781" stroke-width="2.5" pathLength="1" stroke-dasharray="1 1.2" stroke-dashoffset="1.1" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <div id="s5-agent" class="box">
+        <div class="t">Coding agent</div>
+        <div class="sub" id="s5-sub">Claude Code &middot; Codex</div>
+        <div id="s5-work">
+          <div class="wl" id="s5-w1"><span>edit</span> webhooks/queue.go</div>
+          <div class="wl" id="s5-w2"><span>edit</span> webhooks/queue_test.go</div>
+        </div>
+      </div>
+      <svg id="s5-a2" class="arrow" viewBox="0 0 150 20"><path id="s5-a2-p" d="M8 10 H136 M128 3 L138 10 L128 17" fill="none" stroke="#6E7781" stroke-width="2.5" pathLength="1" stroke-dasharray="1 1.2" stroke-dashoffset="1.1" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <div id="s5-commit" class="box">
+        <div class="h"><span class="c"></span>git commit</div>
+        <div class="m">Add a retry queue</div>
+      </div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    const E = "power2.out";
+    tl.fromTo("#s5-agent", { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.7, ease: E }, 0.4);
+    tl.fromTo("#s5-sub", { opacity: 0 }, { opacity: 1, duration: 0.5 }, 1.8);
+    tl.fromTo("#s5-task", { opacity: 0, x: -20 }, { opacity: 1, x: 0, duration: 0.6, ease: E }, 3.0);
+    tl.fromTo("#s5-a1-p", { strokeDashoffset: 1.1 }, { strokeDashoffset: 0, duration: 0.45, ease: "power1.inOut" }, 3.5);
+    tl.fromTo("#s5-w1", { opacity: 0 }, { opacity: 1, duration: 0.3 }, 4.1);
+    tl.fromTo("#s5-w2", { opacity: 0 }, { opacity: 1, duration: 0.3 }, 4.45);
+    tl.fromTo("#s5-a2-p", { strokeDashoffset: 1.1 }, { strokeDashoffset: 0, duration: 0.45, ease: "power1.inOut" }, 5.1);
+    tl.fromTo("#s5-commit", { opacity: 0, x: -16 }, { opacity: 1, x: 0, duration: 0.6, ease: E }, 5.35);
+    tl.to("#s5-wrap", { opacity: 0, duration: 0.4, ease: "power1.in" }, 6.16);
+    window.__timelines["s5"] = tl;
+  </script>
+</template>

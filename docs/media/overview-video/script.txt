@@ -1,0 +1,9 @@
+Coding agents write good code. They also make decisions you didn't ask for. The problem usually isn't code quality. It's intent.
+Tusker is a task tracker for coding agents. It lives in your Git repo.
+You start with a spec. You and a planning agent break it into tasks. Each task says what done looks like, and which commands prove it.
+Tasks group into waves. A wave is a small dependency graph, so independent tasks can run in parallel.
+A coding agent, like Claude Code or Codex, picks up a task, does the work, and commits.
+Then tusker done runs the task's checks. If they pass, the task closes. If they fail, the agent gets the output and tries again.
+A person steps in only where an agent can't: credentials, O-Auth access, payment, or something destructive outside the repo. Tusker calls that a gate.
+Everything is plain Markdown in the repo. Specs, tasks and decisions are reviewable in a pull request, and readable by the next agent.
+Tusker is early. Try it on one repo, and tell us what breaks.

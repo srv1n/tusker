@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="380" viewBox="0 0 960 380" font-family="Inter, -apple-system, 'Helvetica Neue', Arial, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#6E7781"/></marker>
+    <marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1A7F37"/></marker>
+    <marker id="r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#CF222E"/></marker>
+  </defs>
+  <rect width="960" height="380" rx="16" fill="#FAFAF7"/>
+  <text x="40" y="52" font-size="20" font-weight="600" fill="#1F2328">How a task moves</text>
+
+  <g font-size="16" text-anchor="middle">
+    <rect x="40" y="100" width="150" height="90" rx="10" fill="#fff" stroke="#D0D7DE" stroke-width="1.5"/>
+    <text x="115" y="140" font-weight="600" fill="#1F2328">Spec</text>
+    <text x="115" y="164" font-size="13" fill="#6E7781">what you mean</text>
+
+    <rect x="230" y="100" width="170" height="90" rx="10" fill="#fff" stroke="#D0D7DE" stroke-width="1.5"/>
+    <text x="315" y="140" font-weight="600" fill="#1F2328">Tasks in a wave</text>
+    <text x="315" y="164" font-size="13" fill="#6E7781">result + checks</text>
+
+    <rect x="440" y="100" width="170" height="90" rx="10" fill="#fff" stroke="#2F6FEB" stroke-width="1.5"/>
+    <text x="525" y="140" font-weight="600" fill="#1F2328">Coding agent</text>
+    <text x="525" y="164" font-size="13" fill="#6E7781">does the work, commits</text>
+
+    <rect x="650" y="100" width="150" height="90" rx="10" fill="#fff" stroke="#D0D7DE" stroke-width="1.5"/>
+    <text x="725" y="140" font-weight="600" font-family="'SF Mono', Menlo, Consolas, monospace" font-size="15" fill="#1F2328">tusker done</text>
+    <text x="725" y="164" font-size="13" fill="#6E7781">runs the checks</text>
+
+    <rect x="840" y="100" width="90" height="90" rx="10" fill="#DAFBE1" stroke="#1A7F37" stroke-width="1.5"/>
+    <text x="885" y="150" font-weight="600" fill="#1A7F37">Closed</text>
+  </g>
+
+  <g stroke="#6E7781" stroke-width="1.5" fill="none">
+    <path d="M190 145H226" marker-end="url(#a)"/>
+    <path d="M400 145H436" marker-end="url(#a)"/>
+    <path d="M610 145H646" marker-end="url(#a)"/>
+  </g>
+  <path d="M800 145H836" stroke="#1A7F37" stroke-width="1.5" fill="none" marker-end="url(#g)"/>
+  <text x="818" y="135" font-size="12" text-anchor="middle" fill="#1A7F37">pass</text>
+
+  <path d="M725 190V232H545V194" stroke="#CF222E" stroke-width="1.5" fill="none" marker-end="url(#r)"/>
+  <text x="635" y="252" font-size="12" text-anchor="middle" fill="#CF222E">fail: output goes back to the agent</text>
+
+  <rect x="230" y="290" width="440" height="58" rx="10" fill="#FFF8C5" stroke="#BF8700" stroke-width="1.5"/>
+  <text x="250" y="315" font-size="15" font-weight="600" fill="#7D4E00">Gate</text>
+  <text x="250" y="335" font-size="13" fill="#7D4E00">only for what a person must do: credentials, OAuth, payment</text>
+  <path d="M315 290V194" stroke="#BF8700" stroke-width="1.5" stroke-dasharray="4 4" fill="none"/>
+  <text x="325" y="258" font-size="12" fill="#7D4E00">blocks</text>
+</svg>

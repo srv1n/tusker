@@ -1,0 +1,56 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; font-family: Inter, sans-serif; color: #1F2328; }
+    #s6-wrap { position: absolute; inset: 0; }
+    .mono { font-family: "JetBrains Mono", monospace; }
+    #s6-cmd { position: absolute; left: 0; right: 0; top: 150px; text-align: center; }
+    #s6-cmd > span { display: inline-block; font-family: "JetBrains Mono", monospace; font-size: 46px; padding: 18px 34px; border: 2px solid #D0D7DE; border-radius: 14px; background: #fff; }
+    #s6-cmd .arg { color: #6E7781; }
+    .term { position: absolute; top: 310px; width: 740px; height: 290px; background: #1F2328; border-radius: 16px; padding: 26px 30px; }
+    #s6-pass { left: 180px; } #s6-fail { left: 1000px; }
+    .tl { font-family: "JetBrains Mono", monospace; font-size: 22px; line-height: 44px; color: #D0D7DE; white-space: pre; }
+    .tl.dim { color: #8B949E; }
+    .ok { color: #4AC26B; } .bad { color: #FF7B72; }
+    .out { position: absolute; top: 640px; width: 740px; display: flex; align-items: center; gap: 18px; font-size: 30px; font-weight: 600; }
+    #s6-out-pass { left: 180px; color: #1A7F37; } #s6-out-fail { left: 1000px; color: #CF222E; }
+    .pill { padding: 12px 24px; border-radius: 999px; border: 2px solid currentColor; background: #fff; }
+    #s6-retry { font-weight: 500; font-size: 26px; color: #6E7781; }
+  </style>
+  <div id="root" data-composition-id="s6" data-width="1920" data-height="1080">
+    <div id="s6-wrap">
+      <div id="s6-cmd"><span>tusker done <span class="arg">&lt;TASK-ID&gt;</span></span></div>
+      <div class="term" id="s6-pass">
+        <div class="tl">$ tusker done WEB-T-0001</div>
+        <div class="tl dim" id="s6-p2">running 1 check</div>
+        <div class="tl" id="s6-p3"><span class="ok">&#10003;</span> go test ./webhooks -run TestRetry</div>
+        <div class="tl" id="s6-p4"><span class="ok">pass</span></div>
+      </div>
+      <div class="term" id="s6-fail">
+        <div class="tl">$ tusker done WEB-T-0002</div>
+        <div class="tl dim" id="s6-f2">running 1 check</div>
+        <div class="tl" id="s6-f3"><span class="bad">&#10007;</span> go test ./webhooks -run TestBackoff</div>
+        <div class="tl dim" id="s6-f4">  backoff_test.go:41: want 2s, got 1s</div>
+      </div>
+      <div class="out" id="s6-out-pass"><span class="pill">Task closed</span></div>
+      <div class="out" id="s6-out-fail"><span class="pill">Output back to the agent</span><span id="s6-retry">&#8635; tries again</span></div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    const E = "power2.out";
+    tl.fromTo("#s6-cmd", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.6, ease: E }, 0.8);
+    tl.fromTo("#s6-pass", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.6, ease: E }, 2.2);
+    tl.fromTo("#s6-p2", { opacity: 0 }, { opacity: 1, duration: 0.25 }, 2.7);
+    tl.fromTo("#s6-p3", { opacity: 0 }, { opacity: 1, duration: 0.25 }, 3.3);
+    tl.fromTo("#s6-p4", { opacity: 0 }, { opacity: 1, duration: 0.25 }, 3.7);
+    tl.fromTo("#s6-out-pass", { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.5, ease: E }, 4.5);
+    tl.fromTo("#s6-fail", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.6, ease: E }, 5.3);
+    tl.fromTo("#s6-f2", { opacity: 0 }, { opacity: 1, duration: 0.25 }, 5.7);
+    tl.fromTo("#s6-f3", { opacity: 0 }, { opacity: 1, duration: 0.25 }, 6.2);
+    tl.fromTo("#s6-f4", { opacity: 0 }, { opacity: 1, duration: 0.25 }, 6.5);
+    tl.fromTo("#s6-out-fail .pill", { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.5, ease: E }, 7.4);
+    tl.fromTo("#s6-retry", { opacity: 0, x: -8 }, { opacity: 1, x: 0, duration: 0.5, ease: E }, 8.7);
+    tl.to("#s6-wrap", { opacity: 0, duration: 0.4, ease: "power1.in" }, 9.13);
+    window.__timelines["s6"] = tl;
+  </script>
+</template>

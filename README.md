@@ -1,135 +1,126 @@
 # Tusker
 
-Tusker tracks work in a Git repository. It stores task contracts, proof, gates,
-and project knowledge with the source code.
+Tusker is a task tracker for coding agents. It keeps specs, tasks and their
+acceptance checks as Markdown in your Git repository. Agents such as Claude
+Code and Codex pick up a task, do the work, and the task closes only when its
+checks pass.
 
-## Start
+> **Status:** early and changing. It is used daily to build itself.
+> Expect breaking changes.
 
-Install Go and Bun 1.3.14. Then run:
+<!-- VIDEO: replace the poster link below once the overview video is uploaded
+     (drag docs/media/tusker-overview.mp4 into a GitHub issue or release to get
+     a user-attachments URL, then link the poster to it). -->
+[![Tusker overview video (80 seconds)](docs/media/tusker-overview-poster.png)](docs/media/tusker-overview.mp4)
 
-```sh
-make check
+## Why
+
+Coding agents write good code. They also make decisions you did not ask for.
+The gap is usually intent, not code quality.
+
+Tusker moves your effort to the parts an agent cannot guess: what to build,
+and how to tell that it is right. You write that down once. Agents read it,
+do the work, and prove it with checks you chose.
+
+## How it works
+
+![How a task moves through Tusker](docs/media/how-it-works.svg)
+
+1. **Spec.** You and a planning agent (the architect) write down what you want
+   and the trade-offs that matter.
+2. **Tasks.** The spec becomes tasks. Each task states the result and the
+   commands that prove it, such as `go test ./...`.
+3. **Waves.** Related tasks form a wave, a small dependency graph (DAG).
+   Independent tasks can run in parallel. Waves can depend on other waves.
+4. **Work.** A coding agent takes a task, changes the code and commits.
+5. **Checks.** `tusker done` runs the task's checks. If they pass, the task
+   closes. If they fail, the agent gets the output and tries again.
+6. **Gates.** A person is needed only where an agent cannot act: credentials,
+   OAuth access, payment, or a destructive action outside the repo. Tusker
+   records that as a gate that blocks the task until it is cleared.
+
+## Where it sits
+
+![Tusker sits between your plan and the agent harnesses](docs/media/where-it-sits.svg)
+
+Tusker is a meta-harness. It does not call models or run tool calls itself.
+Harnesses such as Claude Code and Codex do that. Tusker holds the plan and the
+definition of done, and checks the result.
+
+It has three parts:
+
+- **Specs and docs.** Markdown with `read_when` / `skip_when` front matter, so an
+  agent finds the right page in a few steps instead of searching the whole
+  repo. This follows the progressive-disclosure pattern of Agent Skills.
+- **Task tracking.** Task contracts with acceptance and verification tables.
+  The CLI writes the boilerplate, so agents do not spend tokens on it.
+- **Orchestration.** Profiles pick the harness, model, effort and sandbox for
+  each task and each review. Background dispatch is being rebuilt; today
+  agents run Tusker from an interactive session.
+
+## A task
+
+A task is one Markdown file in `.tusker/work/tasks/`:
+
+```markdown
+## Intent
+Decide whether passing checks still match the code by asking git when the
+proof is used, instead of hashing every file on each pass.
+
+## Acceptance
+| ID | Outcome                                                   | Proof           |
+| -- | --------------------------------------------------------- | --------------- |
+| A1 | A later commit or uncommitted edit makes the proof stale. | Verification A1 |
+
+## Verification
+| Covers | Check                                                            |
+| ------ | ---------------------------------------------------------------- |
+| A1     | command: go test ./cmd/tusker -run TestProofMaterialUsesGit -count=1 |
 ```
 
-Create or refresh the tracker:
+## Quick start
+
+Requirements: Go and Bun 1.3.14.
 
 ```sh
-tusker init --yes
+git clone https://github.com/srv1n/tusker && cd tusker
+make install            # CLI and agent skills for Claude Code and Codex
+
+cd /path/to/your/repo
+tusker init --yes       # creates .tusker/ in this repo
 ```
 
-Register the repository for local status polling:
+The agent loop:
 
 ```sh
-tusker projects add --repo . --vault ./.tusker
+tusker list --next                        # pick the next ready task
+tusker show <TASK-ID> --capsule           # read its contract
+tusker start <TASK-ID> --by agent:claude  # mark it as yours
+# ... change code, commit ...
+tusker done <TASK-ID> --by agent:claude   # run the checks; close on pass
 ```
 
-Registration does not enable automation. An operator must enable the project.
+<!-- VIDEO: short screen recording of the agent loop above in a real repo
+     (list --next, show, done with one failing then passing check). -->
+_Screen recording of the agent loop: coming soon._
 
-## Work loop
+<!-- VIDEO: short screen recording of the Serve web UI (tusker serve) showing a
+     wave and its tasks. -->
+_Screen recording of the web UI: coming soon._
 
-1. Read `.tusker/knowledge/domains/project/CANON.md`.
-2. Create one task for one bounded result.
-3. Make the contract ready.
-4. Change the repository.
-5. Record each check with `tusker edit <TASK-ID> --verify`.
-6. Send the task to review.
-7. Close the task only after the close checks pass.
+## Related work
 
-Use `tusker list --next` to find runnable work. Use
-`tusker show <TASK-ID> --capsule` to read one task.
+Tusker is close in spirit to [beads](https://github.com/steveyegge/beads)
+(an issue tracker built for agents) and OpenAI's Symphony (orchestration of
+coding agents). It borrows ideas from both. The main difference is the focus on
+acceptance checks that close the task, and on keeping the spec next to the code.
 
-## Current authority
+## More
 
-| Subject | Authority |
-| --- | --- |
-| Commands and flags | `cmd/tusker/cli.go` and `tusker version --json` |
-| Record fields and states | `internal/v7schema/schema.go` |
-| Proof and close policy | `internal/v7policy/` and `cmd/tusker/v7_closeout_cmd.go` |
-| Repository tracker state | `.tusker/` |
-| Shared daemon state | `cmd/tusker/runtime_store.go` |
-| Serve API | `cmd/tusker/serve_command.go` and `cmd/tusker/serve_*.go` |
-| Serve web app | `internal/serve/ui/src/` |
-| macOS app | `apps/mac/TuskerBar/` |
-| Operator instructions | `skills/tusker/` |
-| System documentation | `docs/system/` |
+- [System overview](docs/system/00-overview.md): how the parts fit, and where each fact lives in the code.
+- [CLI reference](docs/system/cli.md)
+- [Development](docs/development.md): build, test, macOS app, and resetting tracker state.
 
-Names such as `tusker.task/v7` are exact file-format identifiers. They do not
-name product generations. Do not use them as product labels.
+## License
 
-## Documentation
-
-Start with [the system overview](docs/system/00-overview.md). Each system page
-names the source files that support its statements.
-
-One placement rule covers all product knowledge: current chapters in
-`docs/system/` (per domain under `docs/system/domains/<domain>/`), change
-specifications in `docs/system/proposals/`, and product decisions in
-`docs/system/decisions/`. `.tusker/` holds tracker state and thin pointers
-only. Prefer ordinary relative Markdown links; a subject is the stable
-identity across moves.
-
-Use short sentences. Use active voice. Use one term for one idea. Keep paths,
-states, and commands exact. Run `tusker check --fix` after a system page changes.
-
-## Build and test
-
-| Command | Purpose |
-| --- | --- |
-| `make fmt-check` | Check Go format. |
-| `make test` | Run Go tests. |
-| `make vet` | Run `go vet`. |
-| `make ui-test` | Run Serve UI tests. |
-| `make ui-build` | Build the web files that the Go binary embeds. |
-| `make validate` | Check tracker and document state. |
-| `make skill-doctor` | Check project skills. |
-| `make check` | Run the full local gate. |
-| `make clean` | Remove local build outputs, dependencies, obsolete pnpm, and codebase ZIP exports. |
-
-Run `make clean` after development to reclaim disk space; `make -n clean` previews
-the commands. It preserves tracked UI assets, Git history, task records, and
-installed applications. Stop builds and checkout-local processes before cleaning.
-`make build` restores frontend dependencies and builds the CLI; `make mac-app`
-also rebuilds the macOS app. These require Bun, Go, and (for the app) Swift to
-remain installed. Deleted ZIP exports are snapshots: `make codebasezip` creates
-a new snapshot of the current source, not the old exports.
-
-## Platforms
-
-- macOS builds the CLI, daemon, Serve, and TuskerBar.
-- Linux on amd64 and arm64 builds the CLI, daemon, and Serve.
-- The release script can build a Windows archive. The installer, daemon
-  service, and TuskerBar do not have a Windows support path.
-
-The CI and release workflows are `.github/workflows/ci.yml` and
-`.github/workflows/release.yml`.
-
-## macOS app
-
-Run `make install` or `make mac-preview` to refresh the CLI, user skills,
-TuskerBar, its bundled daemon, and the dormant launchd daemon executable from
-this checkout, then open the app. On non-macOS systems, `make install` refreshes
-the CLI and user skills only.
-The app probes `http://127.0.0.1:7420`. It reuses a healthy local daemon or
-starts the bundled daemon. A custom remote base URL is not managed by the app.
-
-Run `make mac-uninstall` to remove the installed app.
-
-## Reset tracker state
-
-Preview the repository cleanup:
-
-```sh
-tusker reset --no-init --repo . --only-tusker-state
-```
-
-Apply it only after the plan names this repository:
-
-```sh
-tusker reset --no-init --repo . --only-tusker-state --yes
-tusker init --vault ./.tusker --yes --fresh --with-pointers --with-contract --no-mount
-```
-
-This cleanup removes repository tracker state. It does not remove source code.
-It also does not clear all project-keyed rows from the shared runtime database.
-Inspect `tusker list projects --json` and the runtime store before and after a
-full project reset.
+[MIT](LICENSE)

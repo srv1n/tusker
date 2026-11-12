@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="460" viewBox="0 0 960 460" font-family="Inter, -apple-system, 'Helvetica Neue', Arial, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#6E7781"/></marker>
+  </defs>
+  <rect width="960" height="460" rx="16" fill="#FAFAF7"/>
+  <text x="40" y="52" font-size="20" font-weight="600" fill="#1F2328">Where Tusker sits</text>
+
+  <g font-size="15" fill="#1F2328">
+    <!-- people -->
+    <rect x="40" y="80" width="600" height="64" rx="10" fill="#fff" stroke="#D0D7DE" stroke-width="1.5"/>
+    <text x="64" y="118" font-weight="600">You + a planning agent (the architect)</text>
+    <text x="670" y="110" font-size="13" fill="#6E7781">Write the spec. Split it into tasks.</text>
+    <text x="670" y="128" font-size="13" fill="#6E7781">Decide what "done" means.</text>
+
+    <!-- tusker -->
+    <rect x="40" y="172" width="600" height="104" rx="10" fill="#EEF4FF" stroke="#2F6FEB" stroke-width="1.5"/>
+    <text x="64" y="202" font-weight="600" fill="#2F6FEB">Tusker</text>
+    <g font-size="14" text-anchor="middle">
+      <rect x="64" y="216" width="132" height="40" rx="8" fill="#fff" stroke="#D0D7DE"/><text x="130" y="241">Specs and docs</text>
+      <rect x="208" y="216" width="132" height="40" rx="8" fill="#fff" stroke="#D0D7DE"/><text x="274" y="241">Tasks and waves</text>
+      <rect x="352" y="216" width="132" height="40" rx="8" fill="#fff" stroke="#D0D7DE"/><text x="418" y="241">Checks</text>
+      <rect x="496" y="216" width="120" height="40" rx="8" fill="#FFF8C5" stroke="#BF8700"/><text x="556" y="241" fill="#7D4E00">Gates</text>
+    </g>
+    <text x="670" y="212" font-size="13" fill="#6E7781">Plain Markdown in your Git repo.</text>
+    <text x="670" y="230" font-size="13" fill="#6E7781">Runs the checks. Closes tasks.</text>
+    <text x="670" y="248" font-size="13" fill="#6E7781">No model calls of its own.</text>
+
+    <!-- harnesses -->
+    <rect x="40" y="304" width="600" height="64" rx="10" fill="#fff" stroke="#D0D7DE" stroke-width="1.5"/>
+    <g font-size="14" text-anchor="middle">
+      <rect x="64" y="316" width="150" height="40" rx="8" fill="#FAFAF7" stroke="#D0D7DE"/><text x="139" y="341">Claude Code</text>
+      <rect x="226" y="316" width="150" height="40" rx="8" fill="#FAFAF7" stroke="#D0D7DE"/><text x="301" y="341">Codex</text>
+      <rect x="388" y="316" width="150" height="40" rx="8" fill="#FAFAF7" stroke="#D0D7DE"/><text x="463" y="341">Other harnesses</text>
+    </g>
+    <text x="670" y="332" font-size="13" fill="#6E7781">Agent harnesses run the model,</text>
+    <text x="670" y="350" font-size="13" fill="#6E7781">the tool calls and the edits.</text>
+
+    <!-- repo -->
+    <rect x="40" y="396" width="600" height="44" rx="10" fill="#fff" stroke="#D0D7DE" stroke-width="1.5"/>
+    <text x="64" y="424" font-weight="600">Your code</text>
+  </g>
+
+  <g stroke="#6E7781" stroke-width="1.5" fill="none">
+    <path d="M340 144V168" marker-end="url(#a)"/>
+    <path d="M340 276V300" marker-end="url(#a)"/>
+    <path d="M340 368V392" marker-end="url(#a)"/>
+  </g>
+</svg>

@@ -1,0 +1,52 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; font-family: Inter, sans-serif; color: #1F2328; }
+    #s4-wrap { position: absolute; inset: 0; }
+    #s4-frame { position: absolute; left: 340px; top: 170px; width: 1240px; height: 640px; border: 2px dashed #D0D7DE; border-radius: 24px; }
+    #s4-label { position: absolute; left: 372px; top: 194px; font-size: 22px; color: #6E7781; }
+    #s4-label .mono { font-family: "JetBrains Mono", monospace; color: #1F2328; margin-right: 10px; }
+    #s4-edges { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: visible; }
+    .node { position: absolute; width: 220px; height: 84px; background: #fff; border: 2px solid #D0D7DE; border-radius: 14px; padding: 12px 18px; }
+    .node .id { font-family: "JetBrains Mono", monospace; font-size: 20px; color: #6E7781; }
+    .node .t { font-size: 22px; font-weight: 600; margin-top: 4px; }
+    #s4-n1 { left: 440px; top: 260px; } #s4-n2 { left: 440px; top: 430px; } #s4-n4 { left: 440px; top: 600px; }
+    #s4-n3 { left: 850px; top: 345px; } #s4-n5 { left: 1260px; top: 470px; }
+    #s4-par { position: absolute; left: 440px; top: 716px; width: 220px; text-align: center; font-size: 22px; color: #2F6FEB; font-weight: 500; }
+    #s4-brace { position: absolute; left: 400px; top: 260px; width: 20px; height: 424px; border: 3px solid #2F6FEB; border-right: none; border-radius: 10px 0 0 10px; transform-origin: center top; }
+  </style>
+  <div id="root" data-composition-id="s4" data-width="1920" data-height="1080">
+    <div id="s4-wrap">
+      <div id="s4-frame"></div>
+      <div id="s4-label"><span class="mono">W-0001</span>wave</div>
+      <svg id="s4-edges" viewBox="0 0 1920 1080" fill="none" stroke="#6E7781" stroke-width="2.5" stroke-linecap="round">
+        <path id="s4-e1" d="M660 302 C 760 302, 750 387, 846 387" pathLength="1" stroke-dasharray="1 1.2" stroke-dashoffset="1.1"/>
+        <path id="s4-e2" d="M660 472 C 760 472, 750 387, 846 387" pathLength="1" stroke-dasharray="1 1.2" stroke-dashoffset="1.1"/>
+        <path id="s4-e3" d="M1070 387 C 1170 387, 1160 512, 1256 512" pathLength="1" stroke-dasharray="1 1.2" stroke-dashoffset="1.1"/>
+        <path id="s4-e4" d="M660 642 C 960 642, 1000 512, 1256 512" pathLength="1" stroke-dasharray="1 1.2" stroke-dashoffset="1.1"/>
+      </svg>
+      <div id="s4-brace"></div>
+      <div class="node" id="s4-n1"><div class="id">WEB-T-0001</div><div class="t">Retry queue</div></div>
+      <div class="node" id="s4-n2"><div class="id">WEB-T-0002</div><div class="t">Backoff policy</div></div>
+      <div class="node" id="s4-n4"><div class="id">WEB-T-0004</div><div class="t">Metrics</div></div>
+      <div class="node" id="s4-n3"><div class="id">WEB-T-0003</div><div class="t">Dead-letter view</div></div>
+      <div class="node" id="s4-n5"><div class="id">WEB-T-0005</div><div class="t">Docs</div></div>
+      <div id="s4-par">run in parallel</div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    const E = "power2.out";
+    ["#s4-n1", "#s4-n2", "#s4-n4", "#s4-n3", "#s4-n5"].forEach((id, i) =>
+      tl.fromTo(id, { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.5, ease: E }, 0.5 + i * 0.12));
+    tl.fromTo("#s4-frame", { opacity: 0, scale: 0.98 }, { opacity: 1, scale: 1, duration: 0.7, ease: E }, 1.4);
+    tl.fromTo("#s4-label", { opacity: 0 }, { opacity: 1, duration: 0.5 }, 1.6);
+    ["#s4-e1", "#s4-e2", "#s4-e3", "#s4-e4"].forEach((id, i) =>
+      tl.fromTo(id, { strokeDashoffset: 1.1 }, { strokeDashoffset: 0, duration: 0.6, ease: "power1.inOut" }, 2.6 + i * 0.25));
+    tl.to(["#s4-n1", "#s4-n2", "#s4-n4"], { borderColor: "#2F6FEB", backgroundColor: "#EEF4FE", duration: 0.5 }, 5.0);
+    tl.to(["#s4-n3", "#s4-n5"], { opacity: 0.55, duration: 0.5 }, 5.0);
+    tl.fromTo("#s4-brace", { opacity: 0, scaleY: 0.6 }, { opacity: 1, scaleY: 1, duration: 0.5, ease: E }, 5.2);
+    tl.fromTo("#s4-par", { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: 0.5, ease: E }, 5.5);
+    tl.to("#s4-wrap", { opacity: 0, duration: 0.4, ease: "power1.in" }, 7.87);
+    window.__timelines["s4"] = tl;
+  </script>
+</template>

@@ -1,0 +1,68 @@
+{
+ "total": 79.03,
+ "scenes": [
+  {
+   "id": "s1",
+   "start": 0.0,
+   "duration": 9.74,
+   "vo": 0.9,
+   "vo_dur": 8.043
+  },
+  {
+   "id": "s2",
+   "start": 9.74,
+   "duration": 5.57,
+   "vo": 10.24,
+   "vo_dur": 4.267
+  },
+  {
+   "id": "s3",
+   "start": 15.31,
+   "duration": 9.43,
+   "vo": 15.81,
+   "vo_dur": 8.128
+  },
+  {
+   "id": "s4",
+   "start": 24.74,
+   "duration": 8.32,
+   "vo": 25.24,
+   "vo_dur": 7.019
+  },
+  {
+   "id": "s5",
+   "start": 33.06,
+   "duration": 6.61,
+   "vo": 33.56,
+   "vo_dur": 5.312
+  },
+  {
+   "id": "s6",
+   "start": 39.67,
+   "duration": 9.58,
+   "vo": 40.17,
+   "vo_dur": 8.277
+  },
+  {
+   "id": "s7",
+   "start": 49.25,
+   "duration": 11.58,
+   "vo": 49.75,
+   "vo_dur": 10.283
+  },
+  {
+   "id": "s8",
+   "start": 60.83,
+   "duration": 10.15,
+   "vo": 61.33,
+   "vo_dur": 8.853
+  },
+  {
+   "id": "s9",
+   "start": 70.98,
+   "duration": 8.05,
+   "vo": 71.48,
+   "vo_dur": 3.755
+  }
+ ]
+}

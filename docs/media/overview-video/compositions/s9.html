@@ -1,0 +1,31 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; font-family: Inter, sans-serif; color: #1F2328; }
+    .center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding-bottom: 120px; }
+    #s9-a1 { font-size: 64px; font-weight: 600; letter-spacing: -0.02em; }
+    #s9-a2 { font-size: 42px; color: #6E7781; margin-top: 26px; }
+    #s9-title { font-size: 150px; font-weight: 650; letter-spacing: -0.035em; line-height: 1; }
+    #s9-sub { margin-top: 28px; font-size: 44px; color: #6E7781; }
+    #s9-end { opacity: 0; }
+  </style>
+  <div id="root" data-composition-id="s9" data-width="1920" data-height="1080">
+    <div class="center" id="s9-ask">
+      <div id="s9-a1">Tusker is early.</div>
+      <div id="s9-a2">Try it on one repo, and tell us what breaks.</div>
+    </div>
+    <div class="center" id="s9-end">
+      <div id="s9-title">Tusker</div>
+      <div id="s9-sub">A task tracker for coding agents</div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    const E = "power2.out";
+    tl.fromTo("#s9-a1", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.7, ease: E }, 0.4);
+    tl.fromTo("#s9-a2", { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.7, ease: E }, 1.8);
+    tl.to("#s9-ask", { opacity: 0, duration: 0.5, ease: "power1.in" }, 4.7);
+    tl.fromTo("#s9-end", { opacity: 0 }, { opacity: 1, duration: 0.8, ease: "power1.out" }, 5.2);
+    tl.set({}, {}, 8.05);
+    window.__timelines["s9"] = tl;
+  </script>
+</template>
