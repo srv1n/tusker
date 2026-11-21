@@ -44,19 +44,31 @@ import {
   subscribeStartupQueryCache,
 } from "@/lib/queryPersistence";
 
-// A stale chunk (the server was rebuilt under an open tab) reloads once. Only
-// suppress the error when we actually reload: a suppressed preload error makes
-// the dynamic import resolve to undefined and the router crashes on it. The
-// retry stamp expires so a later rebuild in the same tab can reload again.
+// A stale chunk (the server was rebuilt or swapped under an open window)
+// reloads. An app update replaces the daemon, so the first reload can land on
+// the old daemon while it shuts down and fail again; a single reload then left
+// the window stuck on the router error. Allow a few reloads a minute, backing
+// off so the new daemon has time to come up. Only suppress the error when we
+// actually reload: a suppressed preload error makes the dynamic import resolve
+// to undefined and the router crashes on it.
 window.addEventListener("vite:preloadError", (event) => {
-  const retryKey = "tusker:preload-reload";
-  const lastRetry = Number(window.sessionStorage.getItem(retryKey) ?? 0);
-  if (Date.now() - lastRetry < 30_000) return;
+  const retryKey = "tusker:preload-reloads";
+  const now = Date.now();
+  let recent: number[] = [];
+  try {
+    const stored: unknown = JSON.parse(window.sessionStorage.getItem(retryKey) ?? "[]");
+    if (Array.isArray(stored)) recent = stored.filter((t) => typeof t === "number" && now - t < 60_000);
+  } catch {
+    // A corrupt stamp counts as no retries.
+  }
+  if (recent.length >= 3) return;
   event.preventDefault();
-  window.sessionStorage.setItem(retryKey, Date.now().toString());
-  const url = new URL(window.location.href);
-  url.searchParams.set("_reload", Date.now().toString());
-  window.location.replace(url);
+  window.sessionStorage.setItem(retryKey, JSON.stringify([...recent, now]));
+  window.setTimeout(() => {
+    const url = new URL(window.location.href);
+    url.searchParams.set("_reload", Date.now().toString());
+    window.location.replace(url);
+  }, 1_000 * recent.length);
 });
 
 const queryClient = new QueryClient({
