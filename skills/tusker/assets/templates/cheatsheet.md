@@ -11,7 +11,7 @@ tags: [cheatsheet]
 ## Task flow
 
 ```text
-backlog -> ready -> done        (tusker done: checks pass at HEAD)
+backlog -> ready -> done        (tusker done: records your passing checks at HEAD)
              ^       |
              |       v
            rework <--+          (tusker review --verdict changes_requested)

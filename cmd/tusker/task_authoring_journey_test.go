@@ -151,17 +151,16 @@ func TestTaskAuthoringJourney(t *testing.T) {
 		t.Fatalf("authored human gate did not produce the canonical admission blocker: %#v", idx.Gates[gateIDs[0]].Data)
 	}
 	registerAutomationTestProject(t, vault)
-	if err := func() error {
-		full := []string{"tusker", "start", crossID, "--by", "agent:worker", "--source", "codex"}
-		var runErr error
-		captureStdout(t, func() {
-			command, args := parseCLI(full)
-			args["vault"], args["quiet"] = vault, "true"
-			_, runErr = run(command, args)
-		})
-		return runErr
-	}(); err == nil || !strings.Contains(strings.ToLower(err.Error()), "human") {
-		t.Fatalf("open human gate was not a public start blocker: %v", err)
+	// start never refuses live work; the open gate is printed as a note.
+	full := []string{"tusker", "start", crossID, "--by", "agent:worker", "--source", "codex"}
+	var runErr error
+	out := captureStdout(t, func() {
+		command, args := parseCLI(full)
+		args["vault"] = vault
+		_, runErr = run(command, args)
+	})
+	if runErr != nil || !strings.Contains(out, "note: waiting on "+gateIDs[0]) {
+		t.Fatalf("open human gate was not noted on start: %v\n%s", runErr, out)
 	}
 }
 

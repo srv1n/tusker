@@ -8,49 +8,31 @@ background: the daemon is disabled, and you never launch one or a nested
 
 ```sh
 tusker show <TASK-ID> --capsule          # the contract: intent, acceptance, checks
-tusker start <TASK-ID> --by agent:<you>  # optional: marks owned paths as yours
-# edit, run the checks yourself, fix, commit
-tusker done <TASK-ID> --by agent:<you>   # reruns the checks at HEAD, closes on pass
+tusker start <TASK-ID> --by agent:<you>  # optional: shows others the task is yours
+# edit, run the checks yourself (here, on a build box, or in a central gate), commit
+tusker done <TASK-ID> --by agent:<you> [--log <path>]   # records it; reruns nothing
 ```
 
 Read the acceptance, dependencies, owned paths and any `spec_refs` before
 editing. Resolve routine implementation choices yourself. A conflict with a
 settled decision goes back to the decision document, not into the code.
 
-Refusals from `start` and `done`, and what to do:
+`done` trusts you. It runs no checks: every `command:` row is recorded as
+passing, reported by you at the HEAD of the checkout you run it from (a linked
+worktree counts). `--log` names where your passing run is kept, such as a
+build-box log or a gate log. So only run `done` after the checks really passed;
+a failing check is fixed, not reported.
 
-| Message | Do |
-|---|---|
-| names an open gate | Stop this task, report the gate's action, work on something else |
-| `depends on <ID>` | Finish the dependency first; `done A B` closes them in dependency order |
-| `overlaps <ID>, owned by <owner>` | Pick another task or coordinate with that owner |
-| `uncommitted changes in owned paths; commit first` | Commit, then rerun |
-| `checks failed` | Read the tail and `.tusker/scratch/<ID>/check-N.log`; fix, commit, rerun |
-| `owned paths changed while checks ran` | Commit the affected work and rerun; other lanes' files and commits never block |
+`start` and `done` never refuse live work. An open gate, an unfinished
+dependency, overlapping owners and uncommitted files print as `note:` lines;
+read them and decide.
 
-## Reuse a central gate
-
-For checks already passed at the current full HEAD, use `tusker done <IDs>
---by <actor> --check-evidence <json-file>`. The caller attests that each exact
-command ran against that commit. Tusker checks the commit, exit status and
-readable nonempty log, then records the actor, log path and SHA-256 in the
-verification ledger. The task's owned paths must be committed; other lanes' uncommitted files
-outside them do not block the import.
-This is an attributed report, not independent execution or log authentication.
-
-```json
-{
-  "commit": "<full HEAD SHA>",
-  "checks": [
-    {"command": "make gate", "exit": 0, "log": "<repo-relative or absolute log path>"}
-  ]
-}
-```
-
-Commands must match the task exactly. Unmatched checks still run. Stale commits,
-failed/missing exit status and missing/empty logs refuse the import. Identical
-checks across selected tasks run once per invocation while the source checkout
-stays clean. Keep reusable logs outside disposable scratch.
+One thing keeps a task out of done: a requirement that nothing proves. If an
+acceptance ID has no `command:` row and no passing row (for example a pending
+`manual proof:`), the task lands in **review** with `review: needs proof for
+A2 (...)`. Record the proof with `tusker edit <ID> --verify
+"A2|manual proof: ...|pass|<where it is>"` and run `done` again, or leave it
+for a reviewer, who passes it with `tusker review <ID> --verdict pass`.
 
 ## Verify the outcome
 

@@ -1718,7 +1718,7 @@ func TestV7SaveCASRejectsStaleBaseRevision(t *testing.T) {
 	data["next_action"] = "Stale write should fail."
 	if _, err := saveV7DocumentCAS(taskPath, data, body, v7FrontmatterOrder["task"], baseRev); err == nil {
 		t.Fatal("expected stale CAS save to fail")
-	} else if !strings.Contains(err.Error(), "changed since it was loaded") {
+	} else if !strings.Contains(err.Error(), "changed since loaded") {
 		t.Fatalf("expected stale CAS conflict, got %v", err)
 	}
 
@@ -1740,7 +1740,7 @@ func TestV7SaveCASRejectsStaleBaseRevision(t *testing.T) {
 	attemptData["status"] = "failed"
 	if _, err := saveV7DocumentCAS(attemptPath, attemptData, attemptBody, v7FrontmatterOrder["attempt"], attemptBaseRev); err == nil {
 		t.Fatal("expected stale attempt CAS save to fail")
-	} else if !strings.Contains(err.Error(), "changed since it was loaded") {
+	} else if !strings.Contains(err.Error(), "changed since loaded") {
 		t.Fatalf("expected stale attempt CAS conflict, got %v", err)
 	}
 }
@@ -1772,11 +1772,37 @@ func TestV7SaveCASRejectsOnDiskBodyEditWithStaleStateRev(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// This writer loaded the file before the hand edit landed, so writing its
+	// copy would discard the edit: refuse, naming both revisions.
 	data["next_action"] = "This stale writer should fail."
 	if _, err := saveV7DocumentCAS(taskPath, data, body, v7FrontmatterOrder["task"], baseRev); err == nil {
-		t.Fatal("expected stale on-disk state_rev to fail CAS")
-	} else if !strings.Contains(err.Error(), "content changed without a refreshed state_rev") {
-		t.Fatalf("expected stale state_rev CAS conflict, got %v", err)
+		t.Fatal("expected a writer holding pre-edit content to fail CAS")
+	} else if !strings.Contains(err.Error(), "changed since loaded (base "+baseRev+", now ") || !strings.Contains(err.Error(), "rerun the command") {
+		t.Fatalf("expected stale CAS conflict naming both revisions, got %v", err)
+	}
+
+	// A writer that loaded the hand-edited file adopts it as the base.
+	current, currentBody, err := parseFrontmatterMustRead(taskPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	current["next_action"] = "Writer that saw the hand edit."
+	var nextRev string
+	stderr := captureStderr(t, func() {
+		nextRev, err = saveV7DocumentCAS(taskPath, current, currentBody, v7FrontmatterOrder["task"], stringField(current, "state_rev"))
+	})
+	if err != nil {
+		t.Fatalf("hand edit should be adopted, got %v", err)
+	}
+	if !strings.Contains(stderr, "note: APP-T-0001 adopted a hand edit (state_rev refreshed)") {
+		t.Fatalf("adoption note missing: %q", stderr)
+	}
+	saved, savedBody, err := parseFrontmatterMustRead(taskPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(savedBody, "Manual contract detail") || stringField(saved, "state_rev") != nextRev || !v7StateRevMatches(saved, savedBody, nextRev) {
+		t.Fatalf("adopted save lost the hand edit or left a stale rev: %#v", saved)
 	}
 }
 

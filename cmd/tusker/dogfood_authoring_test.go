@@ -14,19 +14,25 @@ func TestDogfoodAuthoringPlanRefs(t *testing.T) {
 	if err := writeText(filepath.Join(v7RepoRoot(vault), "docs/system/proposals/broken.md"), "# Broken\n"); err != nil {
 		t.Fatal(err)
 	}
-	for _, tc := range []struct{ ref, want, hint string }{
-		{"docs/plans/x.md", "outside docs/system", "docs/system/proposals/x.md"},
-		{"docs/system/proposals/broken.md", "missing target", "kind: spec|proposal|decision"},
-		{"docs/plans/missing.md", "missing target", ""},
-		{"../outside.md", "path escapes", ""},
+	// Any existing file resolves, wherever it lives and with or without
+	// front matter; the fact a doc sits outside docs/system is no refusal.
+	for _, ref := range []string{"docs/plans/x.md", "docs/system/proposals/broken.md"} {
+		if message, _ := v7SpecRefError(vault, ref, nil); message != "" {
+			t.Fatalf("%s should resolve, got %q", ref, message)
+		}
+	}
+	if message, _ := v7SpecRefError(vault, "docs/plans/x.md#Plan", nil); message != "" {
+		t.Fatalf("anchored existing file should resolve, got %q", message)
+	}
+	for _, tc := range []struct{ ref, want string }{
+		{"docs/plans/x.md#Nope", "missing section"},
+		{"docs/plans/missing.md", "missing target"},
+		{"../outside.md", "path escapes"},
 	} {
 		t.Run(tc.ref, func(t *testing.T) {
-			message, hint := v7SpecRefError(vault, tc.ref, nil)
+			message, _ := v7SpecRefError(vault, tc.ref, nil)
 			if !strings.Contains(message, tc.want) {
 				t.Fatalf("want %q, got %q", tc.want, message)
-			}
-			if tc.hint != "" && !strings.Contains(hint, tc.hint) {
-				t.Fatalf("want hint %q, got %q", tc.hint, hint)
 			}
 		})
 	}

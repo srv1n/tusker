@@ -417,12 +417,10 @@ func updateV7TaskCmd(args Args) error {
 	if err != nil {
 		return err
 	}
-	currentRev := stringField(data, "state_rev")
-	if strings.TrimSpace(currentRev) != "" && !v7StateRevMatches(data, body, currentRev) {
-		return tuskerError("CAS_CONFLICT", "V7 object content changed without a refreshed state_rev: "+filepath.Base(note.AbsolutePath), withPath(note.AbsolutePath), withHint("run `tusker check --fix` to repair the object metadata before retrying the control operation"), withContext(map[string]any{"current_rev": currentRev, "actual_rev": v7StateRev(data, body)}))
-	}
-	if strings.TrimSpace(currentRev) != baseRev {
-		return tuskerError("CAS_CONFLICT", "V7 object changed since it was loaded: "+filepath.Base(note.AbsolutePath), withPath(note.AbsolutePath), withHint("reload the object and retry the Tusker control operation"), withContext(map[string]any{"base_rev": baseRev, "current_rev": currentRev}))
+	// The file was just read under the task lock, so it is the content this
+	// edit applies to: a hand edit with a stale state_rev is adopted.
+	if _, err := v7CASAdmit(note.AbsolutePath, data, body, baseRev, true); err != nil {
+		return err
 	}
 	priorFingerprint := directWaveTaskContractFingerprint(data, body)
 	priorStatus := strings.ToLower(strings.TrimSpace(stringField(data, "status")))
@@ -651,7 +649,7 @@ func updateV7TaskCmd(args Args) error {
 		return err
 	}
 	if !args.Bool("quiet") {
-		warnV7UnsatisfiableVerificationRows(id, Note{AbsolutePath: note.AbsolutePath, RelativePath: note.RelativePath, Data: data, Body: body}, idx)
+		reportV7TaskContract(os.Stderr, id, Note{AbsolutePath: note.AbsolutePath, RelativePath: note.RelativePath, Data: data, Body: body}, false)
 	}
 	if args.Bool("json") {
 		emitJSON(map[string]any{"ok": true, "task": id, "state_rev": nextRev, "changes": changes})
@@ -661,29 +659,177 @@ func updateV7TaskCmd(args Args) error {
 	return nil
 }
 
+// warnV7UnsatisfiableVerificationRows runs after `tusker new task` writes a
+// task. The body is accepted as written; anything that would later keep the
+// task from closing is reported here, all at once, each with its fix, followed
+// by a minimal valid body when there is anything to fix.
 func warnV7UnsatisfiableVerificationRows(id string, task Note, idx v7Index) {
-	rows := parseV7VerificationRows(task.Body)
-	if mode := strings.ToLower(fallback(stringField(task.Data, "proof_mode"), defaultV7ProofMode(stringField(task.Data, "risk")))); mode == "inline" {
-		acceptance := v7AcceptanceIDs(task.Body)
-		covered := map[string]bool{}
-		for _, row := range rows {
-			for _, acceptanceID := range v7CoverTextToAcceptanceIDs(row.CoverText, acceptance) {
-				covered[acceptanceID] = true
-			}
-		}
-		for _, acceptanceID := range v7AcceptanceWaivers(task.Data) {
-			covered[acceptanceID] = true
-		}
-		var uncovered []string
-		for _, acceptanceID := range acceptance {
-			if !covered[acceptanceID] {
-				uncovered = append(uncovered, acceptanceID)
-			}
-		}
-		if len(uncovered) > 0 {
-			fmt.Fprintf(os.Stderr, "warning: %s acceptance %s is not in any check row's Covers column, so no check proves it.\n", id, strings.Join(uncovered, ", "))
+	reportV7TaskContract(os.Stderr, id, task, true)
+}
+
+// v7ContractProblem is one thing about a task body that would later block it,
+// with the edit that removes the block.
+type v7ContractProblem struct {
+	Problem string
+	Fix     string
+}
+
+const v7MinimalTaskBodyExample = `## Acceptance
+
+| ID | Outcome |
+|---|---|
+| A1 | <observable outcome> |
+
+## Verification
+
+| Covers | Check | Result | Notes |
+|---|---|---|---|
+| A1 | command: <shell command that exits 0 when A1 holds> | pending | - |`
+
+func reportV7TaskContract(w io.Writer, id string, task Note, creating bool) {
+	vaultPath := ""
+	if task.AbsolutePath != "" {
+		vaultPath = filepath.Dir(filepath.Dir(filepath.Dir(task.AbsolutePath)))
+	}
+	if creating {
+		for _, note := range v7PriorityRiskRuleNotes(task.Data) {
+			fmt.Fprintf(w, "note: %s %s\n", id, note)
 		}
 	}
+	problems := v7TaskContractProblems(vaultPath, task)
+	if len(problems) == 0 {
+		return
+	}
+	fmt.Fprintf(w, "%s: %d thing(s) in the body would keep this task from closing; fix them with `tusker edit %s --body-file <path> --by <actor>`:\n", id, len(problems), id)
+	for i, problem := range problems {
+		fmt.Fprintf(w, "  %d. %s\n     fix: %s\n", i+1, problem.Problem, problem.Fix)
+	}
+	fmt.Fprintf(w, "Minimal valid body:\n\n%s\n\n", v7MinimalTaskBodyExample)
+}
+
+// v7PriorityRiskRuleNotes states every rule that still keys off priority or
+// risk, so neither silently changes how the task is handled. Work level is
+// never derived from them.
+func v7PriorityRiskRuleNotes(data map[string]any) []string {
+	var notes []string
+	risk := strings.ToLower(strings.TrimSpace(stringField(data, "risk")))
+	switch risk {
+	case "high", "critical":
+		notes = append(notes, "risk "+risk+": tasks that depend on this one wait for it to be done (hard dependency by default); the work level stays "+fallback(stringField(data, "work_level"), "unset"))
+	}
+	if risk == "critical" && strings.EqualFold(stringField(data, "proof_mode"), "audit") {
+		notes = append(notes, "risk critical: proof_mode defaults to audit")
+	}
+	return notes
+}
+
+// v7DispatchBlockerFix names the edit that clears a readiness blocker.
+func v7DispatchBlockerFix(id, reason string) string {
+	ready := "; then `tusker edit " + id + " --status ready --by <actor>` if it was parked in backlog"
+	switch {
+	case strings.HasPrefix(reason, "acceptance missing proof mapping"):
+		return "name each Acceptance ID in the Covers cell of a Verification row" + ready
+	case reason == "verification missing":
+		return "add a ## Verification table: | Covers | Check | Result | Notes |" + ready
+	case strings.HasPrefix(reason, "verification missing exact command"):
+		return "write each Check cell as `command: <shell command>`" + ready
+	case strings.HasPrefix(reason, "placeholder acceptance"):
+		return "replace the placeholder with an observable outcome" + ready
+	case strings.Contains(reason, "spec_refs"):
+		return "pass --spec-refs <path of any existing repo file or decision id>, or choose --work-level standard" + ready
+	default:
+		return "edit the task so this no longer applies" + ready
+	}
+}
+
+// v7TaskContractProblems lists every body problem that would later block the
+// task. Coverage follows the done rule: each acceptance ID needs a
+// Verification row that is a runnable command, or one already pass/waived.
+func v7TaskContractProblems(vaultPath string, task Note) []v7ContractProblem {
+	var problems []v7ContractProblem
+	body := task.Body
+	acceptance := v7AcceptanceIDs(body)
+	acceptanceSet := map[string]bool{}
+	for _, id := range acceptance {
+		acceptanceSet[id] = true
+	}
+	for _, line := range strings.Split(sectionContent(body, "## Verification"), "\n") {
+		trimmed := strings.TrimSpace(line)
+		if !strings.HasPrefix(trimmed, "|") {
+			continue
+		}
+		cells := v7MarkdownTableCells(trimmed)
+		if len(cells) == 0 || strings.Trim(strings.Join(cells, ""), "-: ") == "" || strings.EqualFold(cells[0], "covers") {
+			continue
+		}
+		if len(cells) < 3 {
+			problems = append(problems, v7ContractProblem{
+				Problem: fmt.Sprintf("Verification row %q has %d column(s), so it is ignored", trimmed, len(cells)),
+				Fix:     "use four columns: | Covers | Check | Result | Notes |, e.g. | " + cells[0] + " | command: <cmd> | pending | - |",
+			})
+		}
+	}
+	for _, cover := range v7MalformedVerificationRows(body) {
+		problems = append(problems, v7ContractProblem{
+			Problem: "Verification row " + cover + " has no valid Result cell",
+			Fix:     "set Result to pending, pass, fail, blocked, skipped, or waived; escape | as \\| inside the Check command",
+		})
+	}
+	proven := map[string]bool{}
+	pending := map[string][]string{}
+	for _, row := range parseV7VerificationRows(body) {
+		covered := v7CoversToAcceptanceIDs(normalizeV7Covers(splitCSV(row.CoverText)), acceptance)
+		if len(covered) == 0 && len(acceptance) > 0 {
+			problems = append(problems, v7ContractProblem{
+				Problem: fmt.Sprintf("Verification row Covers %q names no Acceptance ID (IDs are %s)", row.CoverText, strings.Join(acceptance, ", ")),
+				Fix:     "put the Acceptance ID(s) this check proves in the Covers cell, e.g. A1 or A1,A2",
+			})
+		}
+		_, isCommand := v7VerificationCommand(row.Check)
+		ok := isCommand || row.Result == "pass" || row.Result == "waived"
+		for _, id := range covered {
+			if ok {
+				proven[id] = true
+			} else {
+				pending[id] = append(pending[id], strings.TrimSpace(row.Check))
+			}
+		}
+	}
+	var unchecked []string
+	for _, id := range acceptance {
+		if proven[id] {
+			continue
+		}
+		if checks := pending[id]; len(checks) > 0 {
+			problems = append(problems, v7ContractProblem{
+				Problem: fmt.Sprintf("%s is checked only by %s, which done cannot run", id, strings.Join(checks, ", ")),
+				Fix:     "write the Check cell as `command: <shell command>`, or have a person mark that row pass",
+			})
+			continue
+		}
+		unchecked = append(unchecked, id)
+	}
+	if len(unchecked) > 0 {
+		problems = append(problems, v7ContractProblem{
+			Problem: "no Verification row covers " + strings.Join(unchecked, ", "),
+			Fix:     "add a row per ID under ## Verification: | " + unchecked[0] + " | command: <cmd> | pending | - |",
+		})
+	}
+	if vaultPath != "" {
+		for _, reason := range v7TaskDispatchBlockers(vaultPath, task) {
+			if strings.HasPrefix(reason, "acceptance missing planned proof") || strings.Contains(reason, "no valid Result cell") {
+				continue // reported above with a per-row fix
+			}
+			problems = append(problems, v7ContractProblem{Problem: reason, Fix: v7DispatchBlockerFix(stringField(task.Data, "id"), reason)})
+		}
+	}
+	if vaultPath != "" && task.RelativePath != "" {
+		errs, _ := validateV7Note(task, validationContext{VaultPath: vaultPath, RelativePath: task.RelativePath}, task.RelativePath)
+		for _, finding := range errs {
+			problems = append(problems, v7ContractProblem{Problem: finding.Message, Fix: fallback(finding.Hint, "see `tusker check`")})
+		}
+	}
+	return problems
 }
 
 func validateV7TaskUpdateDependencies(idx v7Index, taskID string, raws []string) ([]string, error) {

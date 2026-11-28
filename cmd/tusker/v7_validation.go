@@ -13,7 +13,26 @@ import (
 )
 
 var (
-	v7RawLogLinePattern     = regexp.MustCompile(`(?i)\b(PASS|FAIL|panic:|goroutine \d+|exit status \d+|npm ERR!|Traceback \(most recent call last\))\b`)
+	// v7RawLogLinePatterns recognise machine-shaped output lines by their
+	// structure — test-runner framing, log prefixes, timestamps, stack
+	// frames — never by a pass/fail word that ordinary prose also uses.
+	v7RawLogLinePatterns = []*regexp.Regexp{
+		regexp.MustCompile(`^\s*(---|===) (FAIL|PASS|SKIP|RUN|PAUSE|CONT|NAME):?\s`),                                                              // go test framing
+		regexp.MustCompile(`^(ok|FAIL|PASS|\?)\s+\S+\s+(\[no test files\]|[0-9.]+m?s\b|\(cached\))`),                                              // go test package summary
+		regexp.MustCompile(`^(ok|FAIL)\s*\t`),                                                                                                     // go test package summary, tab-separated
+		regexp.MustCompile(`^\s*(FAIL|PASS)\s*$`),                                                                                                 // bare go test verdict
+		regexp.MustCompile(`^\s*(\[(FAIL|PASS|ERROR|WARN|WARNING|INFO|DEBUG|TRACE|FATAL)\]|(FAIL|PASS|ERROR|WARN|INFO|DEBUG|TRACE|FATAL)(:|\t))`), // log level prefix
+		regexp.MustCompile(`^\s*\[?\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2})?`),                                                                    // ISO timestamp prefix
+		regexp.MustCompile(`^\s*\[?\d{2}:\d{2}:\d{2}([.,]\d+)?\]?\s`),                                                                             // clock timestamp prefix
+		regexp.MustCompile(`^\s*\d{4}/\d{2}/\d{2} \d{2}:\d{2}:\d{2}`),                                                                             // Go log package prefix
+		regexp.MustCompile(`^\s*(panic: |fatal error: |goroutine \d+ \[|exit status \d+\s*$|npm ERR!|Traceback \(most recent call last\))`),
+		regexp.MustCompile(`^\s+\S+\.(go|rs|py|js|ts|java|rb|c|cc|cpp|swift|kt):\d+(\s+\+0x[0-9a-f]+)?\s*$`), // Go-style stack frame
+		regexp.MustCompile(`^\s+at \S.*[(:]\S+:\d+(:\d+)?\)?\s*$`),                                           // JS/Java stack frame
+		regexp.MustCompile(`^\s*File ".+", line \d+`),                                                        // Python stack frame
+		regexp.MustCompile(`^\s*\S+\.\w+:\d+:\d+: \S`),                                                       // compiler diagnostic with column
+		regexp.MustCompile(`^\s*\S+\.\w+:\d+: (error|warning|note): `),                                       // compiler diagnostic
+		regexp.MustCompile(`^\s*(error|warning)(\[\w+\])?: \S`),                                              // rustc/cargo diagnostic
+	}
 	v7AcceptanceIDLine      = regexp.MustCompile(`(?i)^A\d+\s*:\s*(.+)$`)
 	v7SHA256Fingerprint     = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
 	v7ProtectedCommonFields = makeSet("schema", "kind", "id", "project", "state_rev")
@@ -1668,21 +1687,50 @@ func validateV7TaskBodyPolicy(body, vaultPath, where string, errors, warnings *[
 	}
 	rawHits := 0
 	section := ""
+	// A run of lines opening with the same upper-case verdict or log-level
+	// token ("FAIL x", "FAIL y", ...) is machine-shaped without other framing.
+	runToken, runLength := "", 0
 	for _, line := range lines {
 		trimmed := strings.TrimSpace(line)
 		if strings.HasPrefix(trimmed, "## ") {
 			section = strings.ToLower(trimmed)
 		}
 		if section == "## verification" && strings.HasPrefix(trimmed, "|") {
+			runToken, runLength = "", 0
 			continue
 		}
-		if v7RawLogLinePattern.MatchString(line) {
+		token := v7RawLogUpperToken.FindString(trimmed)
+		if token != "" && token == runToken {
+			runLength++
+		} else {
+			runToken, runLength = token, 1
+		}
+		switch {
+		case v7RawLogLine(line):
+			rawHits++
+		case token != "" && runLength == v7RawLogRepeatRun:
+			rawHits += v7RawLogRepeatRun
+		case token != "" && runLength > v7RawLogRepeatRun:
 			rawHits++
 		}
 	}
 	if policy.ForbidRawLogsInTask && rawHits >= 5 {
 		*errors = append(*errors, issue("TASK_RAW_LOG_IN_BODY", "V7 task body appears to contain raw command output", where, "store raw debug exhaust under .tusker/scratch/<task>/ and summarize the proof signal in verification or an attempt summary", nil))
 	}
+}
+
+var v7RawLogUpperToken = regexp.MustCompile(`^(PASS|FAIL|ERROR|WARN|WARNING|INFO|DEBUG|TRACE|FATAL|SKIP|OK)\b`)
+
+const v7RawLogRepeatRun = 3
+
+// v7RawLogLine reports whether one body line is shaped like machine output.
+func v7RawLogLine(line string) bool {
+	for _, pattern := range v7RawLogLinePatterns {
+		if pattern.MatchString(line) {
+			return true
+		}
+	}
+	return false
 }
 
 func validateV7Body(body, vaultPath, where string, errors, warnings *[]Issue) {
@@ -1860,7 +1908,19 @@ func v7FrontmatterWarnLimit(vaultPath string) int {
 
 func v7AcceptanceHasProof(body string) bool {
 	content := strings.ToLower(sectionContent(body, "## Acceptance"))
-	return strings.Contains(content, "| proof |") || strings.Contains(content, "proof:")
+	if strings.Contains(content, "| proof |") || strings.Contains(content, "proof:") {
+		return true
+	}
+	// The mapping may live in Verification instead: a Covers cell naming an
+	// acceptance ID maps that outcome to its proof, so a plain `| ID | Outcome |`
+	// table or `- A1:` bullets need no proof column of their own.
+	acceptance := v7AcceptanceIDs(body)
+	for _, row := range parseV7VerificationRows(body) {
+		if len(v7CoverTextToAcceptanceIDs(row.CoverText, acceptance)) > 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // v7PlannedAcceptanceProofGaps checks the handoff plan, not executed proof.
@@ -2183,6 +2243,12 @@ func v7AcceptanceIDFromLine(line string) string {
 	}
 	lower := strings.ToLower(trimmed)
 	if !strings.HasPrefix(lower, "- [ ]") && !strings.HasPrefix(lower, "- [x]") {
+		// A plain bullet counts when it starts with an ID: `- A1: outcome`.
+		if strings.HasPrefix(trimmed, "- ") || strings.HasPrefix(trimmed, "* ") {
+			if match := v7AcceptanceIDLine.FindStringSubmatch(strings.TrimSpace(trimmed[2:])); match != nil {
+				return normalizeV7AcceptanceID(strings.Split(match[0], ":")[0])
+			}
+		}
 		return ""
 	}
 	item := strings.TrimSpace(trimmed[5:])

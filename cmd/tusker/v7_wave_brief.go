@@ -169,7 +169,7 @@ func buildWaveBriefWithRuns(idx v7Index, wave Note, runs map[string]RunStatus) w
 		Schema: waveBriefSchema, WaveID: waveID, Title: stringField(wave.Data, "title"),
 		ExpectedOutcome: stringField(wave.Data, "summary"),
 		WaveHref:        waveDeepLink(stringField(wave.Data, "project"), waveID), SectionOrder: append([]string{}, waveBriefSectionOrder...),
-		Outcome:    waveBriefOutcome{Counts: map[string]int{"implemented": 0, "proven": 0, "reviewed": 0, "landed": 0, "documented": 0, "reworkParked": 0, "humanAction": 0, "notStarted": 0, "inFlight": 0}, Tasks: []waveTaskState{}},
+		Outcome:    waveBriefOutcome{Counts: map[string]int{"delivered": 0, "implemented": 0, "proven": 0, "reviewed": 0, "landed": 0, "documented": 0, "reworkParked": 0, "humanAction": 0, "notStarted": 0, "inFlight": 0}, Tasks: []waveTaskState{}},
 		NotStarted: []waveBriefTask{}, SeeIt: []waveBriefArtifact{}, Landed: []waveBriefTask{}, Rework: []waveBriefRework{}, HumanAction: []waveBriefHumanAction{}, Docs: []waveBriefDocumentation{},
 	}
 	landing := successfulWaveLandings(wave)
@@ -190,6 +190,9 @@ func buildWaveBriefWithRuns(idx v7Index, wave Note, runs map[string]RunStatus) w
 			b.NotStarted = append(b.NotStarted, waveBriefTask{TaskID: taskID, Title: stringField(task.Data, "title"), TaskHref: taskDeepLink(stringField(task.Data, "project"), taskID)})
 		} else if inFlight {
 			b.Outcome.Counts["inFlight"]++
+		}
+		if strings.EqualFold(strings.TrimSpace(stringField(task.Data, "status")), "done") {
+			b.Outcome.Counts["delivered"]++
 		}
 		if state.Implementation == "present" {
 			b.Outcome.Counts["implemented"]++
@@ -241,7 +244,7 @@ func buildWaveBriefWithRuns(idx v7Index, wave Note, runs map[string]RunStatus) w
 	if b.Outcome.FullyDrained {
 		b.Outcome.Summary = fmt.Sprintf("Delivered %d of %d tasks; the wave is proven, reviewed, landed, and documented as required.", len(b.Outcome.Tasks), len(members))
 	} else {
-		b.Outcome.Summary = fmt.Sprintf("Delivered %d of %d tasks; %d not started, %d in flight, %d parked for machine rework, and %d require human action.", b.Outcome.Counts["landed"], len(members), b.Outcome.Counts["notStarted"], b.Outcome.Counts["inFlight"], len(b.Rework), len(b.HumanAction))
+		b.Outcome.Summary = fmt.Sprintf("Delivered %d of %d tasks; %d not started, %d in flight, %d parked for machine rework, and %d require human action.", b.Outcome.Counts["delivered"], len(members), b.Outcome.Counts["notStarted"], b.Outcome.Counts["inFlight"], len(b.Rework), len(b.HumanAction))
 	}
 	return b
 }
@@ -281,8 +284,14 @@ func waveBriefState(idx v7Index, task Note, landed bool) waveTaskState {
 			doc = "documented"
 		}
 	}
+	// done is the delivery record: the task's checks ran and its Verification
+	// ledger and closing commit were recorded by `tusker done`. The brief must
+	// not re-judge it against legacy receipts or a missing proof_status.
+	if status == "done" && proof != "waived" {
+		proof = "satisfied"
+	}
 	landingState := "not_landed"
-	if landed {
+	if landed || (status == "done" && strings.TrimSpace(stringField(task.Data, "closed_commit")) != "") {
 		landingState = "landed"
 	}
 	taskID := stringField(task.Data, "id")

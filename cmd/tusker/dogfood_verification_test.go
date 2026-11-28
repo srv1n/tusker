@@ -146,27 +146,6 @@ func TestDogfoodProofPolicyChangeKeepsReceipts(t *testing.T) {
 	}
 }
 
-func TestDogfoodDoneSkipsDependentsOfARefusedTask(t *testing.T) {
-	vault, _, _ := adoptFixture(t, "APP-T-0001", nil)
-	first := walkthroughNote(t, vault, "APP-T-0001")
-	writeDirectTask(t, vault, "APP-T-0002", "", map[string]any{
-		"status": "ready", "readiness": "ready", "source_sha": stringField(first.Data, "source_sha"),
-		"work_revision": 1, "owned_paths": []string{"submitted.txt"}, "dependencies": []string{"APP-T-0001"},
-	})
-	counter := filepath.Join(t.TempDir(), "runs")
-	dogfoodSetChecks(t, vault, "APP-T-0001", "false")
-	dogfoodSetChecks(t, vault, "APP-T-0002", "test -f submitted.txt && printf x >> "+shellSingleQuote(counter))
-	out := captureStdout(t, func() {
-		_ = doneCmd(Args{"vault": vault, "_pos": "APP-T-0001 APP-T-0002", "by": "agent:builder", "json": "true"})
-	})
-	if !strings.Contains(out, "skipped: depends on APP-T-0001") {
-		t.Fatalf("dependent was not reported as skipped: %s", out)
-	}
-	if _, err := os.Stat(counter); err == nil {
-		t.Fatal("dependent ran its checks although its dependency was refused")
-	}
-}
-
 func TestDogfoodVerifyRemoveTakesSeveralRows(t *testing.T) {
 	vault, _, _ := adoptFixture(t, "APP-T-0001", nil)
 	dogfoodSetChecks(t, vault, "APP-T-0001", "test -f one", "test -f two", "test -f three")

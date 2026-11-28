@@ -237,7 +237,7 @@ func TestDirectWaveAuthoringTaskUpdateCAS(t *testing.T) {
 	}
 	newBodyPath := directAuthoringBodyPath(t, vault, "body-v2.md", "# Updated\n\nReplacement body.\n")
 	err = updateV7TaskCmd(Args{"vault": vault, "quiet": "true", "_pos0": "TSK-T-0001", "if-revision": "sha256:stale", "title": "Should not land", "body-file": newBodyPath, "by": "agent:builder"})
-	if err == nil || !strings.Contains(err.Error(), "changed since it was loaded") {
+	if err == nil || !strings.Contains(err.Error(), "changed since loaded") {
 		t.Fatalf("stale revision error=%v, want a CAS refusal", err)
 	}
 	after, afterBody, err := parseFrontmatterMustRead(taskPath)

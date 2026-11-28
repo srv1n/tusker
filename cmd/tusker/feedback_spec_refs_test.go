@@ -6,21 +6,22 @@ import (
 	"testing"
 )
 
-func TestNewEpicRejectsUnresolvableSpecRefWithReason(t *testing.T) {
+// An existing file outside docs/system, with no front matter, is a valid
+// spec_ref; a missing one is still refused with its reason.
+func TestNewEpicSpecRefResolvesAnyExistingFile(t *testing.T) {
 	vault := v7DirectTestVault(t)
 	if err := writeText(filepath.Join(v7RepoRoot(vault), "docs", "notes.md"), "# Notes\n\nNo front matter.\n"); err != nil {
 		t.Fatal(err)
 	}
-	err := newV7Epic(Args{"vault": vault, "quiet": "true", "acronym": "BAD", "title": "Bad", "summary": "Bad refs.", "spec-refs": "docs/notes.md"})
+	if err := newV7Epic(Args{"vault": vault, "quiet": "true", "acronym": "DOC", "title": "Doc", "summary": "Doc refs.", "spec-refs": "docs/notes.md"}); err != nil {
+		t.Fatalf("existing file refused as spec_ref: %v", err)
+	}
+	err := newV7Epic(Args{"vault": vault, "quiet": "true", "acronym": "BAD", "title": "Bad", "summary": "Bad refs.", "spec-refs": "docs/missing.md"})
 	if err == nil {
-		t.Fatal("expected new epic to reject an unresolvable spec_ref")
+		t.Fatal("expected new epic to reject a missing spec_ref")
 	}
-	issue := errorToIssue(err)
-	if !strings.Contains(issue.Message, "spec_ref does not resolve: docs/notes.md (") {
+	if issue := errorToIssue(err); !strings.Contains(issue.Message, "spec_ref does not resolve: docs/missing.md (missing target") {
 		t.Fatalf("missing reason in message: %s", issue.Message)
-	}
-	if !strings.Contains(issue.Hint, "docs/system/proposals/notes.md") {
-		t.Fatalf("missing move hint: %s", issue.Hint)
 	}
 	if fileExists(filepath.Join(vault, "work", "epics", "BAD.md")) {
 		t.Fatal("rejected epic was written")

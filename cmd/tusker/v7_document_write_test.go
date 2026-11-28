@@ -123,7 +123,7 @@ func TestV7SkillMutationUsesOneLockForDocumentAndMaterialEpoch(t *testing.T) {
 	}
 }
 
-func TestV7DocumentCASRejectsBodyOnlyHumanEditWithStaleStateRev(t *testing.T) {
+func TestV7DocumentCASAdoptsBodyOnlyHumanEditWithStaleStateRev(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "APP-T-0001.md")
 	body := "\n## Question\n\nOriginal.\n"
 	data := map[string]any{"schema": "tusker.task/v7", "kind": "task", "id": "APP-T-0001", "next_action": "start"}
@@ -149,12 +149,14 @@ func TestV7DocumentCASRejectsBodyOnlyHumanEditWithStaleStateRev(t *testing.T) {
 		t.Fatal(err)
 	}
 	current["next_action"] = "continue"
-	if _, err := saveV7DocumentCAS(path, current, editedBody, v7FrontmatterOrder["task"], stringField(current, "state_rev")); err == nil {
-		t.Fatal("expected stale body edit to require reconciliation")
+	// The caller saw the hand edit (its body equals the disk body), so the
+	// write adopts it and refreshes state_rev instead of refusing.
+	if _, err := saveV7DocumentCAS(path, current, editedBody, v7FrontmatterOrder["task"], stringField(current, "state_rev")); err != nil {
+		t.Fatalf("hand edit was not adopted: %v", err)
 	}
 	finalData, finalBody, err := parseFrontmatterMustRead(path)
-	if err != nil || !strings.Contains(finalBody, "Human prose edit.") || v7StateRevMatches(finalData, finalBody, stringField(finalData, "state_rev")) {
-		t.Fatalf("stale body edit was overwritten or certified: body=%q data=%#v err=%v", finalBody, finalData, err)
+	if err != nil || !strings.Contains(finalBody, "Human prose edit.") || !v7StateRevMatches(finalData, finalBody, stringField(finalData, "state_rev")) || stringField(finalData, "next_action") != "continue" {
+		t.Fatalf("hand edit lost or state_rev not refreshed: body=%q data=%#v err=%v", finalBody, finalData, err)
 	}
 }
 

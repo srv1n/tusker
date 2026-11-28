@@ -213,23 +213,23 @@ func TestWalkthroughWaveStatusStaleProofAndPausedPartialFailure(t *testing.T) {
 	if failed := walkthroughMember(t, review, "APP-T-0002"); failed.eligibility != "blocked" || failed.Phase != "failed" || !strings.Contains(failed.WaitingReason, "workspace setup failed") {
 		t.Fatalf("partial setup failure hidden: %#v", failed)
 	}
+	// done is the delivery record: a done member is completed whatever its
+	// legacy receipts say, and it never offers Start again.
 	for _, taskID := range []string{"APP-T-0003", "APP-T-0004", "APP-T-0005"} {
-		blocked := walkthroughMember(t, review, taskID)
-		if blocked.eligibility != "waiting" || blocked.Phase != "proof_blocked" {
-			t.Fatalf("done task %s with invalid proof became startable: %#v", taskID, blocked)
+		done := walkthroughMember(t, review, taskID)
+		if done.eligibility != "completed" || done.Phase != "completed" {
+			t.Fatalf("done task %s was not projected as delivered: %#v", taskID, done)
 		}
 	}
 	for _, control := range review.Controls {
 		if (control.Scope == "APP-T-0003" || control.Scope == "APP-T-0004" || control.Scope == "APP-T-0005") && control.Enabled {
-			t.Fatalf("proof-blocked task has enabled Start: %#v", control)
+			t.Fatalf("done task has enabled Start: %#v", control)
 		}
 	}
-	foundStale := false
 	for _, blocker := range review.Blockers {
-		foundStale = foundStale || blocker.Code == "STRICT_PROOF_MISSING"
-	}
-	if !foundStale {
-		t.Fatalf("completed task's missing/stale proof was hidden: %#v", review.Blockers)
+		if strings.HasPrefix(blocker.Code, "STRICT_PROOF_") {
+			t.Fatalf("done task was re-judged against legacy receipts: %#v", blocker)
+		}
 	}
 }
 

@@ -611,7 +611,6 @@ func buildDirectWaveReviewFrom(vaultPath string, store *RuntimeStore, projectID,
 		}
 	}
 	projectCap := projectActiveRunLimit(wf)
-	landed := armedWaveLandedMembers(wave)
 	frontiers, cycle := directWaveFrontiers(members, idx)
 	if cycle != nil {
 		review.Blockers = append(review.Blockers, directStartBlocker{Code: "MATERIAL_CYCLIC", Reason: "member dependency cycle: " + strings.Join(cycle, ", "), Action: "remove the cyclic dependency edge"})
@@ -687,29 +686,19 @@ func buildDirectWaveReviewFrom(vaultPath string, store *RuntimeStore, projectID,
 		if store != nil && hasStoredRun {
 			workspace, workspaceErr = recoveryCommandVerificationWorkspace(store, vaultPath, task, storedRun)
 		}
-		// The run workspace, when it resolves, supersedes the checkout material;
-		// skip hashing the checkout for an answer that would be discarded.
-		if workspace != nil && workspaceErr == nil {
+		// A done task is delivered and a review task awaits review: the task
+		// record and its Verification ledger are the proof, so neither is
+		// re-judged against legacy verification receipts. Other members keep
+		// the receipt diagnosis as information only.
+		taskStatus := strings.ToLower(strings.TrimSpace(stringField(task.Data, "status")))
+		switch {
+		case taskStatus == "done" || taskStatus == "review":
+		case workspace != nil && workspaceErr == nil:
+			// The run workspace, when it resolves, supersedes the checkout
+			// material; skip hashing the checkout for a discarded answer.
 			member.ProofInvalidation = v7VerificationReceiptInvalidationForWorkspace(vaultPath, task, workspace)
-		} else {
+		default:
 			member.ProofInvalidation = v7VerificationReceiptInvalidation(vaultPath, task)
-		}
-		proofCode, proofStale := "", ""
-		if member.ProofInvalidation != nil {
-			proofStale = member.ProofInvalidation.Explanation
-			switch member.ProofInvalidation.Kind {
-			case "missing":
-				proofCode = "STRICT_PROOF_MISSING"
-			case "failed":
-				proofCode = "STRICT_PROOF_FAILED"
-			case "unavailable":
-				proofCode = "STRICT_PROOF_UNAVAILABLE"
-			default:
-				proofCode = "STRICT_PROOF_STALE"
-			}
-		}
-		if proofStale != "" && strings.EqualFold(stringField(task.Data, "status"), "done") {
-			review.Blockers = append(review.Blockers, directStartBlocker{Code: proofCode, TaskID: id, Reason: proofStale, Action: "re-run current command proof for " + id})
 		}
 		liveRun := directWaveLiveRun(runs, firstNonEmpty(recordID, id), time.Now().UTC())
 		owner := ""
@@ -740,7 +729,9 @@ func buildDirectWaveReviewFrom(vaultPath string, store *RuntimeStore, projectID,
 		// state_rev no longer covers its bytes cannot certify the wave as
 		// complete, and a stale member is never startable. Live admitted work
 		// still reports running — the recorded blocker flags the drift.
-		case taskStale == "" && proofStale == "" && (landed[id] && status == "done" || status == "done"):
+		case taskStale == "" && status == "done" && !(owner != "" && admitted && liveRun.Lane != runLaneReview):
+			// A done member is delivered; only a still-live admitted
+			// implementation run on it keeps reporting that run below.
 			member.eligibility = "completed"
 			member.Phase = "completed"
 		case owner != "" && admitted && liveRun.Lane == runLaneReview:
@@ -759,14 +750,6 @@ func buildDirectWaveReviewFrom(vaultPath string, store *RuntimeStore, projectID,
 			member.Lane = storedRun.Lane
 			member.WaitingReason = "the previous review result does not match the current task snapshot"
 			review.Blockers = append(review.Blockers, directStartBlocker{Code: "REVIEW_SNAPSHOT_STALE", TaskID: id, Reason: member.WaitingReason, Action: "retry independent review for " + id})
-		case status == "review" && proofStale != "":
-			// A submitted member whose recorded checks no longer cover current
-			// material is blocked on proof, not on a reviewer: re-running the
-			// checks is the one supported action. Review-lane failures above
-			// keep their own diagnosis and recovery.
-			member.eligibility = "waiting"
-			member.Phase = "proof_blocked"
-			member.WaitingReason = proofStale
 		case status == "review":
 			member.eligibility = "waiting"
 			member.Phase = "awaiting_review"
@@ -781,10 +764,6 @@ func buildDirectWaveReviewFrom(vaultPath string, store *RuntimeStore, projectID,
 			member.Responsible = "operator"
 			member.WaitingReason = strings.TrimPrefix(storedRun.LastError, "dispatch blocked: ")
 			review.Blockers = append(review.Blockers, directStartBlocker{Code: "DISPATCH_BLOCKED", TaskID: id, Reason: member.WaitingReason, Action: "repair the task contract for " + id + " and retry"})
-		case status == "done" && proofStale != "":
-			member.eligibility = "waiting"
-			member.Phase = "proof_blocked"
-			member.WaitingReason = proofStale
 		case hasStoredRun && storedRun.Terminal && projectedAttemptOutcome(storedRun.AttemptOutcome, storedRun.LastError) == AttemptOutcomeUnknown:
 			member.eligibility = "blocked"
 			member.Phase = "outcome_unknown"

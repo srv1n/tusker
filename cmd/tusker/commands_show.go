@@ -64,7 +64,7 @@ func showNoteCmd(args Args) error {
 			Schema: "tusker.task-status/v1", ReadOnly: true,
 			ID: stringField(note.Data, "id"), Kind: noteDisplayKind(note.Data),
 			Title: stringField(note.Data, "title"), Status: stringField(note.Data, "status"),
-			Readiness: stringField(note.Data, "readiness"), StateRev: stringField(note.Data, "state_rev"), Capsule: strings.TrimSpace(renderCapsuleWithIndex(note, vaultPath, idx)),
+			Readiness: stringField(v7LiveTaskNote(vaultPath, note, idx).Data, "readiness"), StateRev: stringField(note.Data, "state_rev"), Capsule: strings.TrimSpace(renderCapsuleWithIndex(note, vaultPath, idx)),
 			DependencyContracts: contracts, State: state,
 		})
 		return nil
@@ -175,7 +175,26 @@ func renderCapsuleWithVault(note Note, vaultPath string) string {
 	return renderCapsuleWithIndex(note, vaultPath, idx)
 }
 
+// v7LiveTaskNote overlays the readiness and next-step fields projected from
+// the live index (dependencies, gates, status) onto a task note, so a read
+// surface never repeats a wait a since-cleared blocker left in frontmatter.
+func v7LiveTaskNote(vaultPath string, note Note, idx v7Index) Note {
+	if noteDisplayKind(note.Data) != "task" || len(idx.Tasks) == 0 || !strings.HasSuffix(stringField(note.Data, "schema"), "/v7") {
+		return note
+	}
+	projected := v7ProjectedTaskState(vaultPath, note, idx)
+	data := cloneNoteData(note.Data)
+	for _, key := range []string{"readiness", "next_owner", "next_source", "next_ref", "next_action"} {
+		if value, ok := projected[key]; ok {
+			data[key] = value
+		}
+	}
+	note.Data = data
+	return note
+}
+
 func renderCapsuleWithIndex(note Note, vaultPath string, idx v7Index) string {
+	note = v7LiveTaskNote(vaultPath, note, idx)
 	content, hasFrontmatterCapsule := renderV7FrontmatterCapsule(note)
 	if !hasFrontmatterCapsule {
 		content = strings.TrimSpace(sectionContent(note.Body, "## Agent capsule"))

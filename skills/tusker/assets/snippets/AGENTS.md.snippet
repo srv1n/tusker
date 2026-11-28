@@ -8,8 +8,8 @@ Load the guide for the current task stage; a status question needs no more.
 - Create records with `tusker new epic|task|gate|decision`. Use the CLI, not
   direct markdown edits, for tracker records.
 - Implement the task yourself: optionally `tusker start <ID> --by <you>`, commit,
-  then `tusker done <IDs>|--since <ref> --by <you>`. `done` reruns the task's
-  checks at HEAD and closes it when they pass. Never launch a daemon or a
+  then `tusker done <IDs>|--since <ref> --by <you>`. Run the checks yourself
+  first; `done` reruns nothing and records them as passing at your HEAD. Never launch a daemon or a
   nested worker.
 - A person is needed only for credentials, OAuth or account access, payment,
   or a destructive external action: add a gate with `tusker new gate --blocks

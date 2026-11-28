@@ -39,8 +39,10 @@ func TestTrustDocumentRouting(t *testing.T) {
 		if !v7SpecRefExists(filepath.Join(root, ".tusker"), ".tusker/specs/current.md", nil) {
 			t.Fatal("current .tusker/specs reference did not resolve")
 		}
-		if v7SpecRefExists(filepath.Join(root, ".tusker"), "docs/specs/legacy.md", nil) {
-			t.Fatal("obsolete docs/specs reference resolved as governing spec")
+		// spec_refs accept any existing repo file (enabler ruling 2026-11-28);
+		// the docgraph governing route above still excludes it.
+		if !v7SpecRefExists(filepath.Join(root, ".tusker"), "docs/specs/legacy.md", nil) {
+			t.Fatal("existing docs/specs file did not resolve as a spec_ref")
 		}
 	})
 

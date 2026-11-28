@@ -9,11 +9,11 @@ import (
 )
 
 var v7WaveGroupOrder = []string{
-	armedWaveRunnable, armedWaveRunning, armedWaveReview, armedWaveLanded,
+	armedWaveRunnable, armedWaveRunning, armedWaveReview, armedWaveLanded, armedWaveDone,
 	armedWaveMachineParked, armedWaveHumanBlocked, armedWaveDisarmed, armedWaveStaleAuthorization,
 	armedWaveDependencyWaiting,
 	// Retain the old empty headings for scripts parsing the pre-DAG display.
-	"done", "parked", "ready", "blocked",
+	"parked", "ready", "blocked",
 }
 
 func shiftV7WaveArgs(args Args, n int) Args {
@@ -545,11 +545,15 @@ func v7DerivedWaveState(idx v7Index, wave Note) (string, string) {
 		return "open", ""
 	}
 	perTask := v7WaveLandsPerTask(wave)
+	committed := true
 	for _, member := range members {
 		task, ok := idx.Tasks[member]
 		status := stringField(task.Data, "status")
 		if !ok || (status != "done" && !(perTask && v7TerminalTaskStatus(status))) {
 			return "open", ""
+		}
+		if status != "done" || strings.TrimSpace(stringField(task.Data, "closed_commit")) == "" {
+			committed = false
 		}
 	}
 	if landedAt := strings.TrimSpace(stringField(wave.Data, "landed_at")); landedAt != "" {
@@ -561,9 +565,10 @@ func v7DerivedWaveState(idx v7Index, wave Note) (string, string) {
 		}
 		return "landed", receiptAt
 	}
-	if perTask {
-		// Each member merged into the default branch as it passed, so a wave
-		// whose members are all terminal is complete.
+	if perTask || committed {
+		// Each member merged into the default branch as it passed (or `tusker
+		// done` recorded the commit that closed it), so a wave whose members
+		// are all terminal is complete.
 		return "landed", time.Now().UTC().Format(time.RFC3339)
 	}
 	// All members being done is a precondition for landing, not proof that Git
@@ -688,6 +693,14 @@ func v7WaveProofLine(vaultPath string, idx v7Index, task Note) string {
 	status := fallback(stringField(task.Data, "proof_status"), "pending")
 	if status == "satisfied" || status == "waived" {
 		return status
+	}
+	// done and review are lifecycle facts recorded with the Verification
+	// ledger; the proof line reports them instead of re-deriving coverage.
+	switch strings.ToLower(strings.TrimSpace(stringField(task.Data, "status"))) {
+	case "done":
+		return "delivered"
+	case "review":
+		return "awaiting review"
 	}
 	report := computeV7ProofReport(vaultPath, task, idx)
 	missing := append([]string{}, report.Missing...)

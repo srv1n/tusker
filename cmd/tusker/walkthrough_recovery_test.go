@@ -300,8 +300,8 @@ func rerunChecksCommandTaskBody(id string) string {
 
 // TestWalkthroughRerunChecksFailedCommand pins the verification recovery
 // ordering: a failed command must not move the task to review before the
-// check succeeds — the member stays at its prior status and keeps offering an
-// enabled rerun_checks instead of an awaiting-review dead end.
+// check succeeds — the member stays at its prior status, and the wave
+// projection follows that status (done is delivered, review awaits review).
 func TestWalkthroughRerunChecksFailedCommand(t *testing.T) {
 	vault, store, project := authorityFixture(t)
 	writeDirectTaskBody(t, vault, "APP-T-0001", "W-0001", map[string]any{
@@ -342,17 +342,22 @@ func TestWalkthroughRerunChecksFailedCommand(t *testing.T) {
 		workspaces[id] = workspace
 	}
 
-	// Both members are blocked on proof, not on a reviewer, before recovery.
-	review, err := buildDirectWaveReview(vault, store, project.ProjectID, "W-0001", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, id := range []string{"APP-T-0001", "APP-T-0002"} {
-		member := walkthroughMember(t, review, id)
-		if member.Phase != "proof_blocked" || member.Recovery == nil || member.Recovery.Action != "rerun_checks" || !member.Recovery.Enabled {
-			t.Fatalf("%s was not projected as proof-blocked with an enabled rerun_checks: %#v", id, member)
+	// Lifecycle status is the projection: the done member is delivered and
+	// the review member awaits review, whatever their legacy receipts say.
+	assertStatusPhases := func(when string) {
+		t.Helper()
+		review, err := buildDirectWaveReview(vault, store, project.ProjectID, "W-0001", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if member := walkthroughMember(t, review, "APP-T-0001"); member.Phase != "completed" {
+			t.Fatalf("%s: done member not delivered: %#v", when, member)
+		}
+		if member := walkthroughMember(t, review, "APP-T-0002"); member.Phase != "awaiting_review" {
+			t.Fatalf("%s: review member not awaiting review: %#v", when, member)
 		}
 	}
+	assertStatusPhases("before recovery")
 
 	// A failing command refuses at the verify lane and leaves the task at its
 	// prior status — done stays done, review stays review — with the same
@@ -372,16 +377,7 @@ func TestWalkthroughRerunChecksFailedCommand(t *testing.T) {
 	if status := stringField(walkthroughNote(t, vault, "APP-T-0002").Data, "status"); status != "review" {
 		t.Fatalf("failed verification moved a submitted task to %q", status)
 	}
-	review, err = buildDirectWaveReview(vault, store, project.ProjectID, "W-0001", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, id := range []string{"APP-T-0001", "APP-T-0002"} {
-		member := walkthroughMember(t, review, id)
-		if member.Phase != "proof_blocked" || member.Recovery == nil || member.Recovery.Action != "rerun_checks" || !member.Recovery.Enabled {
-			t.Fatalf("%s: failed verification hid the rerun_checks recovery: %#v", id, member)
-		}
-	}
+	assertStatusPhases("after refused recovery")
 
 	// Once the command actually passes, the receipt is recorded first and
 	// only then does the member reopen for independent review.
@@ -401,14 +397,14 @@ func TestWalkthroughRerunChecksFailedCommand(t *testing.T) {
 	if directive, err := store.RunDirective(project.ProjectID, "APP-T-0001"); err != nil || directive == nil || directive.State != "queued" || directive.WaveID != "W-0001" {
 		t.Fatalf("recovery queued no wave-bound review directive: directive=%#v err=%v", directive, err)
 	}
-	review, err = buildDirectWaveReview(vault, store, project.ProjectID, "W-0001", nil)
+	review, err := buildDirectWaveReview(vault, store, project.ProjectID, "W-0001", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if member := walkthroughMember(t, review, "APP-T-0001"); member.Phase != "awaiting_review" {
 		t.Fatalf("verified member not projected as awaiting review: %#v", member)
 	}
-	if member := walkthroughMember(t, review, "APP-T-0002"); member.Phase != "proof_blocked" || member.Recovery == nil || member.Recovery.Action != "rerun_checks" || !member.Recovery.Enabled {
-		t.Fatalf("sibling lost its rerun_checks recovery: %#v", member)
+	if member := walkthroughMember(t, review, "APP-T-0002"); member.Phase != "awaiting_review" {
+		t.Fatalf("sibling left review: %#v", member)
 	}
 }

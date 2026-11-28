@@ -31,7 +31,7 @@ var (
 )
 
 // lintV7PlainTopLayer warns when a task's plain top layer slips into code words,
-// and blocks a demanding task (p0/p1 or medium+ risk) from going ready while it
+// and blocks a demanding task (see v7TaskIsDemanding) from going ready while it
 // still reads like code. It is the single wiring point called from
 // validateV7Task; all detection lives here.
 func lintV7PlainTopLayer(note Note, where string, errors, warnings *[]Issue) {
@@ -54,9 +54,14 @@ func lintV7PlainTopLayer(note Note, where string, errors, warnings *[]Issue) {
 }
 
 // v7TaskIsDemanding reports whether a task carries enough weight that its plain
-// top layer must be clean before it can promote to ready: p0/p1 priority or
-// medium-and-up risk, matching the spec's ready-gate rule for hard tasks.
+// top layer must be clean and its spec_refs must resolve before it can promote
+// to ready. The author's work_level decides: priority and risk never upgrade a
+// light or standard task. Only a task with no work_level at all (legacy
+// records) falls back to p0/p1 priority or medium-and-up risk.
 func v7TaskIsDemanding(data map[string]any) bool {
+	if level := strings.ToLower(strings.TrimSpace(stringField(data, "work_level"))); level != "" {
+		return level == "demanding"
+	}
 	switch strings.ToLower(strings.TrimSpace(stringField(data, "priority"))) {
 	case "p0", "p1":
 		return true

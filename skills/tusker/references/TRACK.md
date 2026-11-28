@@ -22,9 +22,9 @@ acceptance. Add one with `tusker edit <TASK-ID> --covers A1 --check
 "command: go test ./pkg" --result pending`; escape `|` as `\|`. A task that builds a
 decision names it in `--spec-refs`.
 
-Owned paths keep parallel sessions apart: `start` refuses a task whose paths
-overlap one someone else holds. Hard dependencies must be done before a task
-closes.
+Owned paths show who is working where: `start` notes a task whose paths
+overlap one someone else holds. Hard dependencies order the work; `done` notes
+an unfinished one but does not refuse.
 
 ## Implement and finish
 
@@ -34,12 +34,13 @@ tusker done <TASK-ID> --by <agent>
 tusker done --since <ref> --by <agent>
 ```
 
-`done` runs each distinct check once at HEAD with your environment. All pass:
-the task closes. A failure prints the tail and the log path; fix, commit, and
-rerun. Only the task's owned paths must be committed; a run during which they
-change records nothing. Other lanes' uncommitted files and commits never block.
-Reuse a central gate with `--check-evidence <json>` as described in `RUN.md`. Record results through execution or explicit evidence import; never edit a
-Result cell or status by hand to clear a refusal.
+`done` reruns nothing. Run the checks yourself first; `done` then records each
+`command:` row as passing, reported by you at your checkout's HEAD, with
+`--log <path>` naming where the run is kept. A requirement no command row or
+passing row proves sends the task to review instead, naming it. Other lanes'
+files, open gates and dependencies are printed as notes and never block. Record
+manual proof with `tusker edit <ID> --verify`; never edit a Result cell or
+status by hand.
 
 `tusker stop <TASK-ID> --by <agent> [--failed]` releases a task you will not
 finish; `--failed` sends it to rework. `tusker review <TASK-ID> --verdict

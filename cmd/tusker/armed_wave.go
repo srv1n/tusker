@@ -20,6 +20,7 @@ const (
 	armedWaveStaleAuthorization = "stale-authorization"
 	armedWaveDisarmed           = "disarmed"
 	armedWaveDependencyWaiting  = "dependency-waiting"
+	armedWaveDone               = "done"
 )
 
 type armedWaveMember struct {
@@ -61,6 +62,12 @@ func buildArmedWaveSnapshot(vaultPath string, idx v7Index, wave Note, runs map[s
 			member.State, member.Reason = armedWaveLanded, "landed on wave integration branch"
 		case landed[id] && stringField(task.Data, "status") == "review":
 			member.State, member.Reason = armedWaveReview, "awaiting objective review and landing"
+		// Lifecycle status is the delivery record: a done member is delivered
+		// and a review member awaits review whatever the wave authorization.
+		case stringField(task.Data, "status") == "done":
+			member.State, member.Reason = armedWaveDone, "task is done"
+		case stringField(task.Data, "status") == "review" && !runConsumesDispatchCapacity(runs[id]):
+			member.State, member.Reason = armedWaveReview, "awaiting review"
 		case stale:
 			member.State, member.Reason = armedWaveStaleAuthorization, "wave authorization is "+fallback(authState, "disarmed")
 		case authState == "disarmed":
@@ -75,8 +82,8 @@ func buildArmedWaveSnapshot(vaultPath string, idx v7Index, wave Note, runs map[s
 			member.State, member.Reason = armedWaveMachineParked, firstNonEmpty(runs[id].LastError, "attempt policy exhausted")
 		case runConsumesDispatchCapacity(runs[id]):
 			member.State, member.Reason = armedWaveRunning, "live implementation or review lease"
-		case stringField(task.Data, "status") == "review" || stringField(task.Data, "status") == "done":
-			member.State, member.Reason = armedWaveReview, "awaiting objective review and landing"
+		case stringField(task.Data, "status") == "review":
+			member.State, member.Reason = armedWaveReview, "awaiting review"
 		case !isV7RunnableAgentTask(task):
 			if edge, blocked := v7BlockingDependencyForReadiness(task, idx); blocked {
 				member.State, member.Reason = armedWaveDependencyWaiting, "waiting for dependency "+edge.ID

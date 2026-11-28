@@ -82,6 +82,9 @@ func editTask(args Args, id string) error {
 			if err := taskUpdateCLICmd(withPositionals(args, id)); err != nil {
 				return err
 			}
+			if err := reconcileEditedDependencies(args, id); err != nil {
+				return err
+			}
 			did = true
 			break
 		}
@@ -118,6 +121,25 @@ func editTask(args Args, id string) error {
 		return tuskerError(errorMissingArg, "tusker edit "+id+" changed nothing", withHint("pass contract flags (--title, --body-file, ...), --verify <row>, --verify-remove <n>, --proof-mode <mode>, or --status <status>"))
 	}
 	return nil
+}
+
+// reconcileEditedDependencies re-projects readiness and next action after a
+// dependency edit, so a cleared or satisfied edge stops showing as a wait.
+func reconcileEditedDependencies(args Args, id string) error {
+	_, deps := args["dependencies"]
+	if !deps && !args.Bool("rebind-dependency-contracts") {
+		return nil
+	}
+	vault, err := resolveVaultPath(args, false)
+	if err != nil {
+		return err
+	}
+	actor, err := v7AgentDefaultActor(args, "task update")
+	if err != nil {
+		return err
+	}
+	_, err = reconcileV7ControlProjections(vault, []string{id}, actor, "edit:"+id)
+	return err
 }
 
 func editWave(args Args, id string) error {

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"os"
 	"path"
 	"sort"
 	"strings"
@@ -10,8 +11,9 @@ import (
 // on the task file and git alone (lifecycle_thin.go): no session, lease or
 // receipt is needed, and an agent closes its own work when its checks pass.
 
-// doneCmd records finished work: each selected task's checks run and the ones
-// that pass close.
+// doneCmd records finished work. Nothing is rerun: the caller's checks
+// already ran, so each selected task closes at the caller's HEAD, or lands in
+// review when a requirement has no command check and no passing evidence.
 func doneCmd(args Args) error {
 	vault, err := resolveVaultPath(args, false)
 	if err != nil {
@@ -28,11 +30,8 @@ func doneCmd(args Args) error {
 	if len(ids) == 0 {
 		return tuskerError(errorMissingArg, "tusker done needs task IDs, --wave <W-ID>, or --since <git-ref>")
 	}
-	evidence, err := thinLoadCheckEvidence(v7RepoRoot(vault), args.String("check-evidence"))
-	if err != nil {
-		return tuskerError(errorInvalidArg, err.Error())
-	}
-	return thinDoneWithEvidence(vault, ids, actor, evidence)
+	dir, _ := os.Getwd()
+	return thinDone(vault, ids, actor, thinDoneOptions{Log: strings.TrimSpace(args.String("log")), Dir: dir})
 }
 
 // doneCandidates unions explicit IDs, wave members, and open tasks whose
@@ -88,7 +87,7 @@ func adoptOwnedPathsTouched(owned, files []string) bool {
 	return false
 }
 
-// startCmd records the caller as a task's owner. Background dispatch of a
+// startCmd records the caller as a task's owner; it never refuses live work. Background dispatch of a
 // task or wave is off while the daemon is reworked.
 func startCmd(args Args) error {
 	id := strings.ToUpper(strings.TrimSpace(firstNonEmpty(args.String("id"), args.String("_pos0"))))

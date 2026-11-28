@@ -55,12 +55,11 @@ func saveV7CloseProjectionCAS(path string, data map[string]any, body string, bas
 	if stringField(current, "id") != expectedID {
 		return "", tuskerError(errorInvalidTransition, "close task identity drifted under lock")
 	}
-	currentRev := stringField(current, "state_rev")
-	if currentRev == "" || !v7StateRevMatches(current, currentBody, currentRev) {
-		return "", tuskerError("CAS_CONFLICT", "close task content changed without a refreshed state_rev", withPath(path))
-	}
-	if currentRev != baseRev {
-		return "", tuskerError("CAS_CONFLICT", "close task revision drifted under lock", withPath(path))
+	// Preflight adopts a hand-edited file by carrying its actual content
+	// revision as baseRev, so a match here proves the bytes are exactly the
+	// ones preflight evaluated.
+	if _, err := v7CASAdmit(path, current, currentBody, baseRev, false); err != nil {
+		return "", err
 	}
 	next := cloneMap(data)
 	next["updated_at"] = firstNonEmpty(stringField(next, "updated_at"), time.Now().UTC().Format(time.RFC3339))
@@ -114,10 +113,14 @@ func v7ClosePreflight(vaultPath string, task Note, idx v7Index, request v7CloseP
 	if request.ExpectedTaskID != "" && id != request.ExpectedTaskID {
 		return v7ClosePreflightResult{}, tuskerError(errorInvalidTransition, "close preflight task identity drifted")
 	}
-	if rev := stringField(data, "state_rev"); rev == "" || !v7StateRevMatches(data, body, rev) {
-		return v7ClosePreflightResult{}, tuskerError("CAS_CONFLICT", id+": close preflight task bytes do not match state_rev")
+	storedRev := stringField(data, "state_rev")
+	if actualRev := v7StateRev(data, body); storedRev != actualRev {
+		// A hand edit left state_rev stale. Evaluate the file as it is on disk
+		// and carry its actual revision so the close write adopts exactly these
+		// bytes; a later change still fails the locked CAS.
+		data["state_rev"] = actualRev
 	}
-	if request.ExpectedStateRev != "" && stringField(data, "state_rev") != request.ExpectedStateRev {
+	if request.ExpectedStateRev != "" && storedRev != request.ExpectedStateRev && stringField(data, "state_rev") != request.ExpectedStateRev {
 		return v7ClosePreflightResult{}, tuskerError(errorInvalidTransition, id+": close preflight task revision drifted")
 	}
 	if request.ExpectedTaskState != "" && stringField(data, "status") != request.ExpectedTaskState {

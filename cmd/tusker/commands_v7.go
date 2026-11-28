@@ -2366,7 +2366,8 @@ func v7ProjectedTaskState(vaultPath string, task Note, idx v7Index) map[string]a
 	}
 	projected["readiness"] = "ready"
 	nextSource := stringField(task.Data, "next_source")
-	if nextSource == "" || nextSource == "gate" || nextSource == "human_gate" || nextSource == "human_review" || strings.HasPrefix(nextSource, "closeout:") || nextSource == "dependency" || nextSource == "upstream_build" || nextSource == "status" || nextSource == "review_policy" {
+	derivedSource := v7DerivedNextSource(nextSource)
+	if nextSource == "" || derivedSource {
 		projected["next_owner"] = "agent"
 		projected["next_source"] = "task"
 		projected["next_ref"] = stringField(task.Data, "id")
@@ -2375,8 +2376,39 @@ func v7ProjectedTaskState(vaultPath string, task Note, idx v7Index) map[string]a
 		projected["next_source"] = nextSource
 		projected["next_ref"] = fallback(stringField(task.Data, "next_ref"), stringField(task.Data, "id"))
 	}
-	projected["next_action"] = fallback(stringField(task.Data, "next_action"), "Implement the contract, commit, then run tusker done.")
+	// An action a blocker projected (a dependency wait, a gate, review) is
+	// stale once that blocker is gone; only an authored action survives.
+	nextAction := stringField(task.Data, "next_action")
+	if derivedSource || v7DerivedNextActionText(nextAction) {
+		nextAction = ""
+	}
+	projected["next_action"] = fallback(nextAction, v7DefaultReadyNextAction)
 	return finalizeV7ProjectedTaskState(projected, task)
+}
+
+const v7DefaultReadyNextAction = "Implement the contract, commit, then run tusker done."
+
+// v7DerivedNextSource reports whether next_source names a blocker the
+// projection itself derived, rather than an authored routing.
+func v7DerivedNextSource(source string) bool {
+	switch source {
+	case "gate", "human_gate", "human_review", "dependency", "upstream_build", "status", "review_policy":
+		return true
+	}
+	return strings.HasPrefix(source, "closeout:")
+}
+
+// v7DerivedNextActionText reports whether next_action carries text that only a
+// blocker projection writes. Older projections rewrote next_source to "task"
+// but kept this text, so the text alone has to identify it.
+func v7DerivedNextActionText(action string) bool {
+	action = strings.TrimSpace(action)
+	for _, prefix := range []string{"Wait for dependency ", "Held: upstream ", "Review evidence and close or return to rework.", "Accept, waive, or return rework for "} {
+		if strings.HasPrefix(action, prefix) {
+			return true
+		}
+	}
+	return false
 }
 
 func finalizeV7ProjectedTaskState(projected map[string]any, task Note) map[string]any {
@@ -3867,6 +3899,49 @@ func mutateV7DocumentLocked(filePath string, order []string, mutate v7LockedDocu
 	return nextRev, true, nil
 }
 
+// v7CASAdmit decides whether a write loaded at baseRev may replace the file as
+// it is now on disk. A file whose content no longer hashes to its stored
+// state_rev was edited by hand; when nobody changed the file between the
+// caller's load and this write (baseRev equals the stored or the actual
+// revision, and sameContent confirms the caller holds the disk content), the
+// hand edit is adopted as the new base and a note goes to stderr. Any other
+// mismatch is a real concurrent change and is refused with both revisions.
+func v7CASAdmit(filePath string, currentData map[string]any, currentBody, baseRev string, sameContent bool) (bool, error) {
+	base := strings.TrimSpace(baseRev)
+	storedRev := strings.TrimSpace(stringField(currentData, "state_rev"))
+	if storedRev == "" && base == "" {
+		return false, nil
+	}
+	if storedRev != "" && v7StateRevMatches(currentData, currentBody, storedRev) {
+		if storedRev != base {
+			return false, v7CASChangedError(filePath, base, storedRev)
+		}
+		return false, nil
+	}
+	actualRev := v7StateRev(currentData, currentBody)
+	if base == actualRev || (base == storedRev && sameContent) {
+		noteV7HandEditAdopted(filePath, currentData)
+		return true, nil
+	}
+	return false, v7CASChangedError(filePath, base, actualRev)
+}
+
+// v7CASChangedError reports a genuine concurrent change. The message names
+// both revisions and the remedy so an agent can act on the message alone.
+func v7CASChangedError(filePath, baseRev, currentRev string) error {
+	name := filepath.Base(filePath)
+	return tuskerError("CAS_CONFLICT",
+		fmt.Sprintf("%s changed since loaded (base %s, now %s); rerun the command — it will apply to the current file", name, firstNonEmpty(baseRev, "<none>"), firstNonEmpty(currentRev, "<none>")),
+		withPath(filePath),
+		withHint("rerun the command; it reloads the file and applies to the current content"),
+		withContext(map[string]any{"base_rev": baseRev, "current_rev": currentRev}))
+}
+
+func noteV7HandEditAdopted(filePath string, data map[string]any) {
+	id := firstNonEmpty(stringField(data, "id"), strings.TrimSuffix(filepath.Base(filePath), filepath.Ext(filePath)))
+	fmt.Fprintf(os.Stderr, "note: %s adopted a hand edit (state_rev refreshed)\n", id)
+}
+
 func saveV7DocumentCAS(filePath string, data map[string]any, body string, order []string, baseRev string) (string, error) {
 	lock, err := acquireV7DocumentLock(filePath, v7DocumentLockTimeout)
 	if err != nil {
@@ -3878,15 +3953,11 @@ func saveV7DocumentCAS(filePath string, data map[string]any, body string, order 
 	if err != nil {
 		return "", err
 	}
-	currentRev := stringField(currentData, "state_rev")
-	if strings.TrimSpace(currentRev) != "" {
-		actualRev := v7StateRev(currentData, currentBody)
-		if !v7StateRevMatches(currentData, currentBody, currentRev) {
-			return "", tuskerError("CAS_CONFLICT", "V7 object content changed without a refreshed state_rev: "+filepath.Base(filePath), withPath(filePath), withHint("run `tusker check --fix` to repair the object metadata before retrying the control operation"), withContext(map[string]any{"current_rev": currentRev, "actual_rev": actualRev}))
-		}
-	}
-	if strings.TrimSpace(currentRev) != strings.TrimSpace(baseRev) {
-		return "", tuskerError("CAS_CONFLICT", "V7 object changed since it was loaded: "+filepath.Base(filePath), withPath(filePath), withHint("reload the object and retry the Tusker control operation"), withContext(map[string]any{"base_rev": baseRev, "current_rev": currentRev}))
+	// The caller's body equal to the disk body is the evidence that the caller
+	// loaded the hand-edited file rather than an older copy, so adopting the
+	// disk content as the base cannot discard someone else's edit.
+	if _, err := v7CASAdmit(filePath, currentData, currentBody, baseRev, v7CanonicalBody(body) == v7CanonicalBody(currentBody)); err != nil {
+		return "", err
 	}
 	nextData := make(map[string]any, len(data)+1)
 	for key, value := range data {

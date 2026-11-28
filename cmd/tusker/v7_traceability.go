@@ -112,12 +112,13 @@ func v7CanonicalSpecRef(vaultPath, ref string) string {
 // references: portable proposals/decisions/domains, managed legacy specs,
 // and tracker lifecycle decisions.
 func v7GoverningSpecHint() string {
-	return "use a subject or path under docs/system (proposals, decisions, domains) or .tusker/specs (decisions included), or a V7 decision id"
+	return "use the repo-relative path of an existing file (any directory), a managed document subject, or a V7 decision id"
 }
 
 // v7SpecRefFailureReason explains why a governing reference does not resolve.
-// It returns "" when the ref names a governing spec/proposal/decision (or a
-// tracker lifecycle decision) with its section present. Legacy managed paths
+// It returns "" when the ref names a managed document of any kind, any
+// existing file in the repository, or a tracker lifecycle decision, with its
+// section present. Legacy managed paths
 // resolve through model compatibility; superseded stubs resolve to their
 // current document. Ambiguous subjects fail instead of silently picking one
 // route, and tracker decision IDs stay distinct from product decision files.
@@ -149,25 +150,31 @@ func v7SpecRefFailureReason(vaultPath, ref string, decisionIDs map[string]Note) 
 		if !ok {
 			return "reference does not resolve: " + normalized
 		}
-		switch current.Document.Kind {
-		case docgraph.KindSpec, docgraph.KindProposal, docgraph.KindDecision:
-		default:
-			return fmt.Sprintf("wrong kind: %s resolves to %s document %s, not a governing spec, proposal, or decision", normalized, current.Document.Kind, current.CanonicalRef)
-		}
+		// Any managed document kind is a usable reference; the kind is
+		// descriptive, not a gate on linking.
 		if anchor != "" && !v7SpecRefSectionExists(current.Document.Body, anchor) {
 			return "missing section #" + anchor + " in " + current.CanonicalRef
+		}
+		return ""
+	}
+	// A path naming any existing file in the repository resolves, wherever it
+	// lives and whether or not it carries front matter.
+	if raw, err := os.ReadFile(filepath.Join(v7RepoRoot(vaultPath), filepath.FromSlash(clean))); err == nil {
+		if anchor != "" {
+			_, fileBody, _ := parseFrontmatter(string(raw))
+			if fileBody == "" {
+				fileBody = string(raw)
+			}
+			if !v7SpecRefSectionExists(fileBody, anchor) {
+				return "missing section #" + anchor + " in " + clean
+			}
 		}
 		return ""
 	}
 	if _, lenientOK := docgraph.ResolveReference(corpus, clean); lenientOK {
 		return "ambiguous subject " + normalized + v7SpecRefAmbiguitySuffix(corpus, clean)
 	}
-	if strings.HasSuffix(clean, ".md") && !strings.HasPrefix(clean, "docs/system/") && !strings.HasPrefix(clean, ".tusker/specs/") {
-		if info, err := os.Lstat(filepath.Join(v7RepoRoot(vaultPath), filepath.FromSlash(clean))); err == nil && info.Mode().IsRegular() {
-			return "outside docs/system: " + clean + " exists, but spec_refs resolve only to documents under docs/system"
-		}
-	}
-	return "missing target: no managed document matches " + normalized
+	return "missing target: no file or managed document matches " + normalized
 }
 
 // v7SpecRefAmbiguitySuffix names the competing routes for an ambiguous
@@ -362,13 +369,6 @@ func v7SpecRefError(vaultPath, ref string, decisionIDs map[string]Note) (message
 		return "", ""
 	}
 	hint = v7GoverningSpecHint()
-	if strings.HasPrefix(reason, "wrong kind:") || strings.HasPrefix(reason, "missing target:") {
-		hint += "; if the document exists, give it YAML front matter with `kind: spec|proposal|decision`"
-	}
-	if strings.HasPrefix(reason, "outside docs/system:") {
-		clean := v7CleanSpecRef(v7NormalizeSpecRef(ref))
-		hint = "move it to docs/system/proposals/" + filepath.Base(clean) + " and give it front matter `kind: proposal` (a decision goes under docs/system/decisions/ with `kind: decision`)"
-	}
 	return "spec_ref does not resolve: " + strings.TrimSpace(ref) + " (" + reason + ")", hint
 }
 

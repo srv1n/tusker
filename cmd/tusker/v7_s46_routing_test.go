@@ -318,8 +318,12 @@ func TestS46TaskReferences(t *testing.T) {
 		t.Fatalf("valid governing refs warned: %#v", warnings)
 	}
 
-	// Missing targets, ambiguous subjects, wrong kinds, and missing sections
-	// fail usefully instead of manufacturing authority.
+	// A domain document (any managed kind) is a usable reference.
+	if reason := v7SpecRefFailureReason(vault, "invoicing", decisionIDs); reason != "" {
+		t.Fatalf("domain subject should resolve, got %q", reason)
+	}
+
+	// Missing targets, ambiguous subjects, and missing sections fail usefully instead of manufacturing authority.
 	for _, failure := range []struct {
 		ref  string
 		want string
@@ -327,7 +331,6 @@ func TestS46TaskReferences(t *testing.T) {
 		{"docs/system/proposals/nope.md", "missing target"},
 		{"unknown-subject-xyz", "missing target"},
 		{"dupe-subject", "ambiguous"},
-		{"invoicing", "wrong kind"},
 		{"docs/system/proposals/checkout-flow.md#NoSuchSection", "missing section"},
 		{"APP-D-0001#Nope", "missing section"},
 		{"APP-D-9999", "unknown task/decision id"},
@@ -345,18 +348,18 @@ func TestS46TaskReferences(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	bad.Data["spec_refs"] = []string{"docs/system/proposals/nope.md", "dupe-subject", "invoicing", "docs/system/proposals/checkout-flow.md#NoSuchSection"}
+	bad.Data["spec_refs"] = []string{"docs/system/proposals/nope.md", "dupe-subject", "docs/system/proposals/checkout-flow.md#NoSuchSection"}
 	warnings := validateV7SpecRefs(vault, bad, decisionIDs)
 	if !issuesContainCode(warnings, "SPEC_REF_DANGLING") {
 		t.Fatalf("expected dangling spec ref warnings, got %#v", warnings)
 	}
-	for _, needle := range []string{"nope.md", "dupe-subject", "invoicing", "NoSuchSection"} {
+	for _, needle := range []string{"nope.md", "dupe-subject", "NoSuchSection"} {
 		if !issueMessageContains(warnings, needle) {
 			t.Fatalf("warnings omit %s: %#v", needle, warnings)
 		}
 	}
 	packetWarnings := v7PacketSpecRefWarnings(vault, bad, mustV7Index(t, vault))
-	if len(packetWarnings) != 4 {
+	if len(packetWarnings) != 3 {
 		t.Fatalf("packet warnings = %#v", packetWarnings)
 	}
 

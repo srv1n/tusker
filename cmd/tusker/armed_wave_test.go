@@ -288,7 +288,7 @@ func TestArmedWaveProjectionSurfaces(t *testing.T) {
 	golden := map[string]armedWaveMember{
 		"APP-T-0001": {ID: "APP-T-0001", State: armedWaveRunning, Reason: "live implementation or review lease"},
 		"APP-T-0002": {ID: "APP-T-0002", State: armedWaveMachineParked, Reason: "attempt cap reached"},
-		"APP-T-0003": {ID: "APP-T-0003", State: armedWaveReview, Reason: "awaiting objective review and landing"},
+		"APP-T-0003": {ID: "APP-T-0003", State: armedWaveReview, Reason: "awaiting review"},
 		"APP-T-0004": {ID: "APP-T-0004", State: armedWaveLanded, Reason: "landed on wave integration branch"},
 		"APP-T-0005": {ID: "APP-T-0005", State: armedWaveHumanBlocked, Reason: "human approval required"},
 		"APP-T-0006": {ID: "APP-T-0006", State: armedWaveRunnable, Reason: "eligible in current armed-wave frontier"},
@@ -299,8 +299,12 @@ func TestArmedWaveProjectionSurfaces(t *testing.T) {
 	staleGolden := map[string]armedWaveMember{}
 	for id := range golden {
 		state, reason := armedWaveStaleAuthorization, "wave authorization is stale"
-		if id == "APP-T-0004" {
+		switch id {
+		case "APP-T-0004":
 			state, reason = armedWaveLanded, "landed on wave integration branch"
+		case "APP-T-0003":
+			// Lifecycle status outranks authorization: review awaits review.
+			state, reason = armedWaveReview, "awaiting review"
 		}
 		staleGolden[id] = armedWaveMember{ID: id, State: state, Reason: reason}
 	}

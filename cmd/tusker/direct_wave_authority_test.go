@@ -309,9 +309,12 @@ func TestDirectWaveReviewPreflightsAllMemberContracts(t *testing.T) {
 	writeDirectTask(t, vault, "APP-T-0001", "W-0001", nil)
 	writeDirectTask(t, vault, "APP-T-0002", "W-0001", map[string]any{"dependencies": []any{"APP-T-0001:hard"}})
 	writeDirectWave(t, vault, "W-0001", []string{"APP-T-0001", "APP-T-0002"}, nil)
+	// No proof column and no Verification row naming an acceptance ID: nothing
+	// maps the outcome to its proof.
 	for _, id := range []string{"APP-T-0001", "APP-T-0002"} {
 		rewriteTaskFile(t, vault, id, func(data map[string]any, body string) (map[string]any, string) {
-			return data, strings.Replace(body, "| ID | Outcome | Proof |", "| ID | Outcome | Check |", 1)
+			body = strings.Replace(body, "| ID | Outcome | Proof |", "| ID | Outcome | Check |", 1)
+			return data, strings.ReplaceAll(body, "| A1 | command:", "| - | command:")
 		})
 	}
 	review, err := buildDirectWaveReview(vault, store, project.ProjectID, "W-0001", nil)
@@ -343,7 +346,8 @@ func TestDirectWaveReviewPreflightsAllMemberContracts(t *testing.T) {
 	}
 	for _, id := range []string{"APP-T-0001", "APP-T-0002"} {
 		rewriteTaskFile(t, vault, id, func(data map[string]any, body string) (map[string]any, string) {
-			return data, strings.Replace(body, "| ID | Outcome | Check |", "| ID | Outcome | Proof |", 1)
+			body = strings.Replace(body, "| ID | Outcome | Check |", "| ID | Outcome | Proof |", 1)
+			return data, strings.ReplaceAll(body, "| - | command:", "| A1 | command:")
 		})
 	}
 	if err := waveReviewCmd(Args{"vault": vault, "id": "W-0001", "check": "true", "quiet": "true"}); err != nil {
@@ -356,7 +360,8 @@ func TestDirectWaveReviewCheckJSONEmitsSingleDocument(t *testing.T) {
 	writeDirectTask(t, vault, "APP-T-0001", "W-0001", nil)
 	writeDirectWave(t, vault, "W-0001", []string{"APP-T-0001"}, nil)
 	rewriteTaskFile(t, vault, "APP-T-0001", func(data map[string]any, body string) (map[string]any, string) {
-		return data, strings.Replace(body, "| ID | Outcome | Proof |", "| ID | Outcome | Check |", 1)
+		body = strings.Replace(body, "| ID | Outcome | Proof |", "| ID | Outcome | Check |", 1)
+		return data, strings.ReplaceAll(body, "| A1 | command:", "| - | command:")
 	})
 	var cmdErr error
 	output := captureStdout(t, func() {
@@ -681,8 +686,10 @@ func TestDirectStartAuthorizesPendingProofButCompletionStillRequiresIt(t *testin
 	if err != nil {
 		t.Fatal(err)
 	}
-	if review.State == "Completed" || review.Members[0].eligibility == "completed" {
-		t.Fatalf("pending proof falsely completed wave: %#v", review)
+	// A done task is delivered: done records the agent's report, so the
+	// wave does not ask for legacy receipts on top of it.
+	if review.Members[0].eligibility != "completed" {
+		t.Fatalf("done member was not completed: %#v", review.Members[0])
 	}
 
 	task, err := resolveV7Note(vault, "APP-T-0001", "task")

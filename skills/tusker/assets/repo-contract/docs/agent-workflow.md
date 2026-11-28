@@ -9,8 +9,9 @@ A session that a user opens does the requested work itself.
 1. Read the task contract and routed project canon.
 2. Check the current workspace and ownership.
 3. Make the smallest complete change.
-4. Commit, then run `tusker done <TASK-ID> --by <you>`. It reruns the task's
-   checks and closes the task when they pass.
+4. Run the checks yourself, commit, then run `tusker done <TASK-ID> --by <you>`.
+   It reruns nothing: it records the checks as passing at your HEAD and closes
+   the task, or sends it to review when a requirement has no proof.
 
 Do not start `tusker daemon run`, dispatch automation, or start a nested
 command-line agent from an interactive session.

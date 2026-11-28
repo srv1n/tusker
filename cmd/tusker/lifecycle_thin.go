@@ -1,26 +1,23 @@
 package main
 
 import (
-	"bytes"
 	"fmt"
-	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
-	"syscall"
 	"time"
 )
 
-// The thin lifecycle. A task is finished when its command checks exit 0 on
-// the committed tree: whoever did the work runs `tusker done` and the task
-// closes. No session or machine-global proof state is needed; the task file
-// and git are the record. A person is pulled in only through an open blocking
-// gate on the task (credentials, OAuth, a purchase), never to accept routine
-// work.
+// The thin lifecycle. Tusker records work; it does not police it. Whoever did
+// the work has already run its checks (locally, on a build box, or in a
+// central gate), so `tusker done` reruns nothing: it records the commit and
+// the actor's report and closes the task. The one gate: a requirement with no
+// command check and no passing evidence (a pending manual proof) sends the
+// task to review instead of done, naming what is missing. Other lanes' files,
+// open gates and unfinished dependencies are noted, never refused.
 
-// thinStart records actor as the task's owner. It refuses only what would
-// waste the work: an open blocking gate, an unfinished hard dependency, or a
-// live owner of overlapping paths.
+// thinStart records actor as the task's owner. It never refuses live work:
+// an open gate, an unfinished dependency or another owner of overlapping
+// paths is printed as a note so the caller can decide.
 func thinStart(vault, id, actor string) error {
 	idx, err := loadV7Index(vault)
 	if err != nil {
@@ -34,16 +31,8 @@ func thinStart(vault, id, actor string) error {
 	case "done", "cancelled", "superseded":
 		return tuskerError(errorInvalidTransition, id+" is "+status)
 	}
-	if gate := thinOpenGate(idx, id); gate != "" {
-		return tuskerError(errorInvalidTransition, gate)
-	}
-	for _, edge := range v7TaskDependencyEdges(task, idx) {
-		if edge.Hardness != v7DependencyHardnessHard {
-			continue
-		}
-		if s := thinStatus(idx.Tasks[edge.ID]); s != "done" && s != "review" {
-			return tuskerError(errorInvalidTransition, id+" depends on "+edge.ID+", which is "+fallback(s, "missing"))
-		}
+	for _, note := range thinBlockerNotes(idx, task, id) {
+		fmt.Printf("note: %s\n", note)
 	}
 	owned := normalizeList(task.Data["owned_paths"])
 	for otherID, other := range idx.Tasks {
@@ -52,7 +41,7 @@ func thinStart(vault, id, actor string) error {
 			continue
 		}
 		if thinPathsOverlap(owned, normalizeList(other.Data["owned_paths"])) {
-			return tuskerError(errorInvalidTransition, id+" overlaps "+otherID+", owned by "+owner)
+			fmt.Printf("note: %s overlaps %s, owned by %s\n", id, otherID, owner)
 		}
 	}
 	now := time.Now().UTC().Format(time.RFC3339)
@@ -68,59 +57,58 @@ func thinStart(vault, id, actor string) error {
 	return emitV7Event(vault, id, "task", "claimed", actor, nil)
 }
 
-// thinDone runs each task's checks and closes the ones that pass. Tasks are
-// tried in rounds so a dependency closes before its dependents, whatever
-// order the IDs arrive in.
-func thinDone(vault string, ids []string, actor string) error {
-	return thinDoneWithEvidence(vault, ids, actor, nil)
+// thinBlockerNotes names an open blocking gate and unfinished hard
+// dependencies. They are information for the caller, not refusals.
+func thinBlockerNotes(idx v7Index, task Note, id string) []string {
+	var notes []string
+	if gate := thinOpenGate(idx, id); gate != "" {
+		notes = append(notes, gate)
+	}
+	for _, edge := range v7TaskDependencyEdges(task, idx) {
+		if edge.Hardness != v7DependencyHardnessHard {
+			continue
+		}
+		if s := thinStatus(idx.Tasks[edge.ID]); s != "done" {
+			notes = append(notes, "depends on "+edge.ID+", which is "+fallback(s, "missing"))
+		}
+	}
+	return notes
 }
 
-func thinDoneWithEvidence(vault string, ids []string, actor string, evidence map[string]thinCheck) error {
-	results := map[string]string{}
-	ran := evidence
-	if ran == nil {
-		ran = map[string]thinCheck{}
+// thinDoneOptions carries what the caller reports alongside done.
+type thinDoneOptions struct {
+	// Log is where the caller's passing run is kept (optional).
+	Log string
+	// Dir is the caller's working directory; a git worktree of the vault's
+	// repository is recorded instead of the vault's own checkout.
+	Dir string
+}
+
+// thinDone records each task as finished. It returns an error only for IDs
+// that cannot be recorded at all (missing, cancelled); a task with unproven
+// requirements lands in review and is not an error.
+func thinDone(vault string, ids []string, actor string, opts thinDoneOptions) error {
+	repo := thinCallerRepo(vault, opts.Dir)
+	head, err := gitOutputTrim(repo, "rev-parse", "HEAD")
+	if err != nil || head == "" {
+		return tuskerError(errorInvalidTransition, "cannot resolve HEAD in "+repo)
 	}
-	closed := map[string]bool{}
-	pending := ids
-	for len(pending) > 0 {
-		var retry []string
-		for _, id := range pending {
-			reason, err := thinDoneOneWithChecks(vault, id, actor, ran)
-			switch {
-			case err == nil:
-				closed[id], results[id] = true, reason
-			case strings.HasPrefix(err.Error(), "depends on "):
-				retry, results[id] = append(retry, id), "skipped: "+err.Error()
-			default:
-				results[id] = "refused: " + err.Error()
-			}
-		}
-		if len(retry) == len(pending) {
-			break
-		}
-		pending = retry
-	}
+	var refused []string
 	for _, id := range ids {
-		fmt.Printf("%-12s %s\n", id, results[id])
-	}
-	if len(closed) < len(ids) {
-		var reasons []string
-		for _, id := range ids {
-			if !closed[id] {
-				reasons = append(reasons, id+": "+results[id])
-			}
+		result, err := thinDoneOne(vault, repo, head, id, actor, opts.Log)
+		if err != nil {
+			result = "refused: " + err.Error()
+			refused = append(refused, id+": "+err.Error())
 		}
-		return afterResultEmitted(tuskerError(errorEvidenceGate, "tasks did not close:\n"+strings.Join(reasons, "\n")))
+		fmt.Printf("%-12s %s\n", id, result)
+	}
+	if len(refused) > 0 {
+		return afterResultEmitted(tuskerError(errorInvalidArg, "not recorded:\n"+strings.Join(refused, "\n")))
 	}
 	return nil
 }
 
-func thinDoneOne(vault, id, actor string) (string, error) {
-	return thinDoneOneWithChecks(vault, id, actor, map[string]thinCheck{})
-}
-
-func thinDoneOneWithChecks(vault, id, actor string, shared map[string]thinCheck) (string, error) {
+func thinDoneOne(vault, repo, head, id, actor, logPath string) (string, error) {
 	idx, err := loadV7Index(vault)
 	if err != nil {
 		return "", err
@@ -135,99 +123,121 @@ func thinDoneOneWithChecks(vault, id, actor string, shared map[string]thinCheck)
 	case "cancelled", "superseded":
 		return "", fmt.Errorf("task is %s", status)
 	}
-	if gate := thinOpenGate(idx, id); gate != "" {
-		return "", fmt.Errorf("%s", gate)
-	}
-	for _, edge := range v7TaskDependencyEdges(task, idx) {
-		if edge.Hardness == v7DependencyHardnessHard && thinStatus(idx.Tasks[edge.ID]) != "done" {
-			return "", fmt.Errorf("depends on %s, which is not done", edge.ID)
-		}
-	}
-	// Only the task's own owned paths must be committed. Other lanes'
-	// uncommitted files and commits never block a close; a task with no
-	// owned_paths is closed on its checks alone.
-	repo := v7RepoRoot(vault)
-	owned := normalizeList(task.Data["owned_paths"])
-	if len(owned) > 0 {
+	notes := thinBlockerNotes(idx, task, id)
+	if owned := normalizeList(task.Data["owned_paths"]); len(owned) > 0 {
 		if dirty := thinDirty(repo, vault, owned); dirty != "" {
-			return "", fmt.Errorf("uncommitted changes in owned paths; commit first:\n%s", dirty)
+			notes = append(notes, "uncommitted files under owned paths (recorded at "+shortSHA(head)+" anyway):\n"+dirty)
 		}
 	}
-	head, err := gitOutputTrim(repo, "rev-parse", "HEAD")
-	if err != nil || head == "" {
-		return "", fmt.Errorf("cannot resolve committed HEAD: %v", err)
+	report := "reported by " + actor + " at " + shortSHA(head)
+	if logPath != "" {
+		report += "; log " + logPath
 	}
 	rows := parseV7VerificationRows(task.Body)
-	timeout := v7VerificationSettingsFor(vault).timeout
-	ran := map[string]bool{}
-	var failed []string
+	commands := 0
 	for i, row := range rows {
-		command, ok := v7VerificationCommand(row.Check)
-		if !ok || command == "" {
-			continue
-		}
-		ran[command] = true
-		// Identical commands run once per done invocation and HEAD.
-		key := head + "\x00" + command
-		check, seen := shared[key]
-		if !seen {
-			check = thinRunCheck(repo, command, timeout)
-			shared[key] = check
-		}
-		if check.exit == 0 {
-			rows[i].Result, rows[i].Notes = "pass", fmt.Sprintf("exit 0 in %s at %s", check.took, shortSHA(head))
-			if check.evidence != "" {
-				rows[i].Notes += "; evidence attested by " + actor + ": " + check.evidence
-			}
-			continue
-		}
-		log := filepath.Join(vault, "scratch", id, fmt.Sprintf("check-%d.log", i+1))
-		if err := os.MkdirAll(filepath.Dir(log), 0o755); err == nil {
-			_ = os.WriteFile(log, check.output, 0o644)
-		}
-		rows[i].Result, rows[i].Notes = "fail", fmt.Sprintf("exit %d at %s; log %s", check.exit, shortSHA(head), log)
-		failed = append(failed, fmt.Sprintf("  %s (exit %d) — %s\n%s", command, check.exit, log, thinTail(check.output, 15)))
-	}
-	if len(owned) > 0 {
-		changed := thinDirty(repo, vault, owned)
-		if after, _ := gitOutputTrim(repo, "rev-parse", "HEAD"); changed == "" && after != head {
-			changed, _ = gitOutputTrim(repo, append([]string{"diff", "--name-only", head, after, "--"}, owned...)...)
-		}
-		if changed != "" {
-			return "", fmt.Errorf("owned paths changed while checks ran; commit the affected work and rerun:\n%s", changed)
+		if command, ok := v7VerificationCommand(row.Check); ok && command != "" {
+			commands++
+			rows[i].Result, rows[i].Notes = "pass", report
 		}
 	}
+	unproven := thinUnproven(task.Body, rows)
 	now := time.Now().UTC().Format(time.RFC3339)
 	_, _, err = mutateV7DocumentLocked(task.AbsolutePath, v7FrontmatterOrder["task"], func(data map[string]any, body string) (map[string]any, string, bool, error) {
-		if body != task.Body || stringField(data, "state_rev") != stringField(task.Data, "state_rev") {
-			return data, body, false, fmt.Errorf("task contract changed while checks ran; rerun with the current contract")
-		}
 		body = updateV7VerificationLedger(body, rows)
 		data["updated_at"], data["updated_by"] = now, actor
-		if len(failed) > 0 {
+		data["closed_commit"] = head
+		delete(data, "owner")
+		if len(unproven) > 0 {
+			data["status"], data["readiness"], data["next_owner"] = "review", "waiting_on_review", "human:"+defaultActorName()
+			data["next_action"] = "Prove " + strings.Join(unproven, "; ")
 			return data, body, true, nil
 		}
 		data["status"], data["readiness"], data["next_owner"] = "done", "done", "none"
-		data["closed_at"], data["closed_by"], data["closed_commit"] = now, actor, head
-		delete(data, "owner")
+		data["closed_at"], data["closed_by"] = now, actor
+		delete(data, "next_action")
 		return data, body, true, nil
 	})
 	if err != nil {
 		return "", err
 	}
-	if len(failed) > 0 {
-		return "", fmt.Errorf("checks failed:\n%s", strings.Join(failed, "\n"))
+	for _, note := range notes {
+		fmt.Printf("note: %s: %s\n", id, note)
 	}
-	if err := emitV7Event(vault, id, "task", "closed", actor, map[string]any{"commit": head}); err != nil {
+	kind, result := "closed", fmt.Sprintf("done at %s", shortSHA(head))
+	if commands > 0 {
+		result += fmt.Sprintf(" (%d check%s %s)", commands, plural(commands), "reported passing")
+	}
+	if len(unproven) > 0 {
+		kind, result = "review_requested", "review: needs proof for "+strings.Join(unproven, "; ")
+	}
+	if err := emitV7Event(vault, id, "task", kind, actor, map[string]any{"commit": head}); err != nil {
 		return "", err
 	}
 	if affected, err := v7TaskIDsForTaskControl(vault, id); err == nil {
 		_, _ = reconcileV7ControlProjections(vault, affected, actor, "done:"+id)
 	}
-	if len(ran) == 0 {
-		return "done (no command checks)", nil
+	if len(unproven) > 0 {
+		// The projection writes a generic review action; name what is missing.
+		_, _, _ = mutateV7DocumentLocked(task.AbsolutePath, v7FrontmatterOrder["task"], func(data map[string]any, body string) (map[string]any, string, bool, error) {
+			data["next_action"] = "Prove " + strings.Join(unproven, "; ")
+			return data, body, true, nil
+		})
 	}
-	return fmt.Sprintf("done (checks passed: %d, at %s)", len(ran), shortSHA(head)), nil
+	return result, nil
+}
+
+// thinUnproven names requirements that nothing proves: an acceptance ID no
+// row covers, or one covered only by rows that are not command checks and
+// have not passed (or been waived). Command rows count as proven: done has
+// just recorded them as reported passing.
+func thinUnproven(body string, rows []v7VerificationRow) []string {
+	ids := v7AcceptanceIDs(body)
+	proven := map[string]bool{}
+	pending := map[string][]string{}
+	for _, row := range rows {
+		covered := v7CoversToAcceptanceIDs(normalizeV7Covers(splitCSV(row.CoverText)), ids)
+		_, isCommand := v7VerificationCommand(row.Check)
+		ok := isCommand || row.Result == "pass" || row.Result == "waived"
+		for _, cover := range covered {
+			if ok {
+				proven[cover] = true
+			} else {
+				pending[cover] = append(pending[cover], strings.TrimSpace(row.Check))
+			}
+		}
+	}
+	var out []string
+	for _, id := range ids {
+		if proven[id] {
+			continue
+		}
+		if checks := pending[id]; len(checks) > 0 {
+			out = append(out, id+" ("+strings.Join(checks, ", ")+")")
+		} else {
+			out = append(out, id+" (no check)")
+		}
+	}
+	return out
+}
+
+// thinCallerRepo is the checkout done records: the caller's own git worktree
+// when it belongs to the vault's repository, else the vault's checkout.
+func thinCallerRepo(vault, dir string) string {
+	repo := v7RepoRoot(vault)
+	if dir == "" {
+		return repo
+	}
+	top, err := gitOutputTrim(dir, "rev-parse", "--show-toplevel")
+	if err != nil || top == "" || top == repo {
+		return repo
+	}
+	mine, err1 := gitOutputTrim(dir, "rev-parse", "--path-format=absolute", "--git-common-dir")
+	theirs, err2 := gitOutputTrim(repo, "rev-parse", "--path-format=absolute", "--git-common-dir")
+	if err1 != nil || err2 != nil || mine != theirs {
+		return repo
+	}
+	return top
 }
 
 // thinReview records a reviewer's verdict. changes_requested sends the task
@@ -334,51 +344,6 @@ func thinPathsOverlap(a, b []string) bool {
 		}
 	}
 	return false
-}
-
-type thinCheck struct {
-	exit     int
-	took     time.Duration
-	output   []byte
-	evidence string
-}
-
-// thinRunCheck runs one check command in the repo with the caller's own
-// environment, killing its whole process group at the timeout.
-func thinRunCheck(repo, command string, timeout time.Duration) thinCheck {
-	started := time.Now()
-	var out bytes.Buffer
-	cmd := exec.Command("/bin/sh", "-c", command)
-	cmd.Dir, cmd.Stdout, cmd.Stderr = repo, &out, &out
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-	if err := cmd.Start(); err != nil {
-		return thinCheck{exit: 127, output: []byte(err.Error())}
-	}
-	done := make(chan error, 1)
-	go func() { done <- cmd.Wait() }()
-	exit := 0
-	select {
-	case err := <-done:
-		if exitErr, ok := err.(*exec.ExitError); ok {
-			exit = exitErr.ExitCode()
-		} else if err != nil {
-			exit = 1
-		}
-	case <-time.After(timeout):
-		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
-		<-done
-		exit = 124
-		fmt.Fprintf(&out, "\ntimed out after %s\n", timeout)
-	}
-	return thinCheck{exit: exit, took: time.Since(started).Round(time.Second), output: out.Bytes()}
-}
-
-func thinTail(output []byte, n int) string {
-	lines := strings.Split(strings.TrimRight(string(output), "\n"), "\n")
-	if len(lines) > n {
-		lines = lines[len(lines)-n:]
-	}
-	return "    " + strings.Join(lines, "\n    ")
 }
 
 func shortSHA(sha string) string {

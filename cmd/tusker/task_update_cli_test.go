@@ -21,7 +21,7 @@ func TestTaskUpdateCLIImplicitAndExplicitRevision(t *testing.T) {
 	if err := taskUpdateCLICmd(Args{"vault": vault, "quiet": "true", "_pos0": "TSK-T-0001", "title": "After", "by": "agent:builder"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := taskUpdateCLICmd(Args{"vault": vault, "quiet": "true", "_pos0": "TSK-T-0001", "if-revision": rev, "title": "Stale", "by": "agent:builder"}); err == nil || !strings.Contains(err.Error(), "changed since it was loaded") {
+	if err := taskUpdateCLICmd(Args{"vault": vault, "quiet": "true", "_pos0": "TSK-T-0001", "if-revision": rev, "title": "Stale", "by": "agent:builder"}); err == nil || !strings.Contains(err.Error(), "changed since loaded") {
 		t.Fatalf("stale explicit revision: %v", err)
 	}
 	after, _, err := parseFrontmatterMustRead(path)
