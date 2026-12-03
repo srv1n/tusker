@@ -378,6 +378,24 @@ func TestV7EvidenceAddUpdatesProofStatusAndTaskEvidenceSection(t *testing.T) {
 	assertContainsIndexTest(t, afterBody, "- None.")
 }
 
+func TestDiscoverVaultStopsAtGitRepoRoot(t *testing.T) {
+	// A parent folder with a work/ directory (like /home/runner on CI, or
+	// ~/work) must not be mistaken for the vault of a repo inside it.
+	parent := t.TempDir()
+	if err := ensureDir(filepath.Join(parent, "work")); err != nil {
+		t.Fatal(err)
+	}
+	repo := filepath.Join(parent, "work", "project")
+	if err := ensureDir(filepath.Join(repo, ".git")); err != nil {
+		t.Fatal(err)
+	}
+	discovered, err := discoverVault(filepath.Join(repo, "src"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertEqual(t, "", discovered, "no vault above the git repo root")
+}
+
 func TestV7ProjectIdentityAndDiscovery(t *testing.T) {
 	repo := t.TempDir()
 	vault := filepath.Join(repo, ".tusker")

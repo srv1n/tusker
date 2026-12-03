@@ -468,6 +468,12 @@ func discoverVault(startDir string) (string, error) {
 		if isVaultDir(legacyChild) {
 			return legacyChild, nil
 		}
+		// Never look above the enclosing Git repository: a parent folder
+		// that merely has a `work/` or `SKILL.md` (such as /home/runner or
+		// ~/work) is not this project's vault.
+		if fileExists(filepath.Join(dir, ".git")) {
+			return "", nil
+		}
 		parent := filepath.Dir(dir)
 		if parent == dir {
 			return "", nil

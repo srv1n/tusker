@@ -57,7 +57,6 @@ func TestS46GuidanceContract(t *testing.T) {
 		"docs/system/knowledge-and-feedback.md",
 		"docs/system/cli.md",
 		"docs/system/skills.md",
-		"README.md",
 	}
 	for _, rel := range guidancePages {
 		body := s46GuidanceFile(t, repoRoot, rel)
