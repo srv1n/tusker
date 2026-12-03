@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="360" viewBox="0 0 1040 360" font-family="Inter, -apple-system, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif">
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#6E7781"/></marker></defs>
+  <rect width="1040" height="360" rx="16" fill="#FAFAF7"/>
+  <text x="40" y="52" font-size="22" font-weight="600" fill="#1F2328">How Tusker works</text>
+  <text x="40" y="78" font-size="14" fill="#656D76">Every step leaves a file in your repo, so the next agent picks up where the last one stopped.</text>
+
+  <g font-size="13" fill="#57606A">
+    <rect x="40" y="112" width="168" height="150" rx="12" fill="#fff" stroke="#D0D7DE" stroke-width="1.5"/>
+    <text x="58" y="140" font-size="12" font-weight="600" fill="#8C959F">STEP 1</text>
+    <text x="58" y="164" font-size="16" font-weight="600" fill="#1F2328">Talk it through</text>
+    <text x="58" y="192">You and your agent</text><text x="58" y="210">agree on what to</text><text x="58" y="228">build, and why.</text>
+
+    <rect x="234" y="112" width="168" height="150" rx="12" fill="#fff" stroke="#D0D7DE" stroke-width="1.5"/>
+    <text x="252" y="140" font-size="12" font-weight="600" fill="#8C959F">STEP 2</text>
+    <text x="252" y="164" font-size="16" font-weight="600" fill="#1F2328">Write it down</text>
+    <text x="252" y="192">Decisions and notes</text><text x="252" y="210">are saved as files</text><text x="252" y="228">in the repo.</text>
+
+    <rect x="428" y="112" width="168" height="150" rx="12" fill="#fff" stroke="#D0D7DE" stroke-width="1.5"/>
+    <text x="446" y="140" font-size="12" font-weight="600" fill="#8C959F">STEP 3</text>
+    <text x="446" y="164" font-size="16" font-weight="600" fill="#1F2328">Split into tasks</text>
+    <text x="446" y="192">Each task says what</text><text x="446" y="210">finished looks like</text><text x="446" y="228">and how to check it.</text>
+
+    <rect x="622" y="112" width="168" height="150" rx="12" fill="#EEF4FF" stroke="#2F6FEB" stroke-width="1.5"/>
+    <text x="640" y="140" font-size="12" font-weight="600" fill="#2F6FEB">STEP 4</text>
+    <text x="640" y="164" font-size="16" font-weight="600" fill="#1F2328">Do the work</text>
+    <text x="640" y="192">Agents take tasks in</text><text x="640" y="210">order. Unrelated</text><text x="640" y="228">tasks run at once.</text>
+
+    <rect x="816" y="112" width="184" height="150" rx="12" fill="#DAFBE1" stroke="#1A7F37" stroke-width="1.5"/>
+    <text x="834" y="140" font-size="12" font-weight="600" fill="#1A7F37">STEP 5</text>
+    <text x="834" y="164" font-size="16" font-weight="600" fill="#1F2328">Check it</text>
+    <text x="834" y="192">A task closes only</text><text x="834" y="210">when its checks pass.</text>
+  </g>
+
+  <g stroke="#6E7781" stroke-width="1.5" fill="none">
+    <path d="M208 187H230" marker-end="url(#a)"/>
+    <path d="M402 187H424" marker-end="url(#a)"/>
+    <path d="M596 187H618" marker-end="url(#a)"/>
+    <path d="M790 187H812" marker-end="url(#a)"/>
+    <path d="M900 262C900 312 720 312 712 268" marker-end="url(#a)"/>
+  </g>
+  <text x="806" y="332" font-size="13" fill="#656D76" text-anchor="middle">Checks fail? The agent sees why and fixes it.</text>
+  <text x="40" y="306" font-size="13" fill="#656D76">You stay in charge of steps 1 to 3.</text>
+  <text x="40" y="326" font-size="13" fill="#656D76">Agents do most of steps 4 and 5.</text>
+</svg>

@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="440" viewBox="0 0 1040 440" font-family="Inter, -apple-system, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#6E7781"/></marker>
+    <marker id="y" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#9A6700"/></marker>
+  </defs>
+  <rect width="1040" height="440" rx="16" fill="#FAFAF7"/>
+  <text x="40" y="52" font-size="22" font-weight="600" fill="#1F2328">How a task gets finished</text>
+  <text x="40" y="78" font-size="14" fill="#656D76">"I'm done" isn't enough. The task's own checks have to pass, and the result is saved with the task.</text>
+
+  <g font-size="13" fill="#57606A">
+    <rect x="40" y="120" width="190" height="110" rx="12" fill="#EEF4FF" stroke="#2F6FEB" stroke-width="1.5"/>
+    <text x="58" y="150" font-size="16" font-weight="600" fill="#1F2328">Agent does the work</text>
+    <text x="58" y="176">Reads the task and its</text><text x="58" y="194">notes, changes the code,</text><text x="58" y="212">commits.</text>
+
+    <rect x="290" y="120" width="190" height="110" rx="12" fill="#fff" stroke="#D0D7DE" stroke-width="1.5"/>
+    <text x="308" y="150" font-size="16" font-weight="600" fill="#1F2328">Runs the checks</text>
+    <text x="308" y="176">The tests, screenshots</text><text x="308" y="194">or timings the task</text><text x="308" y="212">asked for.</text>
+
+    <rect x="560" y="120" width="210" height="110" rx="12" fill="#DAFBE1" stroke="#1A7F37" stroke-width="1.5"/>
+    <text x="578" y="150" font-size="16" font-weight="600" fill="#1F2328">All pass: finished</text>
+    <text x="578" y="176">The result is recorded</text><text x="578" y="194">against that commit.</text><text x="578" y="212">You can look any time.</text>
+
+    <rect x="810" y="120" width="190" height="110" rx="12" fill="#fff" stroke="#D0D7DE" stroke-width="1.5"/>
+    <text x="828" y="150" font-size="16" font-weight="600" fill="#1F2328">Next tasks open up</text>
+    <text x="828" y="176">Anything that was</text><text x="828" y="194">waiting on this one</text><text x="828" y="212">can start now.</text>
+  </g>
+  <g stroke="#6E7781" stroke-width="1.5" fill="none">
+    <path d="M230 175H286" marker-end="url(#a)"/>
+    <path d="M480 175H556" marker-end="url(#a)"/>
+    <path d="M770 175H806" marker-end="url(#a)"/>
+    <path d="M385 230C385 280 135 280 135 236" marker-end="url(#a)"/>
+  </g>
+  <text x="260" y="290" font-size="13" fill="#656D76" text-anchor="middle">Something fails: the agent reads the error, fixes it, tries again.</text>
+
+  <!-- gate -->
+  <rect x="40" y="318" width="960" height="92" rx="12" fill="#FFF8C5" stroke="#9A6700" stroke-width="1.5"/>
+  <text x="62" y="348" font-size="16" font-weight="600" fill="#7D4E00">Some steps need a person</text>
+  <text x="62" y="372" font-size="13" fill="#7D4E00">Signing in to a service, entering a password, paying for something, or deleting something outside the repo.</text>
+  <text x="62" y="392" font-size="13" fill="#7D4E00">Tusker parks that one task and lists it for you. Every other task keeps moving. Once you've done it, the task carries on.</text>
+</svg>

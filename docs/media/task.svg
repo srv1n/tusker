@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="520" viewBox="0 0 1040 520" font-family="Inter, -apple-system, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif">
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#6E7781"/></marker></defs>
+  <rect width="1040" height="520" rx="16" fill="#FAFAF7"/>
+  <text x="40" y="52" font-size="22" font-weight="600" fill="#1F2328">What a task looks like</text>
+  <text x="40" y="78" font-size="14" fill="#656D76">One Markdown file. Enough for an agent that has never seen this project to do the work and prove it.</text>
+
+  <!-- card -->
+  <rect x="40" y="108" width="640" height="380" rx="12" fill="#fff" stroke="#D0D7DE" stroke-width="1.5"/>
+  <text x="64" y="144" font-size="17" font-weight="600" fill="#1F2328">Let people reset a forgotten password</text>
+  <rect x="592" y="128" width="66" height="22" rx="11" fill="#DAFBE1"/>
+  <text x="625" y="143" font-size="12" font-weight="600" fill="#1A7F37" text-anchor="middle">ready</text>
+
+  <g font-size="13" fill="#1F2328">
+    <text x="64" y="182" font-size="12" font-weight="600" fill="#8C959F">GOAL</text>
+    <text x="64" y="204">Someone who forgot their password can set a new one</text>
+    <text x="64" y="222">from a link we email them.</text>
+
+    <text x="64" y="262" font-size="12" font-weight="600" fill="#8C959F">FINISHED WHEN</text>
+    <text x="440" y="262" font-size="12" font-weight="600" fill="#8C959F">CHECKED BY</text>
+    <line x1="64" y1="272" x2="656" y2="272" stroke="#EAEEF2"/>
+    <text x="64" y="294">The link works once, then expires after 30 min.</text>
+    <text x="440" y="294" fill="#2F6FEB">a test</text>
+    <line x1="64" y1="306" x2="656" y2="306" stroke="#EAEEF2"/>
+    <text x="64" y="328">The reset screen works on phone and laptop.</text>
+    <text x="440" y="328" fill="#2F6FEB">screenshots</text>
+    <line x1="64" y1="340" x2="656" y2="340" stroke="#EAEEF2"/>
+    <text x="64" y="362">Resetting signs out every other device.</text>
+    <text x="440" y="362" fill="#2F6FEB">a test</text>
+    <line x1="64" y1="374" x2="656" y2="374" stroke="#EAEEF2"/>
+
+    <text x="64" y="428" font-size="12" font-weight="600" fill="#8C959F">WAITS FOR</text>
+    <text x="172" y="428">Sending email</text>
+    <text x="270" y="428" fill="#1A7F37">(done)</text>
+    <text x="64" y="466" font-size="12" font-weight="600" fill="#8C959F">READ FIRST</text>
+    <text x="172" y="466" fill="#2F6FEB">sign-in.md, decisions/30-day-sessions.md</text>
+  </g>
+
+  <!-- notes -->
+  <g font-size="13" fill="#57606A">
+    <path d="M684 212H716" stroke="#6E7781" stroke-width="1.5" fill="none"/>
+    <text x="728" y="208">What you want, in a sentence</text>
+    <text x="728" y="226">or two. No code yet.</text>
+
+    <path d="M684 318H716" stroke="#6E7781" stroke-width="1.5" fill="none"/>
+    <text x="728" y="300">Each line is one thing you can</text>
+    <text x="728" y="318">check, and says how: a test,</text>
+    <text x="728" y="336">screenshots, a timing, or a</text>
+    <text x="728" y="354">written decision.</text>
+
+    <path d="M684 424H716" stroke="#6E7781" stroke-width="1.5" fill="none"/>
+    <text x="728" y="428">Won't start until this is done.</text>
+
+    <path d="M684 462H716" stroke="#6E7781" stroke-width="1.5" fill="none"/>
+    <text x="728" y="466">The notes that matter here.</text>
+  </g>
+</svg>

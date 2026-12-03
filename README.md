@@ -1,125 +1,174 @@
 # Tusker
 
-Tusker is a task tracker for coding agents. It keeps specs, tasks and their
-acceptance checks as Markdown in your Git repository. Agents such as Claude
-Code and Codex pick up a task, do the work, and the task closes only when its
-checks pass.
+Tusker is a to-do list for coding agents that lives in your Git repo.
 
-> **Status:** early and changing. It is used daily to build itself.
-> Expect breaking changes.
+You use it to write down what you want built, break that into small tasks, put
+the tasks in order, and say how each one will be checked. Agents such as Claude
+Code and Codex read that plan, do the tasks, and run the checks. Everything is
+plain Markdown in your repo, so the plan is still there when a chat ends, and
+the next agent starts where the last one stopped.
 
-<!-- VIDEO: replace the poster link below once the overview video is uploaded
-     (drag docs/media/tusker-overview.mp4 into a GitHub issue or release to get
-     a user-attachments URL, then link the poster to it). -->
-[![Tusker overview video (80 seconds)](docs/media/tusker-overview-poster.png)](docs/media/tusker-overview.mp4)
+> **Early days.** Tusker is used every day to build Tusker itself, and it still
+> changes from week to week.
 
-## Why
+![How Tusker works: talk it through, write it down, split into tasks, do the work, check it](docs/media/overview.png)
 
-Coding agents write good code. They also make decisions you did not ask for.
-The gap is usually intent, not code quality.
+## The problem
 
-Tusker moves your effort to the parts an agent cannot guess: what to build,
-and how to tell that it is right. You write that down once. Agents read it,
-do the work, and prove it with checks you chose.
+If you've built anything sizeable with a coding agent, some of this will sound
+familiar:
 
-## How it works
+- You spend an hour explaining what you want. The chat ends or gets squashed to
+  save space, and the next session has forgotten all of it.
+- The agent says it's finished. A day later you find out half of it doesn't
+  work.
+- You run two or three agents at once and lose track of who is doing what, and
+  what has to wait for what.
+- The agent makes a call you never asked for, because nothing written down
+  told it otherwise.
 
-![How a task moves through Tusker](docs/media/how-it-works.svg)
+Tusker's answer is to write things down in the repo, where every agent and
+every person can read them: what you decided, what's left to do, in what order,
+and how to tell when each piece is done.
 
-1. **Spec.** You and a planning agent (the architect) write down what you want
-   and the trade-offs that matter.
-2. **Tasks.** The spec becomes tasks. Each task states the result and the
-   commands that prove it, such as `go test ./...`.
-3. **Waves.** Related tasks form a wave, a small dependency graph (DAG).
-   Independent tasks can run in parallel. Waves can depend on other waves.
-4. **Work.** A coding agent takes a task, changes the code and commits.
-5. **Checks.** `tusker done` runs the task's checks. If they pass, the task
-   closes. If they fail, the agent gets the output and tries again.
-6. **Gates.** A person is needed only where an agent cannot act: credentials,
-   OAuth access, payment, or a destructive action outside the repo. Tusker
-   records that as a gate that blocks the task until it is cleared.
+## The pieces
 
-## Where it sits
+### Notes and decisions
 
-![Tusker sits between your plan and the agent harnesses](docs/media/where-it-sits.svg)
+While you and your agent work out what to build, the agent writes down what you
+settle on: how the feature should behave, what's out of scope, and why you
+picked one approach over another. These notes live in the repo next to the
+code.
 
-Tusker is a meta-harness. It does not call models or run tool calls itself.
-Harnesses such as Claude Code and Codex do that. Tusker holds the plan and the
-definition of done, and checks the result.
+A project collects a lot of notes, and an agent can't read them all for every
+job. So each page starts with one line that says when it's worth reading. The
+agent reads those lines first and opens only the pages that matter for the task
+in front of it.
 
-It has three parts:
+![An agent with a sign-out bug reads the index, the sign-in notes and the 30-day session decision, and skips the rest](docs/media/knowledge.png)
 
-- **Specs and docs.** Markdown with `read_when` / `skip_when` front matter, so an
-  agent finds the right page in a few steps instead of searching the whole
-  repo. This follows the progressive-disclosure pattern of Agent Skills.
-- **Task tracking.** Task contracts with acceptance and verification tables.
-  The CLI writes the boilerplate, so agents do not spend tokens on it.
-- **Orchestration.** Profiles pick the harness, model, effort and sandbox for
-  each task and each review. Background dispatch is being rebuilt; today
-  agents run Tusker from an interactive session.
+### Tasks
 
-## A task
+A task is one Markdown file. It says what you want in plain words, lists what
+"finished" means as separate points, and says how each point gets checked: a
+test, screenshots, a timing, or a written decision. It also says which tasks
+must finish first and which notes to read.
 
-A task is one Markdown file in `.tusker/work/tasks/`:
+That's enough for an agent that has never seen your project to do the job and
+show that it did.
 
-```markdown
-## Intent
-Decide whether passing checks still match the code by asking git when the
-proof is used, instead of hashing every file on each pass.
+![A task to let people reset a forgotten password, with a goal, three checkable points, what it waits for, and what to read first](docs/media/task.png)
 
-## Acceptance
-| ID | Outcome                                                   | Proof           |
-| -- | --------------------------------------------------------- | --------------- |
-| A1 | A later commit or uncommitted edit makes the proof stale. | Verification A1 |
+### Waves
 
-## Verification
-| Covers | Check                                                            |
-| ------ | ---------------------------------------------------------------- |
-| A1     | command: go test ./cmd/tusker -run TestProofMaterialUsesGit -count=1 |
+A wave is a batch of tasks in the right order. Some tasks have to wait: there's
+no point building the sign-in screen before the API exists. Others don't depend
+on each other, so two agents can work on them at the same time. Tusker works out
+which tasks are ready to start, and when one finishes, the tasks waiting on it
+open up.
+
+Waves can wait on other waves, and a bigger feature (Tusker calls it an *epic*)
+can hold several waves.
+
+![A sign-in wave: database tables and API design are finished, server code and the sign-in screen are being built at the same time, and a full sign-in test waits for both](docs/media/wave.png)
+
+### Checks, and the few things only you can do
+
+An agent saying "done" doesn't finish a task. The agent runs the checks the task
+asked for, and the result is saved with the task against that commit. If a
+check fails, the agent reads the error and fixes it.
+
+Some steps need a person: signing in to a service, typing a password, paying
+for something, or deleting something outside the repo. Tusker calls this a
+*gate*. It parks that one task and lists it for you, and everything else keeps
+moving.
+
+![A task is finished when its checks pass; failures go back to the agent; steps that need a person are parked for you](docs/media/finish.png)
+
+## What a normal day looks like
+
+1. Open Claude Code or Codex in your repo and say something like *"Use Tusker
+   to plan password reset. Ask me what you need to know."*
+2. Answer its questions. It writes the notes, the tasks and the wave.
+3. Read what it wrote and fix anything that's wrong. This is the part that
+   matters most: you're deciding what "finished" means before any code exists.
+4. Say *"Work the next ready task."* The agent picks one, does it, runs the
+   checks and marks it finished.
+5. Repeat, or open a second session on another ready task.
+
+When you come back tomorrow, in a fresh chat, the plan and its progress are
+still there.
+
+### Running tasks in the background
+
+Tusker can also hand ready tasks to agents by itself, using the Claude Code and
+Codex logins you already have. You decide which agent and model handles easy,
+normal and hard work, so simple jobs go to a cheaper model. This part is being
+rebuilt and is switched off for now. Today you run tasks from your own agent
+session, as above.
+
+## Seeing your work
+
+Run `tusker serve` for a page in your browser where you can read and edit tasks,
+waves and notes. Diagrams in your notes are drawn for you, and `[[links]]`
+between notes work the way they do in Obsidian. On a Mac, the Tusker app does
+the same in a window and adds Spotlight search for your tasks.
+
+## Where the files live
+
+Everything sits in a `.tusker/` folder in your repo, so it shows up in Git
+history and pull requests like any other change:
+
+```
+.tusker/
+  knowledge/        notes and decisions about your project
+  work/
+    tasks/          one file per task
+    waves/          tasks grouped and put in order
+    epics/          bigger features made of several waves
+    gates/          things waiting on you
 ```
 
-## Quick start
+## Try it
 
-Requirements: Go and Bun 1.3.14.
+You need Go and Bun 1.3.14.
 
 ```sh
 git clone https://github.com/srv1n/tusker && cd tusker
-make install            # CLI and agent skills for Claude Code and Codex
+make install         # the tusker command, the agent skills, and the Mac app on macOS
 
-cd /path/to/your/repo
-tusker init --yes       # creates .tusker/ in this repo
+cd /path/to/your/project
+tusker init --yes    # adds the .tusker/ folder
 ```
 
-The agent loop:
+Then open your coding agent in that project and give it one small feature:
 
-```sh
-tusker list --next                        # pick the next ready task
-tusker show <TASK-ID> --capsule           # read its contract
-tusker start <TASK-ID> --by agent:claude  # mark it as yours
-# ... change code, commit ...
-tusker done <TASK-ID> --by agent:claude   # run the checks; close on pass
-```
+> Use Tusker to plan [the feature]. Ask me what you need to know, write down
+> what we decide, and make tasks with checks. Don't start building yet.
 
-<!-- VIDEO: short screen recording of the agent loop above in a real repo
-     (list --next, show, done with one failing then passing check). -->
-_Screen recording of the agent loop: coming soon._
+Read the plan, change what's wrong, then ask it to work the first ready task.
 
-<!-- VIDEO: short screen recording of the Serve web UI (tusker serve) showing a
-     wave and its tasks. -->
-_Screen recording of the web UI: coming soon._
+## Commands you'll see
 
-## Related work
+Your agent runs these for you, but it helps to know them:
 
-Tusker is close in spirit to [beads](https://github.com/steveyegge/beads)
-(an issue tracker built for agents) and OpenAI's Symphony (orchestration of
-coding agents). It borrows ideas from both. The main difference is the focus on
-acceptance checks that close the task, and on keeping the spec next to the code.
+| Command | What it does |
+| --- | --- |
+| `tusker list --next` | Show the next task that's ready to start |
+| `tusker show <ID>` | Show a task, wave or note |
+| `tusker start <ID>` | Mark a task as taken |
+| `tusker done <ID>` | Record a task as finished |
+| `tusker new gate --blocks <ID>` | Park a task until a person does something |
+| `tusker help` | Every command, one line each |
 
 ## More
 
-- [System overview](docs/system/00-overview.md): how the parts fit, and where each fact lives in the code.
-- [CLI reference](docs/system/cli.md)
-- [Development](docs/development.md): build, test, macOS app, and resetting tracker state.
+- [How the parts fit together](docs/system/00-overview.md)
+- [Tasks and checks in detail](docs/system/tasks-and-proof.md)
+- [Running tasks in the background](docs/system/orchestration.md)
+- [Setting up agents and models](docs/system/runners-and-acp.md)
+- [Every command](docs/system/cli.md)
+- [Working on Tusker itself](docs/development.md)
 
 ## License
 
