@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="430" viewBox="0 0 1040 430" font-family="Inter, -apple-system, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif">
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#6E7781"/></marker></defs>
+  <rect width="1040" height="430" rx="16" fill="#FAFAF7"/>
+  <text x="40" y="52" font-size="22" font-weight="600" fill="#1F2328">One shared plan instead of one per agent</text>
+  <text x="40" y="78" font-size="14" fill="#656D76">Each agent keeps its own to-do list and notes somewhere private. Tusker keeps one copy in the repo for all of them.</text>
+
+  <!-- without -->
+  <text x="40" y="124" font-size="12" font-weight="600" fill="#8C959F">WITHOUT TUSKER</text>
+  <g font-size="13">
+    <rect x="40" y="138" width="450" height="252" rx="12" fill="#fff" stroke="#D0D7DE" stroke-width="1.5"/>
+    <rect x="60" y="158" width="190" height="96" rx="10" fill="#F6F8FA" stroke="#D0D7DE"/>
+    <text x="76" y="184" font-weight="600" fill="#1F2328">Agent A</text>
+    <text x="76" y="206" fill="#57606A">to-do list inside the chat</text>
+    <text x="76" y="226" fill="#57606A">notes in its own folder</text>
+    <rect x="280" y="158" width="190" height="96" rx="10" fill="#F6F8FA" stroke="#D0D7DE"/>
+    <text x="296" y="184" font-weight="600" fill="#1F2328">Agent B</text>
+    <text x="296" y="206" fill="#57606A">its own to-do list</text>
+    <text x="296" y="226" fill="#57606A">notes in another folder</text>
+    <text x="265" y="212" font-size="18" fill="#8C959F" text-anchor="middle">?</text>
+    <g fill="#57606A">
+      <text x="60" y="288">• Long chats get shortened, and the list goes with it.</text>
+      <text x="60" y="314">• B can't see what A decided or is doing.</text>
+      <text x="60" y="340">• You can't easily see it either.</text>
+      <text x="60" y="366">• Switch tools and you start from scratch.</text>
+    </g>
+  </g>
+
+  <!-- with -->
+  <text x="550" y="124" font-size="12" font-weight="600" fill="#1A7F37">WITH TUSKER</text>
+  <g font-size="13">
+    <rect x="550" y="138" width="450" height="252" rx="12" fill="#fff" stroke="#1A7F37" stroke-width="1.5"/>
+    <rect x="570" y="158" width="120" height="44" rx="10" fill="#EEF4FF" stroke="#2F6FEB"/>
+    <text x="630" y="186" font-weight="600" fill="#1F2328" text-anchor="middle">Agent A</text>
+    <rect x="715" y="158" width="120" height="44" rx="10" fill="#EEF4FF" stroke="#2F6FEB"/>
+    <text x="775" y="186" font-weight="600" fill="#1F2328" text-anchor="middle">Agent B</text>
+    <rect x="860" y="158" width="120" height="44" rx="10" fill="#FFF8C5" stroke="#9A6700"/>
+    <text x="920" y="186" font-weight="600" fill="#1F2328" text-anchor="middle">You</text>
+    <g stroke="#6E7781" stroke-width="1.5" fill="none">
+      <path d="M630 202V232" marker-end="url(#a)"/>
+      <path d="M775 202V232" marker-end="url(#a)"/>
+      <path d="M920 202V232" marker-end="url(#a)"/>
+    </g>
+    <rect x="570" y="236" width="410" height="50" rx="10" fill="#DAFBE1" stroke="#1A7F37" stroke-width="1.5"/>
+    <text x="775" y="266" font-weight="600" fill="#1F2328" text-anchor="middle">.tusker/ in your repo: notes, tasks, waves</text>
+    <g fill="#57606A">
+      <text x="570" y="314">• Survives the end of any chat.</text>
+      <text x="570" y="340">• Every agent and every person reads the same plan.</text>
+      <text x="570" y="366">• Committed with the code, reviewed like code.</text>
+    </g>
+  </g>
+</svg>

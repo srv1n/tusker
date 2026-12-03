@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="400" viewBox="0 0 1040 400" font-family="Inter, -apple-system, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif">
+  <rect width="1040" height="400" rx="16" fill="#FAFAF7"/>
+  <text x="40" y="52" font-size="22" font-weight="600" fill="#1F2328">What you need, and what's optional</text>
+  <text x="40" y="78" font-size="14" fill="#656D76">The bottom two layers are Tusker. The top layer is there if you want it, and should matter less as agents improve.</text>
+
+  <g font-size="13">
+    <rect x="40" y="112" width="960" height="76" rx="12" fill="#fff" stroke="#D0D7DE" stroke-width="1.5" stroke-dasharray="6 5"/>
+    <text x="62" y="142" font-size="12" font-weight="600" fill="#8C959F">OPTIONAL</text>
+    <text x="62" y="166" fill="#57606A">Background runner that hands ready tasks to agents · web page · Mac app</text>
+    <text x="978" y="156" text-anchor="end" font-size="12.5" fill="#8C959F">skip these and nothing breaks</text>
+
+    <rect x="40" y="204" width="960" height="76" rx="12" fill="#EEF4FF" stroke="#2F6FEB" stroke-width="1.5"/>
+    <text x="62" y="234" font-size="12" font-weight="600" fill="#2F6FEB">FOR YOUR AGENTS</text>
+    <text x="62" y="258" fill="#1F2328">The <tspan font-family="'SF Mono', Menlo, Consolas, monospace" font-size="12.5">tusker</tspan> command and the Tusker skill: how to read, write and finish tasks without guessing the format</text>
+
+    <rect x="40" y="296" width="960" height="76" rx="12" fill="#DAFBE1" stroke="#1A7F37" stroke-width="1.5"/>
+    <text x="62" y="326" font-size="12" font-weight="600" fill="#1A7F37">IN YOUR REPO</text>
+    <text x="62" y="350" fill="#1F2328">Markdown files: docs, decisions, tasks, waves, gates. Readable by any person, editor or agent.</text>
+  </g>
+</svg>

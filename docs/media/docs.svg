@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="470" viewBox="0 0 1040 470" font-family="Inter, -apple-system, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif">
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#6E7781"/></marker></defs>
+  <rect width="1040" height="470" rx="16" fill="#FAFAF7"/>
+  <text x="40" y="52" font-size="22" font-weight="600" fill="#1F2328">How the docs are written and laid out</text>
+  <text x="40" y="78" font-size="14" fill="#656D76">Every page opens with a short header. The pages are arranged like an agent skill: a front page, an index, then detail.</text>
+
+  <!-- page anatomy -->
+  <text x="40" y="122" font-size="12" font-weight="600" fill="#8C959F">ONE PAGE</text>
+  <rect x="40" y="136" width="470" height="300" rx="12" fill="#fff" stroke="#D0D7DE" stroke-width="1.5"/>
+  <rect x="40" y="136" width="470" height="168" rx="12" fill="#F6F8FA"/>
+  <rect x="40" y="290" width="470" height="14" fill="#F6F8FA"/>
+  <g font-family="'SF Mono', Menlo, Consolas, monospace" font-size="12.5" fill="#1F2328">
+    <text x="60" y="164" fill="#8C959F">---</text>
+    <text x="60" y="186">title: Sign-in and sessions</text>
+    <text x="60" y="208"><tspan fill="#1A7F37">read_when:</tspan> changing sign-in or sign-out</text>
+    <text x="60" y="230"><tspan fill="#CF222E">skip_when:</tspan> only touching billing</text>
+    <text x="60" y="252"><tspan fill="#2F6FEB">describes:</tspan> src/auth/session.go</text>
+    <text x="60" y="274"><tspan fill="#9A6700">last_verified:</tspan> 2026-11-30 @ 7ee0489</text>
+    <text x="60" y="296" fill="#8C959F">---</text>
+  </g>
+  <g font-size="13" fill="#57606A">
+    <text x="60" y="334" font-size="15" font-weight="600" fill="#1F2328"># Sign-in and sessions</text>
+    <text x="60" y="360">A session lasts 30 days. See [[30-day-sessions]]</text>
+    <text x="60" y="380">for why...</text>
+  </g>
+  <g font-size="12.5" fill="#57606A">
+    <text x="60" y="412">An agent reads only the header to decide whether to open the page.</text>
+  </g>
+
+  <!-- layers -->
+  <text x="560" y="122" font-size="12" font-weight="600" fill="#8C959F">THE PAGES, LIKE A SKILL</text>
+  <g font-size="13">
+    <rect x="560" y="136" width="440" height="70" rx="12" fill="#EEF4FF" stroke="#2F6FEB" stroke-width="1.5"/>
+    <text x="580" y="164" font-weight="600" fill="#1F2328">SKILL.md: the front page</text>
+    <text x="580" y="186" fill="#57606A">What this project is and where to look. Short.</text>
+    <rect x="560" y="236" width="440" height="70" rx="12" fill="#fff" stroke="#D0D7DE" stroke-width="1.5"/>
+    <text x="580" y="264" font-weight="600" fill="#1F2328">INDEX.md: one per area</text>
+    <text x="580" y="286" fill="#57606A">Every page in the area with its "read when" line.</text>
+    <rect x="560" y="336" width="440" height="70" rx="12" fill="#fff" stroke="#D0D7DE" stroke-width="1.5"/>
+    <text x="580" y="364" font-weight="600" fill="#1F2328">Pages, specs and decisions</text>
+    <text x="580" y="386" fill="#57606A">The detail. Opened only when the task needs it.</text>
+  </g>
+  <g stroke="#6E7781" stroke-width="1.5" fill="none">
+    <path d="M780 206V232" marker-end="url(#a)"/>
+    <path d="M780 306V332" marker-end="url(#a)"/>
+  </g>
+  <text x="560" y="428" font-size="12.5" fill="#57606A">Tusker flags a page when the code it describes</text><text x="560" y="446" font-size="12.5" fill="#57606A">has changed since the page was last checked.</text>
+</svg>
