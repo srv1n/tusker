@@ -1,51 +1,26 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="430" viewBox="0 0 1040 430" font-family="Inter, -apple-system, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif">
-  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#6E7781"/></marker></defs>
-  <rect width="1040" height="430" rx="16" fill="#FAFAF7"/>
-  <text x="40" y="52" font-size="22" font-weight="600" fill="#1F2328">One shared plan instead of one per agent</text>
-  <text x="40" y="78" font-size="14" fill="#656D76">Each agent keeps its own to-do list and notes somewhere private. Tusker keeps one copy in the repo for all of them.</text>
-
-  <!-- without -->
-  <text x="40" y="124" font-size="12" font-weight="600" fill="#8C959F">WITHOUT TUSKER</text>
-  <g font-size="13">
-    <rect x="40" y="138" width="450" height="252" rx="12" fill="#fff" stroke="#D0D7DE" stroke-width="1.5"/>
-    <rect x="60" y="158" width="190" height="96" rx="10" fill="#F6F8FA" stroke="#D0D7DE"/>
-    <text x="76" y="184" font-weight="600" fill="#1F2328">Agent A</text>
-    <text x="76" y="206" fill="#57606A">to-do list inside the chat</text>
-    <text x="76" y="226" fill="#57606A">notes in its own folder</text>
-    <rect x="280" y="158" width="190" height="96" rx="10" fill="#F6F8FA" stroke="#D0D7DE"/>
-    <text x="296" y="184" font-weight="600" fill="#1F2328">Agent B</text>
-    <text x="296" y="206" fill="#57606A">its own to-do list</text>
-    <text x="296" y="226" fill="#57606A">notes in another folder</text>
-    <text x="265" y="212" font-size="18" fill="#8C959F" text-anchor="middle">?</text>
-    <g fill="#57606A">
-      <text x="60" y="288">• Long chats get shortened, and the list goes with it.</text>
-      <text x="60" y="314">• B can't see what A decided or is doing.</text>
-      <text x="60" y="340">• You can't easily see it either.</text>
-      <text x="60" y="366">• Switch tools and you start from scratch.</text>
-    </g>
-  </g>
-
-  <!-- with -->
-  <text x="550" y="124" font-size="12" font-weight="600" fill="#1A7F37">WITH TUSKER</text>
-  <g font-size="13">
-    <rect x="550" y="138" width="450" height="252" rx="12" fill="#fff" stroke="#1A7F37" stroke-width="1.5"/>
-    <rect x="570" y="158" width="120" height="44" rx="10" fill="#EEF4FF" stroke="#2F6FEB"/>
-    <text x="630" y="186" font-weight="600" fill="#1F2328" text-anchor="middle">Agent A</text>
-    <rect x="715" y="158" width="120" height="44" rx="10" fill="#EEF4FF" stroke="#2F6FEB"/>
-    <text x="775" y="186" font-weight="600" fill="#1F2328" text-anchor="middle">Agent B</text>
-    <rect x="860" y="158" width="120" height="44" rx="10" fill="#FFF8C5" stroke="#9A6700"/>
-    <text x="920" y="186" font-weight="600" fill="#1F2328" text-anchor="middle">You</text>
-    <g stroke="#6E7781" stroke-width="1.5" fill="none">
-      <path d="M630 202V232" marker-end="url(#a)"/>
-      <path d="M775 202V232" marker-end="url(#a)"/>
-      <path d="M920 202V232" marker-end="url(#a)"/>
-    </g>
-    <rect x="570" y="236" width="410" height="50" rx="10" fill="#DAFBE1" stroke="#1A7F37" stroke-width="1.5"/>
-    <text x="775" y="266" font-weight="600" fill="#1F2328" text-anchor="middle">.tusker/ in your repo: notes, tasks, waves</text>
-    <g fill="#57606A">
-      <text x="570" y="314">• Survives the end of any chat.</text>
-      <text x="570" y="340">• Every agent and every person reads the same plan.</text>
-      <text x="570" y="366">• Committed with the code, reviewed like code.</text>
-    </g>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1040" height="500" viewBox="0 0 1040 500">
+<defs>
+  <filter id="grain" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" stitchTiles="stitch"/>
+    <feColorMatrix type="matrix" values="0 0 0 0 0.3  0 0 0 0 0.28  0 0 0 0 0.25  0.16 0 0 0 -0.04"/>
+  </filter>
+  <filter id="shadow" x="-10%" y="-10%" width="120%" height="130%">
+    <feGaussianBlur in="SourceAlpha" stdDeviation="7"/>
+    <feOffset dy="5"/>
+    <feComponentTransfer><feFuncA type="linear" slope="0.07"/></feComponentTransfer>
+    <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+  <pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+    <rect width="7" height="7" fill="#F7F5F1"/><line x1="0" y1="0" x2="0" y2="7" stroke="#E6E0D8" stroke-width="2.2"/>
+  </pattern>
+  <pattern id="hatchAmber" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+    <rect width="7" height="7" fill="#FCF5E6"/><line x1="0" y1="0" x2="0" y2="7" stroke="#F3E3C2" stroke-width="2.2"/>
+  </pattern>
+  <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8A857E"/></marker>
+  <marker id="arrB" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1667E8"/></marker>
+</defs>
+<rect width="1040" height="500" rx="14" fill="#F4F2EE"/>
+<rect width="1040" height="500" rx="14" filter="url(#grain)"/>
+<line x1="530" y1="0" x2="530" y2="500" stroke="#D6D0C7" stroke-dasharray="3 5"/><line x1="0" y1="130" x2="1040" y2="130" stroke="#D6D0C7" stroke-dasharray="3 5"/>
+<rect x="40" y="36" width="55" height="28" fill="url(#hatch)" stroke="#DDD8D0" stroke-dasharray="3 3"/><text x="53" y="54.5" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="12" fill="#66625D" font-weight="500" text-anchor="start" letter-spacing="2.2">WHY</text><text x="40" y="106" font-family="Geist, Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="30" fill="#1B1A1F" font-weight="700" text-anchor="start" letter-spacing="-0.8">One shared plan, not one per agent</text><text x="40" y="154" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="11.5" fill="#A39E97" font-weight="500" text-anchor="start" letter-spacing="1.8">WITHOUT TUSKER</text><g filter="url(#shadow)"><rect x="40" y="168" width="220" height="118" rx="8" fill="#FFFFFF" stroke="#DDD8D0" stroke-width="1.2"/></g><circle cx="56" cy="184" r="4.3" fill="#E1DCD5"/><circle cx="70" cy="184" r="4.3" fill="#E1DCD5"/><circle cx="84" cy="184" r="4.3" fill="#E1DCD5"/><text x="106" y="188.5" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="11.5" fill="#66625D" font-weight="400" text-anchor="start" letter-spacing="1.2">agent a · private</text><line x1="40" y1="200" x2="260" y2="200" stroke="#ECE8E2"/><text x="58" y="228" font-family="Geist, Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#66625D" font-weight="400" text-anchor="start">to-do list in the chat</text><text x="58" y="250" font-family="Geist, Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#66625D" font-weight="400" text-anchor="start">notes in its own folder</text><g filter="url(#shadow)"><rect x="290" y="168" width="220" height="118" rx="8" fill="#FFFFFF" stroke="#DDD8D0" stroke-width="1.2"/></g><circle cx="306" cy="184" r="4.3" fill="#E1DCD5"/><circle cx="320" cy="184" r="4.3" fill="#E1DCD5"/><circle cx="334" cy="184" r="4.3" fill="#E1DCD5"/><text x="356" y="188.5" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="11.5" fill="#66625D" font-weight="400" text-anchor="start" letter-spacing="1.2">agent b · private</text><line x1="290" y1="200" x2="510" y2="200" stroke="#ECE8E2"/><text x="308" y="228" font-family="Geist, Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#66625D" font-weight="400" text-anchor="start">its own to-do list</text><text x="308" y="250" font-family="Geist, Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#66625D" font-weight="400" text-anchor="start">its own notes</text><text x="275" y="234" font-family="Geist, Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" fill="#A39E97" font-weight="600" text-anchor="middle">?</text><text x="40" y="326" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="14" fill="#B4463A" font-weight="400" text-anchor="start">–</text><text x="60" y="326" font-family="Geist, Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#66625D" font-weight="400" text-anchor="start">Lost when a long chat is shortened</text><text x="40" y="352" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="14" fill="#B4463A" font-weight="400" text-anchor="start">–</text><text x="60" y="352" font-family="Geist, Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#66625D" font-weight="400" text-anchor="start">B can't see what A decided</text><text x="40" y="378" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="14" fill="#B4463A" font-weight="400" text-anchor="start">–</text><text x="60" y="378" font-family="Geist, Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#66625D" font-weight="400" text-anchor="start">You can't easily see it either</text><text x="40" y="404" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="14" fill="#B4463A" font-weight="400" text-anchor="start">–</text><text x="60" y="404" font-family="Geist, Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#66625D" font-weight="400" text-anchor="start">Switch tools, start over</text><text x="560" y="154" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="11.5" fill="#2C7A4D" font-weight="500" text-anchor="start" letter-spacing="1.8">WITH TUSKER</text><rect x="560" y="168" width="136" height="34" rx="17" fill="#EAF1FD" stroke="#1667E8" stroke-width="1.2"/><text x="628" y="190" font-family="Geist, Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#1B1A1F" font-weight="600" text-anchor="middle">Claude Code</text><path d="M628 204L628 228" stroke="#8A857E" stroke-width="1.4" stroke-dasharray="4 4" marker-end="url(#arr)"/><rect x="710" y="168" width="136" height="34" rx="17" fill="#EAF1FD" stroke="#1667E8" stroke-width="1.2"/><text x="778" y="190" font-family="Geist, Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#1B1A1F" font-weight="600" text-anchor="middle">Codex</text><path d="M778 204L778 228" stroke="#8A857E" stroke-width="1.4" stroke-dasharray="4 4" marker-end="url(#arr)"/><rect x="860" y="168" width="136" height="34" rx="17" fill="#FBF0DA" stroke="#9C6410" stroke-width="1.2"/><text x="928" y="190" font-family="Geist, Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#1B1A1F" font-weight="600" text-anchor="middle">You</text><path d="M928 204L928 228" stroke="#8A857E" stroke-width="1.4" stroke-dasharray="4 4" marker-end="url(#arr)"/><g filter="url(#shadow)"><rect x="560" y="232" width="440" height="150" rx="8" fill="#FFFFFF" stroke="#2C7A4D" stroke-width="1.2"/></g><circle cx="576" cy="248" r="4.3" fill="#E1DCD5"/><circle cx="590" cy="248" r="4.3" fill="#E1DCD5"/><circle cx="604" cy="248" r="4.3" fill="#E1DCD5"/><text x="626" y="252.5" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="11.5" fill="#66625D" font-weight="400" text-anchor="start" letter-spacing="1.2">your-repo/.tusker</text><line x1="560" y1="264" x2="1000" y2="264" stroke="#ECE8E2"/><text x="580" y="290" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="13" fill="#1B1A1F" font-weight="400" text-anchor="start">knowledge/</text><text x="720" y="290" font-family="Geist, Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#66625D" font-weight="400" text-anchor="start">docs and decisions</text><text x="580" y="314" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="13" fill="#1B1A1F" font-weight="400" text-anchor="start">work/tasks/</text><text x="720" y="314" font-family="Geist, Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#66625D" font-weight="400" text-anchor="start">one file per task</text><text x="580" y="338" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="13" fill="#1B1A1F" font-weight="400" text-anchor="start">work/waves/</text><text x="720" y="338" font-family="Geist, Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#66625D" font-weight="400" text-anchor="start">tasks in order</text><text x="580" y="362" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="13" fill="#1B1A1F" font-weight="400" text-anchor="start">work/gates/</text><text x="720" y="362" font-family="Geist, Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#66625D" font-weight="400" text-anchor="start">waiting on you</text><text x="560" y="418" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="14" fill="#2C7A4D" font-weight="600" text-anchor="start">+</text><text x="580" y="418" font-family="Geist, Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#66625D" font-weight="400" text-anchor="start">Survives any chat</text><text x="560" y="444" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="14" fill="#2C7A4D" font-weight="600" text-anchor="start">+</text><text x="580" y="444" font-family="Geist, Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#66625D" font-weight="400" text-anchor="start">Same plan for every agent and person</text><text x="560" y="470" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="14" fill="#2C7A4D" font-weight="600" text-anchor="start">+</text><text x="580" y="470" font-family="Geist, Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#66625D" font-weight="400" text-anchor="start">Reviewed in pull requests, like code</text>
 </svg>

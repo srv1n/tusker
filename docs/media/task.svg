@@ -1,56 +1,26 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="520" viewBox="0 0 1040 520" font-family="Inter, -apple-system, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif">
-  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#6E7781"/></marker></defs>
-  <rect width="1040" height="520" rx="16" fill="#FAFAF7"/>
-  <text x="40" y="52" font-size="22" font-weight="600" fill="#1F2328">What a task looks like</text>
-  <text x="40" y="78" font-size="14" fill="#656D76">One Markdown file. Enough for an agent that has never seen this project to do the work and prove it.</text>
-
-  <!-- card -->
-  <rect x="40" y="108" width="640" height="380" rx="12" fill="#fff" stroke="#D0D7DE" stroke-width="1.5"/>
-  <text x="64" y="144" font-size="17" font-weight="600" fill="#1F2328">Let people reset a forgotten password</text>
-  <rect x="592" y="128" width="66" height="22" rx="11" fill="#DAFBE1"/>
-  <text x="625" y="143" font-size="12" font-weight="600" fill="#1A7F37" text-anchor="middle">ready</text>
-
-  <g font-size="13" fill="#1F2328">
-    <text x="64" y="182" font-size="12" font-weight="600" fill="#8C959F">GOAL</text>
-    <text x="64" y="204">Someone who forgot their password can set a new one</text>
-    <text x="64" y="222">from a link we email them.</text>
-
-    <text x="64" y="262" font-size="12" font-weight="600" fill="#8C959F">FINISHED WHEN</text>
-    <text x="440" y="262" font-size="12" font-weight="600" fill="#8C959F">CHECKED BY</text>
-    <line x1="64" y1="272" x2="656" y2="272" stroke="#EAEEF2"/>
-    <text x="64" y="294">The link works once, then expires after 30 min.</text>
-    <text x="440" y="294" fill="#2F6FEB">a test</text>
-    <line x1="64" y1="306" x2="656" y2="306" stroke="#EAEEF2"/>
-    <text x="64" y="328">The reset screen works on phone and laptop.</text>
-    <text x="440" y="328" fill="#2F6FEB">screenshots</text>
-    <line x1="64" y1="340" x2="656" y2="340" stroke="#EAEEF2"/>
-    <text x="64" y="362">Resetting signs out every other device.</text>
-    <text x="440" y="362" fill="#2F6FEB">a test</text>
-    <line x1="64" y1="374" x2="656" y2="374" stroke="#EAEEF2"/>
-
-    <text x="64" y="428" font-size="12" font-weight="600" fill="#8C959F">WAITS FOR</text>
-    <text x="172" y="428">Sending email</text>
-    <text x="270" y="428" fill="#1A7F37">(done)</text>
-    <text x="64" y="466" font-size="12" font-weight="600" fill="#8C959F">READ FIRST</text>
-    <text x="172" y="466" fill="#2F6FEB">sign-in.md, decisions/30-day-sessions.md</text>
-  </g>
-
-  <!-- notes -->
-  <g font-size="13" fill="#57606A">
-    <path d="M684 212H716" stroke="#6E7781" stroke-width="1.5" fill="none"/>
-    <text x="728" y="208">What you want, in a sentence</text>
-    <text x="728" y="226">or two. No code yet.</text>
-
-    <path d="M684 318H716" stroke="#6E7781" stroke-width="1.5" fill="none"/>
-    <text x="728" y="300">Each line is one thing you can</text>
-    <text x="728" y="318">check, and says how: a test,</text>
-    <text x="728" y="336">screenshots, a timing, or a</text>
-    <text x="728" y="354">written decision.</text>
-
-    <path d="M684 424H716" stroke="#6E7781" stroke-width="1.5" fill="none"/>
-    <text x="728" y="428">Won't start until this is done.</text>
-
-    <path d="M684 462H716" stroke="#6E7781" stroke-width="1.5" fill="none"/>
-    <text x="728" y="466">The notes that matter here.</text>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1040" height="548" viewBox="0 0 1040 548">
+<defs>
+  <filter id="grain" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" stitchTiles="stitch"/>
+    <feColorMatrix type="matrix" values="0 0 0 0 0.3  0 0 0 0 0.28  0 0 0 0 0.25  0.16 0 0 0 -0.04"/>
+  </filter>
+  <filter id="shadow" x="-10%" y="-10%" width="120%" height="130%">
+    <feGaussianBlur in="SourceAlpha" stdDeviation="7"/>
+    <feOffset dy="5"/>
+    <feComponentTransfer><feFuncA type="linear" slope="0.07"/></feComponentTransfer>
+    <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+  <pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+    <rect width="7" height="7" fill="#F7F5F1"/><line x1="0" y1="0" x2="0" y2="7" stroke="#E6E0D8" stroke-width="2.2"/>
+  </pattern>
+  <pattern id="hatchAmber" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+    <rect width="7" height="7" fill="#FCF5E6"/><line x1="0" y1="0" x2="0" y2="7" stroke="#F3E3C2" stroke-width="2.2"/>
+  </pattern>
+  <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8A857E"/></marker>
+  <marker id="arrB" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1667E8"/></marker>
+</defs>
+<rect width="1040" height="548" rx="14" fill="#F4F2EE"/>
+<rect width="1040" height="548" rx="14" filter="url(#grain)"/>
+<line x1="680" y1="0" x2="680" y2="548" stroke="#D6D0C7" stroke-dasharray="3 5"/><line x1="0" y1="124" x2="1040" y2="124" stroke="#D6D0C7" stroke-dasharray="3 5"/>
+<rect x="40" y="36" width="74" height="28" fill="url(#hatch)" stroke="#DDD8D0" stroke-dasharray="3 3"/><text x="53" y="54.5" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="12" fill="#66625D" font-weight="500" text-anchor="start" letter-spacing="2.2">TASKS</text><text x="40" y="106" font-family="Geist, Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="30" fill="#1B1A1F" font-weight="700" text-anchor="start" letter-spacing="-0.8">One task, one Markdown file</text><g filter="url(#shadow)"><rect x="40" y="140" width="620" height="372" rx="8" fill="#FFFFFF" stroke="#DDD8D0" stroke-width="1.2"/></g><circle cx="56" cy="156" r="4.3" fill="#E1DCD5"/><circle cx="70" cy="156" r="4.3" fill="#E1DCD5"/><circle cx="84" cy="156" r="4.3" fill="#E1DCD5"/><text x="106" y="160.5" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="11.5" fill="#66625D" font-weight="400" text-anchor="start" letter-spacing="1.2">.tusker/work/tasks/TSK-0042.md</text><line x1="40" y1="172" x2="660" y2="172" stroke="#ECE8E2"/><text x="64" y="206" font-family="Geist, Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="19" fill="#1B1A1F" font-weight="650" text-anchor="start" letter-spacing="-0.3">Let people reset a forgotten password</text><rect x="572" y="188" width="66" height="24" rx="12" fill="#E6F2EA" stroke="#2C7A4D"/><text x="605" y="204" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" fill="#2C7A4D" font-weight="500" text-anchor="middle" letter-spacing="1.8">READY</text><text x="64" y="246" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="11.5" fill="#A39E97" font-weight="500" text-anchor="start" letter-spacing="1.8">GOAL</text><text x="64" y="270" font-family="Geist, Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#1B1A1F" font-weight="400" text-anchor="start">Someone who forgot their password can set a new one</text><text x="64" y="290" font-family="Geist, Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#1B1A1F" font-weight="400" text-anchor="start">from a link we email them.</text><text x="64" y="330" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="11.5" fill="#A39E97" font-weight="500" text-anchor="start" letter-spacing="1.8">FINISHED WHEN</text><text x="470" y="330" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="11.5" fill="#A39E97" font-weight="500" text-anchor="start" letter-spacing="1.8">CHECKED BY</text><line x1="64" y1="340" x2="636" y2="340" stroke="#ECE8E2"/><text x="64" y="361" font-family="Geist, Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#1B1A1F" font-weight="400" text-anchor="start">Link works once, expires after 30 min</text><text x="470" y="361" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="13" fill="#1667E8" font-weight="400" text-anchor="start">test</text><line x1="64" y1="372" x2="636" y2="372" stroke="#ECE8E2"/><text x="64" y="393" font-family="Geist, Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#1B1A1F" font-weight="400" text-anchor="start">Reset screen works on phone and laptop</text><text x="470" y="393" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="13" fill="#1667E8" font-weight="400" text-anchor="start">screenshots</text><line x1="64" y1="404" x2="636" y2="404" stroke="#ECE8E2"/><text x="64" y="425" font-family="Geist, Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#1B1A1F" font-weight="400" text-anchor="start">Resetting signs out other devices</text><text x="470" y="425" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="13" fill="#1667E8" font-weight="400" text-anchor="start">test</text><line x1="64" y1="436" x2="636" y2="436" stroke="#ECE8E2"/><text x="64" y="468" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="11.5" fill="#A39E97" font-weight="500" text-anchor="start" letter-spacing="1.8">WAITS FOR</text><text x="180" y="468" font-family="Geist, Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#1B1A1F" font-weight="400" text-anchor="start">Sending email</text><text x="290" y="468" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" fill="#2C7A4D" font-weight="500" text-anchor="start" letter-spacing="1.8">DONE</text><text x="64" y="494" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="11.5" fill="#A39E97" font-weight="500" text-anchor="start" letter-spacing="1.8">READ FIRST</text><text x="180" y="494" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="13" fill="#1667E8" font-weight="400" text-anchor="start">sign-in.md, decisions/30-day-sessions.md</text><path d="M662 257H700" stroke="#8A857E" stroke-dasharray="3 3"/><text x="712" y="261" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" fill="#1B1A1F" font-weight="500" text-anchor="start" letter-spacing="1.8">THE GOAL</text><text x="712" y="281" font-family="Geist, Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#66625D" font-weight="400" text-anchor="start">What you want, in a sentence.</text><text x="712" y="300" font-family="Geist, Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#66625D" font-weight="400" text-anchor="start">No code yet.</text><path d="M662 373H700" stroke="#8A857E" stroke-dasharray="3 3"/><text x="712" y="377" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" fill="#1B1A1F" font-weight="500" text-anchor="start" letter-spacing="1.8">THE CHECKS</text><text x="712" y="397" font-family="Geist, Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#66625D" font-weight="400" text-anchor="start">One line per thing to verify,</text><text x="712" y="416" font-family="Geist, Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#66625D" font-weight="400" text-anchor="start">and how: a test, screenshots,</text><text x="712" y="435" font-family="Geist, Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#66625D" font-weight="400" text-anchor="start">a timing, or a decision.</text><path d="M662 459H700" stroke="#8A857E" stroke-dasharray="3 3"/><text x="712" y="463" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" fill="#1B1A1F" font-weight="500" text-anchor="start" letter-spacing="1.8">THE ORDER</text><text x="818" y="463" font-family="Geist, Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#66625D" font-weight="400" text-anchor="start">Won't start until this is done.</text><path d="M662 489H700" stroke="#8A857E" stroke-dasharray="3 3"/><text x="712" y="493" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" fill="#1B1A1F" font-weight="500" text-anchor="start" letter-spacing="1.8">THE CONTEXT</text><text x="818" y="493" font-family="Geist, Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#66625D" font-weight="400" text-anchor="start">Pages that matter here.</text>
 </svg>

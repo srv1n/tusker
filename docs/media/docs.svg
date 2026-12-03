@@ -1,48 +1,26 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="470" viewBox="0 0 1040 470" font-family="Inter, -apple-system, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif">
-  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#6E7781"/></marker></defs>
-  <rect width="1040" height="470" rx="16" fill="#FAFAF7"/>
-  <text x="40" y="52" font-size="22" font-weight="600" fill="#1F2328">How the docs are written and laid out</text>
-  <text x="40" y="78" font-size="14" fill="#656D76">Every page opens with a short header. The pages are arranged like an agent skill: a front page, an index, then detail.</text>
-
-  <!-- page anatomy -->
-  <text x="40" y="122" font-size="12" font-weight="600" fill="#8C959F">ONE PAGE</text>
-  <rect x="40" y="136" width="470" height="300" rx="12" fill="#fff" stroke="#D0D7DE" stroke-width="1.5"/>
-  <rect x="40" y="136" width="470" height="168" rx="12" fill="#F6F8FA"/>
-  <rect x="40" y="290" width="470" height="14" fill="#F6F8FA"/>
-  <g font-family="'SF Mono', Menlo, Consolas, monospace" font-size="12.5" fill="#1F2328">
-    <text x="60" y="164" fill="#8C959F">---</text>
-    <text x="60" y="186">title: Sign-in and sessions</text>
-    <text x="60" y="208"><tspan fill="#1A7F37">read_when:</tspan> changing sign-in or sign-out</text>
-    <text x="60" y="230"><tspan fill="#CF222E">skip_when:</tspan> only touching billing</text>
-    <text x="60" y="252"><tspan fill="#2F6FEB">describes:</tspan> src/auth/session.go</text>
-    <text x="60" y="274"><tspan fill="#9A6700">last_verified:</tspan> 2026-11-30 @ 7ee0489</text>
-    <text x="60" y="296" fill="#8C959F">---</text>
-  </g>
-  <g font-size="13" fill="#57606A">
-    <text x="60" y="334" font-size="15" font-weight="600" fill="#1F2328"># Sign-in and sessions</text>
-    <text x="60" y="360">A session lasts 30 days. See [[30-day-sessions]]</text>
-    <text x="60" y="380">for why...</text>
-  </g>
-  <g font-size="12.5" fill="#57606A">
-    <text x="60" y="412">An agent reads only the header to decide whether to open the page.</text>
-  </g>
-
-  <!-- layers -->
-  <text x="560" y="122" font-size="12" font-weight="600" fill="#8C959F">THE PAGES, LIKE A SKILL</text>
-  <g font-size="13">
-    <rect x="560" y="136" width="440" height="70" rx="12" fill="#EEF4FF" stroke="#2F6FEB" stroke-width="1.5"/>
-    <text x="580" y="164" font-weight="600" fill="#1F2328">SKILL.md: the front page</text>
-    <text x="580" y="186" fill="#57606A">What this project is and where to look. Short.</text>
-    <rect x="560" y="236" width="440" height="70" rx="12" fill="#fff" stroke="#D0D7DE" stroke-width="1.5"/>
-    <text x="580" y="264" font-weight="600" fill="#1F2328">INDEX.md: one per area</text>
-    <text x="580" y="286" fill="#57606A">Every page in the area with its "read when" line.</text>
-    <rect x="560" y="336" width="440" height="70" rx="12" fill="#fff" stroke="#D0D7DE" stroke-width="1.5"/>
-    <text x="580" y="364" font-weight="600" fill="#1F2328">Pages, specs and decisions</text>
-    <text x="580" y="386" fill="#57606A">The detail. Opened only when the task needs it.</text>
-  </g>
-  <g stroke="#6E7781" stroke-width="1.5" fill="none">
-    <path d="M780 206V232" marker-end="url(#a)"/>
-    <path d="M780 306V332" marker-end="url(#a)"/>
-  </g>
-  <text x="560" y="428" font-size="12.5" fill="#57606A">Tusker flags a page when the code it describes</text><text x="560" y="446" font-size="12.5" fill="#57606A">has changed since the page was last checked.</text>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1040" height="552" viewBox="0 0 1040 552">
+<defs>
+  <filter id="grain" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" stitchTiles="stitch"/>
+    <feColorMatrix type="matrix" values="0 0 0 0 0.3  0 0 0 0 0.28  0 0 0 0 0.25  0.16 0 0 0 -0.04"/>
+  </filter>
+  <filter id="shadow" x="-10%" y="-10%" width="120%" height="130%">
+    <feGaussianBlur in="SourceAlpha" stdDeviation="7"/>
+    <feOffset dy="5"/>
+    <feComponentTransfer><feFuncA type="linear" slope="0.07"/></feComponentTransfer>
+    <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+  <pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+    <rect width="7" height="7" fill="#F7F5F1"/><line x1="0" y1="0" x2="0" y2="7" stroke="#E6E0D8" stroke-width="2.2"/>
+  </pattern>
+  <pattern id="hatchAmber" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+    <rect width="7" height="7" fill="#FCF5E6"/><line x1="0" y1="0" x2="0" y2="7" stroke="#F3E3C2" stroke-width="2.2"/>
+  </pattern>
+  <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8A857E"/></marker>
+  <marker id="arrB" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1667E8"/></marker>
+</defs>
+<rect width="1040" height="552" rx="14" fill="#F4F2EE"/>
+<rect width="1040" height="552" rx="14" filter="url(#grain)"/>
+<line x1="530" y1="0" x2="530" y2="552" stroke="#D6D0C7" stroke-dasharray="3 5"/><line x1="0" y1="124" x2="1040" y2="124" stroke="#D6D0C7" stroke-dasharray="3 5"/><line x1="0" y1="444" x2="1040" y2="444" stroke="#D6D0C7" stroke-dasharray="3 5"/>
+<rect x="40" y="36" width="65" height="28" fill="url(#hatch)" stroke="#DDD8D0" stroke-dasharray="3 3"/><text x="53" y="54.5" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="12" fill="#66625D" font-weight="500" text-anchor="start" letter-spacing="2.2">DOCS</text><text x="40" y="106" font-family="Geist, Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="30" fill="#1B1A1F" font-weight="700" text-anchor="start" letter-spacing="-0.8">Docs an agent can find its way through</text><g filter="url(#shadow)"><rect x="40" y="140" width="470" height="290" rx="8" fill="#FFFFFF" stroke="#DDD8D0" stroke-width="1.2"/></g><circle cx="56" cy="156" r="4.3" fill="#E1DCD5"/><circle cx="70" cy="156" r="4.3" fill="#E1DCD5"/><circle cx="84" cy="156" r="4.3" fill="#E1DCD5"/><text x="106" y="160.5" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="11.5" fill="#66625D" font-weight="400" text-anchor="start" letter-spacing="1.2">knowledge/auth/sign-in.md</text><line x1="40" y1="172" x2="510" y2="172" stroke="#ECE8E2"/><rect x="41" y="173" width="468" height="178" fill="#FAF9F7"/><text x="60" y="198" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="13" fill="#A39E97" font-weight="500" text-anchor="start">---</text><text x="60" y="220" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="13" fill="#66625D" font-weight="500" text-anchor="start">title:</text><text x="118" y="220" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="13" fill="#1B1A1F" font-weight="400" text-anchor="start">Sign-in and sessions</text><text x="60" y="242" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="13" fill="#2C7A4D" font-weight="500" text-anchor="start">read_when:</text><text x="150" y="242" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="13" fill="#1B1A1F" font-weight="400" text-anchor="start">changing sign-in or sign-out</text><text x="60" y="264" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="13" fill="#B4463A" font-weight="500" text-anchor="start">skip_when:</text><text x="150" y="264" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="13" fill="#1B1A1F" font-weight="400" text-anchor="start">only touching billing</text><text x="60" y="286" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="13" fill="#1667E8" font-weight="500" text-anchor="start">describes:</text><text x="150" y="286" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="13" fill="#1B1A1F" font-weight="400" text-anchor="start">src/auth/session.go</text><text x="60" y="308" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="13" fill="#9C6410" font-weight="500" text-anchor="start">last_verified:</text><text x="182" y="308" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="13" fill="#1B1A1F" font-weight="400" text-anchor="start">2026-11-30 @ 7ee0489</text><text x="60" y="330" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="13" fill="#A39E97" font-weight="500" text-anchor="start">---</text><text x="60" y="384" font-family="Geist, Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" fill="#1B1A1F" font-weight="650" text-anchor="start"># Sign-in and sessions</text><text x="60" y="408" font-family="Geist, Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#66625D" font-weight="400" text-anchor="start">A session lasts 30 days. See [[30-day-sessions]].</text><g filter="url(#shadow)"><rect x="550" y="140" width="450" height="290" rx="8" fill="#FFFFFF" stroke="#1667E8" stroke-width="1.2"/></g><circle cx="566" cy="156" r="4.3" fill="#E1DCD5"/><circle cx="580" cy="156" r="4.3" fill="#E1DCD5"/><circle cx="594" cy="156" r="4.3" fill="#E1DCD5"/><text x="616" y="160.5" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="11.5" fill="#66625D" font-weight="400" text-anchor="start" letter-spacing="1.2">agent · fix: signed out after 1h</text><line x1="550" y1="172" x2="1000" y2="172" stroke="#ECE8E2"/><rect x="562" y="182" width="426" height="27" rx="5" fill="#E6F2EA"/><text x="576" y="200" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="13" fill="#1B1A1F" font-weight="400" text-anchor="start">SKILL.md</text><text x="976" y="200" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" fill="#2C7A4D" font-weight="500" text-anchor="end" letter-spacing="1.8">READ</text><rect x="562" y="213" width="426" height="27" rx="5" fill="#E6F2EA"/><text x="576" y="231" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="13" fill="#1B1A1F" font-weight="400" text-anchor="start">auth/INDEX.md</text><text x="976" y="231" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" fill="#2C7A4D" font-weight="500" text-anchor="end" letter-spacing="1.8">READ</text><rect x="562" y="244" width="426" height="27" rx="5" fill="#E6F2EA"/><text x="576" y="262" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="13" fill="#1B1A1F" font-weight="400" text-anchor="start">auth/sign-in.md</text><text x="976" y="262" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" fill="#2C7A4D" font-weight="500" text-anchor="end" letter-spacing="1.8">READ</text><rect x="562" y="275" width="426" height="27" rx="5" fill="#E6F2EA"/><text x="576" y="293" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="13" fill="#1B1A1F" font-weight="400" text-anchor="start">decisions/30-day-sessions.md</text><text x="976" y="293" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" fill="#2C7A4D" font-weight="500" text-anchor="end" letter-spacing="1.8">READ</text><text x="576" y="324" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="13" fill="#A39E97" font-weight="400" text-anchor="start">billing.md</text><text x="976" y="324" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" fill="#A39E97" font-weight="500" text-anchor="end" letter-spacing="1.8">SKIP</text><text x="576" y="355" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="13" fill="#A39E97" font-weight="400" text-anchor="start">release.md</text><text x="976" y="355" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" fill="#A39E97" font-weight="500" text-anchor="end" letter-spacing="1.8">SKIP</text><text x="576" y="386" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="13" fill="#A39E97" font-weight="400" text-anchor="start">+ 40 more pages</text><text x="976" y="386" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" fill="#A39E97" font-weight="500" text-anchor="end" letter-spacing="1.8">SKIP</text><text x="40" y="476" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="11.5" fill="#A39E97" font-weight="500" text-anchor="start" letter-spacing="1.8">LAID OUT LIKE A SKILL</text><rect x="240" y="456" width="200" height="32" rx="16" fill="#FFFFFF" stroke="#DDD8D0" stroke-width="1.2"/><text x="339.95" y="477" font-family="Geist, Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" fill="#1B1A1F" font-weight="550" text-anchor="middle">SKILL.md · front page</text><path d="M443.9 472L469.9 472" stroke="#8A857E" stroke-width="1.4" marker-end="url(#arr)"/><rect x="475.9" y="456" width="216" height="32" rx="16" fill="#FFFFFF" stroke="#DDD8D0" stroke-width="1.2"/><text x="583.75" y="477" font-family="Geist, Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" fill="#1B1A1F" font-weight="550" text-anchor="middle">INDEX.md · one per area</text><path d="M695.6 472L721.6 472" stroke="#8A857E" stroke-width="1.4" marker-end="url(#arr)"/><rect x="727.6" y="456" width="216" height="32" rx="16" fill="#FFFFFF" stroke="#DDD8D0" stroke-width="1.2"/><text x="835.45" y="477" font-family="Geist, Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" fill="#1B1A1F" font-weight="550" text-anchor="middle">pages, specs, decisions</text><text x="40" y="524" font-family="Geist, Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#66625D" font-weight="400" text-anchor="start">A page whose described code changed after last_verified is flagged as stale.</text>
 </svg>

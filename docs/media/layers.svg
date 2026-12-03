@@ -1,20 +1,26 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="400" viewBox="0 0 1040 400" font-family="Inter, -apple-system, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif">
-  <rect width="1040" height="400" rx="16" fill="#FAFAF7"/>
-  <text x="40" y="52" font-size="22" font-weight="600" fill="#1F2328">What you need, and what's optional</text>
-  <text x="40" y="78" font-size="14" fill="#656D76">The bottom two layers are Tusker. The top layer is there if you want it, and should matter less as agents improve.</text>
-
-  <g font-size="13">
-    <rect x="40" y="112" width="960" height="76" rx="12" fill="#fff" stroke="#D0D7DE" stroke-width="1.5" stroke-dasharray="6 5"/>
-    <text x="62" y="142" font-size="12" font-weight="600" fill="#8C959F">OPTIONAL</text>
-    <text x="62" y="166" fill="#57606A">Background runner that hands ready tasks to agents · web page · Mac app</text>
-    <text x="978" y="156" text-anchor="end" font-size="12.5" fill="#8C959F">skip these and nothing breaks</text>
-
-    <rect x="40" y="204" width="960" height="76" rx="12" fill="#EEF4FF" stroke="#2F6FEB" stroke-width="1.5"/>
-    <text x="62" y="234" font-size="12" font-weight="600" fill="#2F6FEB">FOR YOUR AGENTS</text>
-    <text x="62" y="258" fill="#1F2328">The <tspan font-family="'SF Mono', Menlo, Consolas, monospace" font-size="12.5">tusker</tspan> command and the Tusker skill: how to read, write and finish tasks without guessing the format</text>
-
-    <rect x="40" y="296" width="960" height="76" rx="12" fill="#DAFBE1" stroke="#1A7F37" stroke-width="1.5"/>
-    <text x="62" y="326" font-size="12" font-weight="600" fill="#1A7F37">IN YOUR REPO</text>
-    <text x="62" y="350" fill="#1F2328">Markdown files: docs, decisions, tasks, waves, gates. Readable by any person, editor or agent.</text>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1040" height="432" viewBox="0 0 1040 432">
+<defs>
+  <filter id="grain" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" stitchTiles="stitch"/>
+    <feColorMatrix type="matrix" values="0 0 0 0 0.3  0 0 0 0 0.28  0 0 0 0 0.25  0.16 0 0 0 -0.04"/>
+  </filter>
+  <filter id="shadow" x="-10%" y="-10%" width="120%" height="130%">
+    <feGaussianBlur in="SourceAlpha" stdDeviation="7"/>
+    <feOffset dy="5"/>
+    <feComponentTransfer><feFuncA type="linear" slope="0.07"/></feComponentTransfer>
+    <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+  <pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+    <rect width="7" height="7" fill="#F7F5F1"/><line x1="0" y1="0" x2="0" y2="7" stroke="#E6E0D8" stroke-width="2.2"/>
+  </pattern>
+  <pattern id="hatchAmber" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+    <rect width="7" height="7" fill="#FCF5E6"/><line x1="0" y1="0" x2="0" y2="7" stroke="#F3E3C2" stroke-width="2.2"/>
+  </pattern>
+  <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8A857E"/></marker>
+  <marker id="arrB" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1667E8"/></marker>
+</defs>
+<rect width="1040" height="432" rx="14" fill="#F4F2EE"/>
+<rect width="1040" height="432" rx="14" filter="url(#grain)"/>
+<line x1="0" y1="124" x2="1040" y2="124" stroke="#D6D0C7" stroke-dasharray="3 5"/>
+<rect x="40" y="36" width="151" height="28" fill="url(#hatch)" stroke="#DDD8D0" stroke-dasharray="3 3"/><text x="53" y="54.5" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="12" fill="#66625D" font-weight="500" text-anchor="start" letter-spacing="2.2">WHAT YOU NEED</text><text x="40" y="106" font-family="Geist, Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="30" fill="#1B1A1F" font-weight="700" text-anchor="start" letter-spacing="-0.8">A small core. Everything else is optional.</text><rect x="40" y="140" width="960" height="76" rx="8" fill="url(#hatch)" stroke="#A39E97" stroke-dasharray="4 3"/><text x="62" y="170" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="11.5" fill="#A39E97" font-weight="500" text-anchor="start" letter-spacing="1.8">OPTIONAL</text><text x="62" y="196" font-family="Geist, Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" fill="#66625D" font-weight="400" text-anchor="start">Background runner · web page (tusker serve) · Mac app</text><text x="978" y="184" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" fill="#A39E97" font-weight="500" text-anchor="end" letter-spacing="1.8">SHOULD SHRINK AS AGENTS IMPROVE</text><g filter="url(#shadow)"><rect x="40" y="232" width="960" height="76" rx="8" fill="#EAF1FD" stroke="#1667E8" stroke-width="1.2"/></g><text x="62" y="262" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="11.5" fill="#1667E8" font-weight="500" text-anchor="start" letter-spacing="1.8">FOR YOUR AGENTS</text><text x="62" y="288" font-family="Geist, Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" fill="#1B1A1F" font-weight="400" text-anchor="start">The tusker command and the Tusker skill</text><g filter="url(#shadow)"><rect x="40" y="324" width="960" height="76" rx="8" fill="#E6F2EA" stroke="#2C7A4D" stroke-width="1.2"/></g><text x="62" y="354" font-family="'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="11.5" fill="#2C7A4D" font-weight="500" text-anchor="start" letter-spacing="1.8">IN YOUR REPO</text><text x="62" y="380" font-family="Geist, Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" fill="#1B1A1F" font-weight="400" text-anchor="start">Markdown files: docs, decisions, tasks, waves, gates</text>
 </svg>

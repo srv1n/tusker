@@ -55,7 +55,7 @@ func commandRows() []cliCommand {
 		{Name: "uninstall", Group: "setup",
 			Summary: "Preview or remove machine-level Tusker install and config.",
 			Use:     "Use when removing Tusker from this machine: PATH binary, user skills in ~/.agents ~/.codex ~/.claude, global config, launchd service, ACP adapters, logs. --state also deletes runtime history.",
-			Avoid:   "Not for one repo's .tusker state — use `tusker purge --repo <path> --only-tusker-state`. Not for refreshing skills — use `tusker install`.",
+			Avoid:   "Not for one repo's .tusker state — use `tusker reset --no-init --repo <path>`. Not for refreshing skills — use `tusker install`.",
 			Run:     run0(tuskerGlobalUninstallCmd)},
 
 		// find
