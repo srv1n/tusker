@@ -130,13 +130,15 @@ work      tusker stop      Stop work without finishing: release, fail, or cancel
 
 ## Install by hand
 
-Needs Go and Bun 1.3.14. Full steps, updating and removal: [INSTALL.md](INSTALL.md).
+macOS or Linux. Full steps, building from source, updating and removal: [INSTALL.md](INSTALL.md).
 
 ```sh
-git clone https://github.com/srv1n/tusker ~/.local/share/tusker
-cd ~/.local/share/tusker && make install-user   # `make install` adds the Mac app
+curl -fsSL https://raw.githubusercontent.com/srv1n/tusker/main/scripts/install.sh | sh -s -- --claude-user --codex-user
 cd /path/to/your/project && tusker init --yes
 ```
+
+Releases are built by GitHub Actions from a tagged commit, with checksums and a
+[build attestation](https://github.com/srv1n/tusker/attestations).
 
 ## More
 

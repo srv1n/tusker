@@ -12,48 +12,41 @@ Rules for the agent:
 
 ## Install
 
-### 1. Check the tools
+### 1. Install the `tusker` command and skill
 
-Tusker builds from source. It needs Git, Go, Bun 1.3.14 and `make`, on macOS or
-Linux.
-
-```sh
-git --version
-go version
-bun --version
-make --version
-```
-
-If Go or Bun is missing, tell the user and offer to install it (for example
-`brew install go` and `curl -fsSL https://bun.sh/install | bash -s "bun-v1.3.14"`).
-
-### 2. Get the code and build it
-
-Keep this folder after installing: the `tusker` command on the PATH points into
-it.
+On macOS or Linux, download the latest release. This needs only `curl` and `tar`:
 
 ```sh
-git clone https://github.com/srv1n/tusker ~/.local/share/tusker
-cd ~/.local/share/tusker
-make install-user
+curl -fsSL https://raw.githubusercontent.com/srv1n/tusker/main/scripts/install.sh | sh -s -- --claude-user --codex-user
 ```
 
-`make install-user` builds the `tusker` command, links it into `~/.local/bin`,
-and installs the Tusker skill for Claude Code and Codex.
-
-If the user is on a Mac and wants the Tusker app as well, run `make install`
-instead. It does the same and adds the app to `~/Applications`.
+It puts `tusker` in `~/.local/bin` and installs the Tusker skill for Claude Code
+and Codex. Drop `--claude-user` or `--codex-user` if the user doesn't use that
+agent. The download is checked against the release's checksums, and against
+GitHub's build record when the GitHub CLI (`gh`) is logged in.
 
 If `~/.local/bin` is not on the PATH, tell the user and offer to add it to their
 shell profile.
 
-### 3. Check it works
+**Building from source instead.** Needed for the Mac app, or on a system with no
+release build. It needs Git, Go, Bun 1.3.14 and `make`. If Go or Bun is missing,
+tell the user and offer to install it (for example `brew install go` and
+`curl -fsSL https://bun.sh/install | bash -s "bun-v1.3.14"`). Keep the folder
+afterwards: the `tusker` command on the PATH points into it.
+
+```sh
+git clone https://github.com/srv1n/tusker ~/.local/share/tusker
+cd ~/.local/share/tusker
+make install-user     # or make install on a Mac, which adds the Tusker app
+```
+
+### 2. Check it works
 
 ```sh
 tusker version
 ```
 
-### 4. Set up the project
+### 3. Set up the project
 
 Ask the user whether to add a short Tusker note to the project's `AGENTS.md`
 and `CLAUDE.md`, so every agent that opens the project knows Tusker is in use.
@@ -65,7 +58,7 @@ tusker init --yes                   # adds a .tusker/ folder and nothing else
 tusker init --yes --with-pointers   # also adds the note to AGENTS.md and CLAUDE.md
 ```
 
-### 5. Tell the user it's ready
+### 4. Tell the user it's ready
 
 Tell the user that Tusker is installed, that agent sessions started from now on
 will have the Tusker skill (an agent that is already running may need a
@@ -75,6 +68,9 @@ restart), and that they can now plan a feature with you and then say:
 > start the work. It only counts as done when every task is done.
 
 ## Update
+
+Run the same install command again. It replaces `tusker` with the latest
+release. For a source install:
 
 ```sh
 cd ~/.local/share/tusker
@@ -120,14 +116,14 @@ Add `--state` to also delete the history of background runs.
 The preview ends with a list of projects Tusker knows about. Those projects
 still have their `.tusker/` folders; see "From one project" above.
 
-If the Mac app is installed:
+If Tusker was built from source and the Mac app is installed:
 
 ```sh
 cd ~/.local/share/tusker
 make mac-uninstall
 ```
 
-Last, delete the source folder:
+For a source install, last, delete the source folder:
 
 ```sh
 rm -rf ~/.local/share/tusker

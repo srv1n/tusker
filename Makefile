@@ -206,19 +206,15 @@ demo-acceptance: ## Run offline lifecycle, review, retry, rejection, and cancel 
 	done; \
 	echo "Demo acceptance PASS. Fixture and proof: $$root"
 
-release-artifacts: ## Build signed reproducible release artifacts from a clean trusted tag
+release-artifacts: ## Build the CLI release archives for RELEASE_VERSION=vX.Y.Z into dist/releases
 	@scripts/release-build.sh
 
-tag-release: ## Create annotated git tag RELEASE_VERSION=vX.Y.Z (does not push)
-	@ scripts/release-validate.sh --check-only
-	@git rev-parse --is-inside-work-tree >/dev/null 2>&1 || (echo "Not inside a git worktree" >&2; exit 1)
+tag-release: ## Tag HEAD as RELEASE_VERSION=vX.Y.Z (does not push; pushing the tag runs the release workflow)
+	@scripts/release-validate.sh --check-only
 	@git rev-parse "$${RELEASE_VERSION}" >/dev/null 2>&1 && (echo "Tag $${RELEASE_VERSION} already exists" >&2; exit 1) || true
-	@test -f scripts/release-tag-signer.asc || (echo "scripts/release-tag-signer.asc is required" >&2; exit 1)
-	@test -n "$${RELEASE_TRUSTED_TAG_SIGNER:-}" || (echo "RELEASE_TRUSTED_TAG_SIGNER is required" >&2; exit 1)
-	git tag -s "$${RELEASE_VERSION}" -m "Release $${RELEASE_VERSION}"
-	@RELEASE_TRUSTED_TAG_SIGNER="$${RELEASE_TRUSTED_TAG_SIGNER}" scripts/release-verify-tag.sh "$${RELEASE_VERSION}"
-	@printf "created local tag %s\n" "$${RELEASE_VERSION}"
-	@printf "next: git push origin %s\n" "$${RELEASE_VERSION}"
+	@test -z "$$(git status --porcelain --untracked-files=no)" || (echo "Commit or stash changes first" >&2; exit 1)
+	git tag -a "$${RELEASE_VERSION}" -m "Tusker $${RELEASE_VERSION}"
+	@printf "created local tag %s\nnext: git push origin %s\n" "$${RELEASE_VERSION}" "$${RELEASE_VERSION}"
 
 ARTIFACTS_DIR ?= artifacts
 CODEBASEZIP_NAME ?= tusker-codebase-$(shell date -u +%Y%m%dT%H%M%SZ).zip

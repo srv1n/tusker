@@ -3,8 +3,8 @@ title: "Platform support"
 subject: platform-support
 part_of: overview
 status: canonical
-describes: [Makefile, scripts/release-build.sh, scripts/release-validate.sh, .github/workflows, cmd/tusker/daemon_service.go]
-read_when: "Building, signing, installing, or releasing Tusker on a particular operating system."
+describes: [Makefile, scripts/release-build.sh, scripts/release-validate.sh, scripts/install.sh, .github/workflows, cmd/tusker/daemon_service.go]
+read_when: "Building, installing, or releasing Tusker on a particular operating system."
 skip_when: "You need command usage or product behavior rather than build and release mechanics."
 ---
 <!-- docs-check: ignore-path windows/amd64 -->
@@ -16,9 +16,10 @@ system.
 
 ## Build tools
 
-The local build uses Go and Bun 1.3.14. The macOS app also uses Swift. Release
-scripts use shell tools, Python 3, SHA-256 tools, GNU tar for deterministic
-archives, and Minisign.
+The local build uses Go and Bun 1.3.14. The macOS app also uses Swift. The
+release script uses Go, Python 3 (for the SBOM), SHA-256 tools and GNU tar for
+reproducible archives. The Serve UI is committed under `internal/serve/ui/dist`,
+so a release build needs no Bun.
 
 ## macOS
 
@@ -41,16 +42,32 @@ code are in the same binary. TuskerBar and the launchd installer do not apply.
 
 ## Windows
 
-The release script accepts `windows/amd64`, and CI compiles portable Go code.
-The Makefile release matrix does not include Windows by default. The macOS
-installer, daemon service path, shell installer, and TuskerBar do not provide a
-Windows product path.
+Not supported. The CLI does not compile for Windows (`internal/runner` has
+Unix-only files), and the release matrix has no Windows target.
 
-## Release boundary
+## Releases
 
-The release workflow requires a trusted signed tag and signing secrets. The
-release script fails when the committed public keys or required signing tools
-are missing. A local build is not a public release.
+Pushing a tag like `v0.1.0` runs `.github/workflows/release.yml`:
+
+1. `scripts/release-build.sh` builds `tusker_<tag>_<os>_<arch>.tar.gz` for
+   darwin and linux on arm64 and amd64, plus `checksums.txt` and
+   `sbom.cdx.json`. Archives are reproducible from the tagged commit.
+2. GitHub records a build attestation for each archive
+   (`gh attestation verify <file> --repo srv1n/tusker`).
+3. `scripts/install.sh` is run against the fresh archives on Linux arm64/amd64
+   and macOS arm64/amd64, then `init` and `check` run in a scratch repo.
+4. The GitHub release is created with all files. An existing release is never
+   replaced.
+
+Run the workflow by hand from the Actions tab for a dry run: it builds and tests
+the installer as `v0.0.0-dryrun` and publishes nothing. `make tag-release
+RELEASE_VERSION=vX.Y.Z` makes the tag locally; push it with `git push origin
+vX.Y.Z`. The release does not run the test suite; keep `main` green before
+tagging.
+
+The installer only copies the binary and, when asked, the skill. It refuses to
+replace a symlinked `tusker` (a source install). The Mac app is not released yet;
+build it from source.
 
 ## Code sources
 
@@ -59,5 +76,6 @@ are missing. A local build is not a public release.
 - `.github/workflows/release.yml`
 - `scripts/release-build.sh`
 - `scripts/release-validate.sh`
+- `scripts/install.sh`
 - `cmd/tusker/daemon_service.go`
 - `apps/mac/TuskerBar/scripts/build-app.sh`

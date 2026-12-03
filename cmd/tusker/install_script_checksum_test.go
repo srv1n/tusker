@@ -28,15 +28,11 @@ func TestInstallScriptChecksumFailuresPreserveInstalledBinary(t *testing.T) {
 		wantOutput []string
 	}{
 		{
-			name:     "missing checksum tools",
-			unameS:   "Darwin",
-			unameM:   "arm64",
-			manifest: validInstallScriptManifest,
-			wantOutput: []string{
-				"Missing required checksum command",
-				"shasum (macOS)",
-				"sha256sum (Linux)",
-			},
+			name:       "missing checksum tools",
+			unameS:     "Darwin",
+			unameM:     "arm64",
+			manifest:   validInstallScriptManifest,
+			wantOutput: []string{"missing sha256sum or shasum"},
 		},
 		{
 			name:   "missing asset entry",
@@ -47,7 +43,7 @@ func TestInstallScriptChecksumFailuresPreserveInstalledBinary(t *testing.T) {
 			manifest: func(string) string {
 				return installScriptTestChecksum + "  another_asset.tar.gz\n"
 			},
-			wantOutput: []string{"Checksum entry missing"},
+			wantOutput: []string{"no single entry for"},
 		},
 		{
 			name:   "duplicate asset entries",
@@ -58,7 +54,7 @@ func TestInstallScriptChecksumFailuresPreserveInstalledBinary(t *testing.T) {
 			manifest: func(asset string) string {
 				return fmt.Sprintf("%s  %s\n%s  %s\n", installScriptTestChecksum, asset, installScriptOtherSum, asset)
 			},
-			wantOutput: []string{"Duplicate checksum entries"},
+			wantOutput: []string{"no single entry for"},
 		},
 		{
 			name:   "checksum mismatch",
@@ -70,9 +66,9 @@ func TestInstallScriptChecksumFailuresPreserveInstalledBinary(t *testing.T) {
 				return fmt.Sprintf("%s  %s\n", installScriptTestChecksum, asset)
 			},
 			wantOutput: []string{
-				"Checksum mismatch",
-				"expected: " + installScriptTestChecksum,
-				"actual:   " + installScriptOtherSum,
+				"checksum mismatch",
+				"expected " + installScriptTestChecksum,
+				"got " + installScriptOtherSum,
 			},
 		},
 		{
@@ -84,7 +80,7 @@ func TestInstallScriptChecksumFailuresPreserveInstalledBinary(t *testing.T) {
 			manifest: func(asset string) string {
 				return "not-a-sha256  " + asset + "\n"
 			},
-			wantOutput: []string{"malformed SHA-256 value"},
+			wantOutput: []string{"no single entry for"},
 		},
 		{
 			name:   "malformed computed checksum",
@@ -95,7 +91,7 @@ func TestInstallScriptChecksumFailuresPreserveInstalledBinary(t *testing.T) {
 			manifest: func(asset string) string {
 				return fmt.Sprintf("%s  %s\n", installScriptTestChecksum, asset)
 			},
-			wantOutput: []string{"command returned a malformed checksum"},
+			wantOutput: []string{"checksum mismatch"},
 		},
 	}
 
@@ -188,38 +184,35 @@ func TestInstallScriptRejectsMaliciousArchiveMembers(t *testing.T) {
 	}
 }
 
-func TestInstallScriptSignatureAndPostSwapFailuresRollback(t *testing.T) {
-	t.Run("signature", func(t *testing.T) {
+func TestInstallScriptRejectsBinaryWithWrongVersion(t *testing.T) {
+	t.Run("upgrade keeps existing binary", func(t *testing.T) {
 		fixture := newInstallScriptChecksumFixture(t, "Linux", "x86_64", "sha256sum", installScriptTestChecksum)
-		fixture.signatureFail = true
+		fixture.wrongVersion = true
 		fixture.writeManifest(t, validInstallScriptManifest(fixture.asset))
-		if output, err := fixture.run(t); err == nil {
-			t.Fatalf("installer accepted bad signature:\n%s", output)
+		output, err := fixture.run(t)
+		if err == nil {
+			t.Fatalf("installer accepted a binary reporting the wrong version:\n%s", output)
+		}
+		if !strings.Contains(output, "expected "+installScriptTestVersion) {
+			t.Fatalf("installer output missing version explanation:\n%s", output)
 		}
 		fixture.assertInstalledBinary(t, "existing binary")
+		fixture.assertNoStagedBinary(t)
 	})
-	t.Run("post swap health", func(t *testing.T) {
+	t.Run("fresh install leaves nothing", func(t *testing.T) {
 		fixture := newInstallScriptChecksumFixture(t, "Linux", "x86_64", "sha256sum", installScriptTestChecksum)
-		fixture.postSwapFail = true
-		fixture.writeManifest(t, validInstallScriptManifest(fixture.asset))
-		if output, err := fixture.run(t); err == nil {
-			t.Fatalf("installer accepted failed post-swap health:\n%s", output)
-		}
-		fixture.assertInstalledBinary(t, "existing binary")
-	})
-	t.Run("fresh install post swap health", func(t *testing.T) {
-		fixture := newInstallScriptChecksumFixture(t, "Linux", "x86_64", "sha256sum", installScriptTestChecksum)
-		fixture.postSwapFail = true
+		fixture.wrongVersion = true
 		if err := os.Remove(filepath.Join(fixture.binDir, "tusker")); err != nil {
 			t.Fatal(err)
 		}
 		fixture.writeManifest(t, validInstallScriptManifest(fixture.asset))
 		if output, err := fixture.run(t); err == nil {
-			t.Fatalf("installer accepted failed fresh-install health:\n%s", output)
+			t.Fatalf("installer accepted a binary reporting the wrong version:\n%s", output)
 		}
 		if _, err := os.Stat(filepath.Join(fixture.binDir, "tusker")); !os.IsNotExist(err) {
 			t.Fatalf("failed fresh install left a final binary: %v", err)
 		}
+		fixture.assertNoStagedBinary(t)
 	})
 }
 
@@ -241,8 +234,7 @@ type installScriptChecksumFixture struct {
 	newBinaryPath   string
 	unameS          string
 	unameM          string
-	signatureFail   bool
-	postSwapFail    bool
+	wrongVersion    bool
 }
 
 func newInstallScriptChecksumFixture(t *testing.T, unameS, unameM, checksumTool, actualChecksum string) *installScriptChecksumFixture {
@@ -279,13 +271,10 @@ func newInstallScriptChecksumFixture(t *testing.T, unameS, unameM, checksumTool,
 	if err := os.WriteFile(filepath.Join(fixture.binDir, "tusker"), []byte("existing binary"), 0o755); err != nil {
 		t.Fatalf("write existing binary: %v", err)
 	}
-	if err := os.WriteFile(fixture.newBinaryPath, []byte("#!/bin/sh\nif [ \"${1:-}\" = version ]; then n=0; if [ -f \"$FIXTURE_VERSION_CALL_LOG\" ]; then read -r n <\"$FIXTURE_VERSION_CALL_LOG\"; fi; n=$((n+1)); printf '%s\\n' \"$n\" >\"$FIXTURE_VERSION_CALL_LOG\"; version=v9.9.9; if [ \"${FIXTURE_POST_SWAP_FAIL:-0}\" = 1 ] && [ \"$n\" -gt 1 ]; then version=v0.0.0; fi; printf '{\"version\":\"%s\"}\\n' \"$version\"; exit 0; fi\nif [ \"${1:-}\" = install ] && [ \"${2:-}\" = --help ]; then printf '%s\\n' -- '--refresh-existing-user-skills'; exit 0; fi\nexit 0\n"), 0o755); err != nil {
+	if err := os.WriteFile(fixture.newBinaryPath, []byte("#!/bin/sh\nif [ \"${1:-}\" = version ]; then version=v9.9.9; [ \"${FIXTURE_WRONG_VERSION:-0}\" = 1 ] && version=v0.0.0; printf 'tusker %s (fixture) go1 test/test\\n' \"$version\"; exit 0; fi\nexit 0\n"), 0o755); err != nil {
 		t.Fatalf("write verified binary: %v", err)
 	}
 	fixture.writeArchive(t)
-	if err := os.WriteFile(filepath.Join(fixture.releaseDir, "MANIFEST.sha256.minisig"), []byte("fixture signature\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
 
 	fixture.writeCommands(t, checksumTool)
 	return fixture
@@ -293,8 +282,7 @@ func newInstallScriptChecksumFixture(t *testing.T, unameS, unameM, checksumTool,
 
 func (f *installScriptChecksumFixture) writeManifest(t *testing.T, contents string) {
 	t.Helper()
-	contents += fmt.Sprintf("%s  checksums.txt\n%s  provenance.json\n%s  sbom.cdx.json\n", installScriptOtherSum, installScriptOtherSum, installScriptOtherSum)
-	if err := os.WriteFile(filepath.Join(f.releaseDir, "MANIFEST.sha256"), []byte(contents), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(f.releaseDir, "checksums.txt"), []byte(contents), 0o644); err != nil {
 		t.Fatalf("write checksum manifest: %v", err)
 	}
 }
@@ -381,13 +369,8 @@ func (f *installScriptChecksumFixture) writeMaliciousArchive(t *testing.T, name,
 
 func (f *installScriptChecksumFixture) writeCommands(t *testing.T, checksumTool string) {
 	t.Helper()
-	for _, name := range []string{"awk", "bash", "cp", "grep", "mkdir", "mktemp", "mv", "python3", "rm", "sync"} {
+	for _, name := range []string{"awk", "cp", "mkdir", "mktemp", "mv", "rm"} {
 		path, err := exec.LookPath(name)
-		if name == "python3" {
-			if _, statErr := os.Stat("/usr/bin/python3"); statErr == nil {
-				path, err = "/usr/bin/python3", nil
-			}
-		}
 		if err != nil {
 			t.Fatalf("find required fixture command %s: %v", name, err)
 		}
@@ -426,7 +409,6 @@ cp "$FIXTURE_RELEASE_DIR/${url##*/}" "$output"
 	}
 	writeInstallScriptFixtureCommand(t, f.fakeBin, "tar", fmt.Sprintf("#!/bin/sh\nprintf 'tar\\n' > \"$FIXTURE_TAR_LOG\"\nexec %q \"$@\"\n", realTar))
 	writeInstallScriptFixtureCommand(t, f.fakeBin, "install", fmt.Sprintf("#!/bin/sh\nprintf 'install\\n' > \"$FIXTURE_INSTALL_LOG\"\nexec %q \"$@\"\n", realInstall))
-	writeInstallScriptFixtureCommand(t, f.fakeBin, "minisign", "#!/bin/sh\n[ \"${FIXTURE_SIGNATURE_FAIL:-0}\" = 1 ] && exit 1\nexit 0\n")
 
 	if checksumTool != "" {
 		writeInstallScriptFixtureCommand(t, f.fakeBin, checksumTool, `#!/bin/sh
@@ -467,8 +449,6 @@ func (f *installScriptChecksumFixture) run(t *testing.T) (string, error) {
 		"HOME=" + filepath.Join(f.root, "home"),
 		"PATH=" + f.fakeBin,
 		"TUSKER_DOWNLOAD_ROOT=https://fixtures.invalid/releases/download",
-		"TUSKER_INSTALL_TEST_MODE=1",
-		"TUSKER_TEST_MINISIGN_PUBLIC_KEY=RWQfixture-public-key",
 		"FIXTURE_RELEASE_DIR=" + f.releaseDir,
 		"FIXTURE_UNAME_S=" + f.unameS,
 		"FIXTURE_UNAME_M=" + f.unameM,
@@ -478,9 +458,7 @@ func (f *installScriptChecksumFixture) run(t *testing.T) (string, error) {
 		"FIXTURE_INSTALL_LOG=" + f.installLog,
 		"FIXTURE_EXTRACT_SUBDIR=" + f.extractSubdir,
 		"FIXTURE_NEW_BINARY_PATH=" + f.newBinaryPath,
-		fmt.Sprintf("FIXTURE_SIGNATURE_FAIL=%d", boolInt(f.signatureFail)),
-		fmt.Sprintf("FIXTURE_POST_SWAP_FAIL=%d", boolInt(f.postSwapFail)),
-		"FIXTURE_VERSION_CALL_LOG=" + filepath.Join(f.root, "version-calls"),
+		fmt.Sprintf("FIXTURE_WRONG_VERSION=%d", boolInt(f.wrongVersion)),
 	}
 	output, runErr := cmd.CombinedOutput()
 	return string(output), runErr
@@ -506,12 +484,23 @@ func (f *installScriptChecksumFixture) assertInstalledBinary(t *testing.T, want 
 
 func (f *installScriptChecksumFixture) assertInstalledVersion(t *testing.T, want string) {
 	t.Helper()
-	output, err := exec.Command(filepath.Join(f.binDir, "tusker"), "version", "--json").Output()
+	output, err := exec.Command(filepath.Join(f.binDir, "tusker"), "version").Output()
 	if err != nil {
 		t.Fatalf("run installed binary: %v", err)
 	}
-	if !strings.Contains(string(output), `"version":"`+want+`"`) {
+	if !strings.HasPrefix(string(output), "tusker "+want+" ") {
 		t.Fatalf("installed version output = %q, want %s", output, want)
+	}
+}
+
+func (f *installScriptChecksumFixture) assertNoStagedBinary(t *testing.T) {
+	t.Helper()
+	matches, err := filepath.Glob(filepath.Join(f.binDir, ".tusker.install.*"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(matches) > 0 {
+		t.Fatalf("staged binary left behind: %v", matches)
 	}
 }
 
