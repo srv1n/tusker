@@ -369,7 +369,8 @@ func (f *installScriptChecksumFixture) writeMaliciousArchive(t *testing.T, name,
 
 func (f *installScriptChecksumFixture) writeCommands(t *testing.T, checksumTool string) {
 	t.Helper()
-	for _, name := range []string{"awk", "cp", "mkdir", "mktemp", "mv", "rm"} {
+	// GNU tar runs gzip as a separate program; bsdtar does not.
+	for _, name := range []string{"awk", "cp", "gzip", "mkdir", "mktemp", "mv", "rm"} {
 		path, err := exec.LookPath(name)
 		if err != nil {
 			t.Fatalf("find required fixture command %s: %v", name, err)
