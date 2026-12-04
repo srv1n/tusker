@@ -3,7 +3,7 @@ title: "Platform support"
 subject: platform-support
 part_of: overview
 status: canonical
-describes: [Makefile, scripts/release-build.sh, scripts/release-validate.sh, scripts/install.sh, .github/workflows, cmd/tusker/daemon_service.go]
+describes: [Makefile, scripts/release-build.sh, scripts/release-validate.sh, scripts/release-sign-macos.sh, scripts/setup-macos-signing-secrets.sh, scripts/install.sh, .github/workflows, cmd/tusker/daemon_service.go]
 read_when: "Building, installing, or releasing Tusker on a particular operating system."
 skip_when: "You need command usage or product behavior rather than build and release mechanics."
 ---
@@ -51,12 +51,18 @@ Pushing a tag like `v0.1.0` runs `.github/workflows/release.yml`:
 
 1. `scripts/release-build.sh` builds `tusker_<tag>_<os>_<arch>.tar.gz` for
    darwin and linux on arm64 and amd64, plus `checksums.txt` and
-   `sbom.cdx.json`. Archives are reproducible from the tagged commit.
-2. GitHub records a build attestation for each archive
+   `sbom.cdx.json`. The Linux archives are reproducible from the tagged commit.
+2. `scripts/release-sign-macos.sh` signs the two macOS binaries on a macOS
+   runner with the Developer ID certificate (hardened runtime, secure
+   timestamp), notarizes them when the `APPLE_ID` and `APPLE_PASSWORD` secrets
+   are set, repacks their archives and rewrites `checksums.txt`.
+   `scripts/setup-macos-signing-secrets.sh` copies the certificate from this
+   Mac's keychain into the repo secrets; rerun it when the certificate renews.
+3. GitHub records a build attestation for each final archive
    (`gh attestation verify <file> --repo srv1n/tusker`).
-3. `scripts/install.sh` is run against the fresh archives on Linux arm64/amd64
+4. `scripts/install.sh` is run against the fresh archives on Linux arm64/amd64
    and macOS arm64/amd64, then `init` and `check` run in a scratch repo.
-4. The GitHub release is created with all files. An existing release is never
+5. The GitHub release is created with all files. An existing release is never
    replaced.
 
 Run the workflow by hand from the Actions tab for a dry run: it builds and tests
@@ -76,6 +82,8 @@ build it from source.
 - `.github/workflows/release.yml`
 - `scripts/release-build.sh`
 - `scripts/release-validate.sh`
+- `scripts/release-sign-macos.sh`
+- `scripts/setup-macos-signing-secrets.sh`
 - `scripts/install.sh`
 - `cmd/tusker/daemon_service.go`
 - `apps/mac/TuskerBar/scripts/build-app.sh`
