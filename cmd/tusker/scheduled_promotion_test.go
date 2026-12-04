@@ -537,12 +537,14 @@ func TestScheduledPromotionRedFailureIntentResumesWithoutHalfAppliedRoute(t *tes
 func TestScheduledPromotionLandingHeartbeatsLongFullGateLease(t *testing.T) {
 	repo, vault := newLandReadyForMainAdvanceTest(t, "long-gate.txt", "candidate\n")
 	setScheduledPromotionPolicyForTest(t, vault, scheduledPromotionPromote)
-	wf := setScheduledPromotionGateForTest(t, vault, []string{"sleep 0.15; test -f long-gate.txt"}, "")
+	wf := setScheduledPromotionGateForTest(t, vault, []string{"sleep 1.5; test -f long-gate.txt"}, "")
 	armScheduledPromotionWaveForTest(t, vault, "W-0001")
 	commitScheduledPromotionWorkflowForTest(t, repo, vault)
 
 	oldTTL := scheduledPromotionResourceLeaseTTL
-	scheduledPromotionResourceLeaseTTL = 60 * time.Millisecond
+	// The gate outlives several TTLs, so only heartbeats keep the lease. The TTL
+	// leaves room for slow CI runners between renewals.
+	scheduledPromotionResourceLeaseTTL = 600 * time.Millisecond
 	defer func() { scheduledPromotionResourceLeaseTTL = oldTTL }()
 	store, err := OpenRuntimeStore(t.TempDir())
 	if err != nil {
