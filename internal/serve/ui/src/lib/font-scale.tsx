@@ -18,8 +18,6 @@ export type FontFamily =
   | "JetBrains Mono"
   | "iA Writer Duo"
   | "Source Serif"
-  | "Geist"
-  | "Geist Mono"
   | "Spectral";
 
 const STORAGE_KEY = "tusker-font-scale";
@@ -36,8 +34,6 @@ const FAMILIES: Record<FontFamily, string> = {
   "JetBrains Mono": '"JetBrains Mono", "SF Mono", ui-monospace, monospace',
   "iA Writer Duo": '"iA Writer Duo", "SF Mono", ui-monospace, monospace',
   "Source Serif": '"Source Serif 4", "Source Serif Pro", Georgia, serif',
-  Geist: '"Geist Sans", Geist, -apple-system, BlinkMacSystemFont, system-ui, sans-serif',
-  "Geist Mono": '"Geist Mono", "SF Mono", ui-monospace, monospace',
   Spectral: 'Spectral, Georgia, serif',
 };
 

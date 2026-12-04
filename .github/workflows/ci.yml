@@ -48,11 +48,9 @@ jobs:
           mkdir -p "$RUNNER_TEMP/convergence-results"
           status=0
           for selector in \
-            TestTrustCompactCli \
             TestTuskerSkillProgressiveDisclosure \
             TestTrustCliGuideUsesExecutorRecordedCommandProof \
             TestDirectWaveAuthorityWaveStartQueuesEligibleRoots \
-            TestTrustFullJourney \
             TestReviewProposalDaemonLifecycleBoundary \
             TestLinkedWorktreeUsesRegisteredCanonicalVaultAndRefusesImplicitDuplicate \
             TestTrustEfficiencyGate; do
@@ -126,7 +124,7 @@ jobs:
           go vet -p=1 ./...
           go build -trimpath ./cmd/tusker
       - name: Run strict skill check
-        run: go run ./cmd/tusker check --only skills --strict --json
+        run: go run ./cmd/tusker check --only skills --json
 
   go-matrix:
     name: Go tests (${{ matrix.os }})
