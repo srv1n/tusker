@@ -165,8 +165,17 @@ func runRunnerWrapperWithChildStarter(
 	defer stopSignals()
 	stopHeartbeat := make(chan string, 1)
 	heartbeatCtx, cancelHeartbeat := context.WithCancel(ctx)
-	defer cancelHeartbeat()
-	go runnerWrapperHeartbeat(heartbeatCtx, req.Start, stopHeartbeat)
+	heartbeatDone := make(chan struct{})
+	go func() {
+		defer close(heartbeatDone)
+		runnerWrapperHeartbeat(heartbeatCtx, req.Start, stopHeartbeat)
+	}()
+	// Wait for the heartbeat to close its runtime store, so nothing writes to
+	// the state root after the wrapper returns.
+	defer func() {
+		cancelHeartbeat()
+		<-heartbeatDone
+	}()
 
 	childCtx, cancelChild := context.WithCancel(ctx)
 	defer cancelChild()
