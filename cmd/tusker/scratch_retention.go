@@ -43,7 +43,20 @@ type scratchEntry struct {
 	Path   string    // absolute path
 	Bytes  int64     // logical size beneath it (or its own size if a file)
 	Newest time.Time // newest mtime found beneath it
+	Dir    bool      // entry is a real directory (false: loose file or symlink)
+	Reason string    // why the plan reclaims it; empty outside a plan
 }
+
+// Reclaim reasons, in the order the dry run reports them.
+const (
+	scratchReasonClosedTask = "closed task"
+	scratchReasonHandNamed  = "hand-named idle"
+	scratchReasonLooseFile  = "loose file"
+)
+
+// scratchLooseFileIdle is how long a loose file at the scratch root may sit
+// idle before gc takes it (capped by a shorter --ttl).
+const scratchLooseFileIdle = 24 * time.Hour
 
 // scratchGCOutcome reports what an apply actually did, including partial
 // progress when it stops early. Bytes are logical FileInfo sizes, not measured
@@ -352,13 +365,16 @@ func unlinkScratchEntryAt(parentFD int, name string) error {
 // not followed by WalkDir, so their targets are neither sized nor deleted.
 func walkScratchEntry(root, name string) (scratchEntry, error) {
 	entry := scratchEntry{Name: name, Path: filepath.Join(root, name)}
-	err := filepath.WalkDir(entry.Path, func(_ string, d fs.DirEntry, err error) error {
+	err := filepath.WalkDir(entry.Path, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
 		info, err := d.Info()
 		if err != nil {
 			return err
+		}
+		if filepath.Clean(path) == entry.Path {
+			entry.Dir = d.IsDir()
 		}
 		if !d.IsDir() {
 			entry.Bytes += info.Size()
@@ -408,13 +424,13 @@ func totalScratchBytes(entries []scratchEntry) int64 {
 
 // scratchIdleGrace keeps budget eviction away from entries that are still being
 // written.
-// Unknown folders are never reclaimed; only released task scratch is eligible.
 const scratchIdleGrace = time.Hour
 
 // planScratchReclaim is the TTL sweep plus budget eviction. While scratch stays
 // over budget it also takes idle scratch of released tasks, largest first.
-// Unknown folders and open tasks are never taken. The
-// returned cutoff is what applyScratchGC re-checks each entry against.
+// Open tasks are never taken. Entries that are not tasks go once idle past the
+// TTL (folders) or a day (loose files). The returned cutoff is what
+// applyScratchGC re-checks each task entry against.
 func planScratchReclaim(vaultPath string, entries []scratchEntry, ttl time.Duration, budget int64, now time.Time) ([]scratchEntry, time.Time, error) {
 	cutoff := now.Add(-ttl)
 	if len(entries) == 0 {
@@ -430,12 +446,26 @@ func planScratchReclaim(vaultPath string, entries []scratchEntry, ttl time.Durat
 	idle := now.Add(-scratchIdleGrace)
 	for _, entry := range entries {
 		task, isTask := idx.Tasks[entry.Name]
-		if isTask && scratchTaskReleased(task, cutoff) {
+		if !isTask {
+			switch {
+			case !entry.Dir && entry.Newest.Before(laterTime(cutoff, now.Add(-scratchLooseFileIdle))):
+				entry.Reason = scratchReasonLooseFile
+			case entry.Dir && entry.Newest.Before(cutoff):
+				entry.Reason = scratchReasonHandNamed
+			default:
+				continue
+			}
 			plan = append(plan, entry)
 			remaining -= entry.Bytes
 			continue
 		}
-		if isTask && scratchTaskReleased(task, idle) && entry.Newest.Before(idle) {
+		entry.Reason = scratchReasonClosedTask
+		if scratchTaskReleased(task, cutoff) {
+			plan = append(plan, entry)
+			remaining -= entry.Bytes
+			continue
+		}
+		if scratchTaskReleased(task, idle) && entry.Newest.Before(idle) {
 			candidates = append(candidates, entry)
 		}
 	}
@@ -456,6 +486,13 @@ func planScratchReclaim(vaultPath string, entries []scratchEntry, ttl time.Durat
 		cutoff = idle
 	}
 	return plan, cutoff, nil
+}
+
+func laterTime(a, b time.Time) time.Time {
+	if b.After(a) {
+		return b
+	}
+	return a
 }
 
 // scratchTaskReleased reports whether a task's scratch may go: the task closed
@@ -506,6 +543,10 @@ func applyScratchGCUnlocked(store *RuntimeStore, vaultPath string, entries []scr
 	if projectErr != nil {
 		return outcome, projectErr
 	}
+	idx, indexErr := loadV7Index(vaultPath)
+	if indexErr != nil {
+		return outcome, indexErr
+	}
 	for _, entry := range entries {
 		current, err := walkScratchEntry(root, entry.Name)
 		if err != nil {
@@ -520,22 +561,17 @@ func applyScratchGCUnlocked(store *RuntimeStore, vaultPath string, entries []scr
 			outcome.Skipped = append(outcome.Skipped, current)
 			continue
 		}
-		// A name or old mtime is not evidence that Tusker owns this data.
-		if !v7TaskIDPattern.MatchString(entry.Name) {
-			outcome.Skipped = append(outcome.Skipped, current)
-			continue
-		}
-		if v7TaskIDPattern.MatchString(entry.Name) {
-			idx, indexErr := loadV7Index(vaultPath)
-			if indexErr != nil {
-				outcome.Failed = entry.Path
-				return outcome, indexErr
-			}
-			task, ok := idx.Tasks[entry.Name]
-			if !ok || !scratchTaskReleased(task, cutoff) {
+		// Only entries the plan classified are ours to delete; a name or old
+		// mtime alone is not evidence. A name that is a task must be released.
+		task, inIndex := idx.Tasks[entry.Name]
+		if inIndex {
+			if !scratchTaskReleased(task, cutoff) {
 				outcome.Skipped = append(outcome.Skipped, current)
 				continue
 			}
+		} else if entry.Reason != scratchReasonHandNamed && entry.Reason != scratchReasonLooseFile {
+			outcome.Skipped = append(outcome.Skipped, current)
+			continue
 		}
 		live, checkErr := scratchEntryHasLiveRunStore(store, projectID, projectOK, entry.Name)
 		if checkErr != nil {
@@ -550,12 +586,13 @@ func applyScratchGCUnlocked(store *RuntimeStore, vaultPath string, entries []scr
 			outcome.Failed = entry.Path
 			return outcome, err
 		}
-		if v7TaskIDPattern.MatchString(entry.Name) {
+		if inIndex {
 			if err := recordScratchExpiry(vaultPath, entry.Name, time.Now().UTC()); err != nil {
 				outcome.Failed = entry.Path
 				return outcome, err
 			}
 		}
+		current.Reason = entry.Reason
 		outcome.Deleted = append(outcome.Deleted, current)
 		outcome.Reclaimed += current.Bytes
 	}

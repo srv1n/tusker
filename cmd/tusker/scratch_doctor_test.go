@@ -152,7 +152,7 @@ func TestScratchDoctorChangedOnEmptyStaleDirs(t *testing.T) {
 func TestScratchDoctorPreservesUnknownData(t *testing.T) {
 	repo, vault := newScratchDoctorVault(t)
 	for _, name := range []string{"acts-registry", "APP-T-9999"} {
-		writeScratchEntry(t, vault, name, defaultScratchBudgetBytes, 30*24*time.Hour)
+		writeScratchEntry(t, vault, name, defaultScratchBudgetBytes, time.Hour)
 	}
 	report, err := runSetupDoctor(setupDoctorInput{RepoRoot: repo}, true)
 	if err != nil {

@@ -50,14 +50,15 @@ func DocsFreshness(repoRoot string) ([]FreshnessRecord, error) {
 		return nil, err
 	}
 	result := make([]FreshnessRecord, 0, len(corpus.Documents))
+	batch := newFreshnessBatch(repoRoot)
 	for _, doc := range corpus.Documents {
 		stamp, ok := verifiedStamp(doc.LastVerified)
-		if ok && !verifiedCommitIsAncestor(repoRoot, stamp.Commit) {
+		if ok && !batch.isAncestor(stamp.Commit) {
 			ok = false
 		}
 		record := FreshnessRecord{Document: doc, NeverVerified: !ok}
 		if ok {
-			record.TouchingCommits = countTouchingCommits(repoRoot, doc.Describes, stamp.Commit)
+			record.TouchingCommits = batch.touching(doc.Describes, stamp.Commit)
 			record.Stale = record.TouchingCommits > 0
 		}
 		result = append(result, record)
@@ -239,14 +240,110 @@ func verifiedCommitExists(repoRoot, commit string) bool {
 	return err == nil && strings.TrimSpace(string(out)) != ""
 }
 
-// verifiedCommitIsAncestor reports whether the stamp commit is reachable from
-// HEAD. A rebased-away commit may still exist as an object but no longer
-// anchors the current history, so it counts as never verified.
-func verifiedCommitIsAncestor(repoRoot, commit string) bool {
-	if !verifiedCommitExists(repoRoot, commit) {
+// freshnessBatch answers the per-document questions with a fixed number of
+// git calls: one rev-parse per distinct stamp, one rev-list of HEAD, one
+// name-only log of HEAD's history and one rev-list per distinct stamp commit,
+// instead of several git calls per document.
+type freshnessBatch struct {
+	repoRoot  string
+	resolved  map[string]string   // stamp text -> full hash, "" when unresolvable
+	reachable map[string]bool     // hashes reachable from HEAD; nil until first use
+	files     map[string][]string // commit -> files it changed; nil until first use
+	since     map[string][]string // stamp commit -> commits in stamp..HEAD
+}
+
+func newFreshnessBatch(repoRoot string) *freshnessBatch {
+	return &freshnessBatch{repoRoot: repoRoot, resolved: map[string]string{}, since: map[string][]string{}}
+}
+
+func (b *freshnessBatch) git(args ...string) (string, error) {
+	out, err := exec.Command("git", append([]string{"-C", b.repoRoot, "-c", "core.quotepath=off"}, args...)...).Output()
+	return string(out), err
+}
+
+// resolve maps a stamp commit (full or abbreviated) to its full hash.
+func (b *freshnessBatch) resolve(commit string) string {
+	commit = strings.TrimSpace(commit)
+	full, ok := b.resolved[commit]
+	if !ok {
+		if commit != "" && !strings.HasPrefix(commit, "-") {
+			out, _ := b.git("rev-parse", "--verify", "--quiet", commit+"^{commit}")
+			full = strings.TrimSpace(out)
+		}
+		b.resolved[commit] = full
+	}
+	return full
+}
+
+// isAncestor reports whether the stamp commit is reachable from HEAD. A
+// rebased-away commit may still exist but no longer anchors the history.
+func (b *freshnessBatch) isAncestor(commit string) bool {
+	full := b.resolve(commit)
+	if full == "" {
 		return false
 	}
-	return exec.Command("git", "-C", repoRoot, "merge-base", "--is-ancestor", strings.TrimSpace(commit), "HEAD").Run() == nil
+	if b.reachable == nil {
+		b.reachable = map[string]bool{}
+		out, _ := b.git("rev-list", "HEAD")
+		for _, hash := range strings.Fields(out) {
+			b.reachable[hash] = true
+		}
+	}
+	return b.reachable[full]
+}
+
+// touching counts the commits after the stamp commit that touch any described
+// path. Glob describes keep the per-document git pathspec.
+func (b *freshnessBatch) touching(describes []string, commit string) int {
+	var paths []string
+	for _, path := range describes {
+		path = strings.TrimSuffix(filepath.ToSlash(filepath.Clean(strings.TrimSpace(path))), "/**")
+		if strings.ContainsAny(path, "*?[\\") {
+			return countTouchingCommits(b.repoRoot, describes, commit)
+		}
+		if path != "" {
+			paths = append(paths, path)
+		}
+	}
+	full := b.resolve(commit)
+	if len(paths) == 0 || full == "" {
+		return 0
+	}
+	if b.files == nil {
+		b.files = map[string][]string{}
+		out, err := b.git("log", "--no-renames", "--name-only", "--format=%x01%H", "HEAD")
+		if err != nil {
+			return countTouchingCommits(b.repoRoot, describes, commit)
+		}
+		for _, chunk := range strings.Split(out, "\x01")[1:] {
+			lines := strings.Split(strings.TrimSpace(chunk), "\n")
+			b.files[lines[0]] = lines[1:]
+		}
+	}
+	commits, ok := b.since[full]
+	if !ok {
+		out, _ := b.git("rev-list", full+"..HEAD")
+		commits = strings.Fields(out)
+		b.since[full] = commits
+	}
+	count := 0
+	for _, hash := range commits {
+		if touchesAny(b.files[hash], paths) {
+			count++
+		}
+	}
+	return count
+}
+
+func touchesAny(files, paths []string) bool {
+	for _, file := range files {
+		for _, path := range paths {
+			if path == "." || file == path || strings.HasPrefix(file, path+"/") {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func countTouchingCommits(repoRoot string, describes []string, commit string) int {

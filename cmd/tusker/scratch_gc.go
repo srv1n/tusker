@@ -76,15 +76,33 @@ func scratchGCCmd(args Args) error {
 	if args.Bool("quiet") {
 		return nil
 	}
-	for _, entry := range stale {
-		fmt.Printf("- %s  %s  %dd old\n", entry.Name, humanBytes(entry.Bytes), int(now.Sub(entry.Newest).Hours()/24))
-	}
 	if apply {
 		printScratchGCOutcome(outcome)
 		return nil
 	}
-	fmt.Printf("%d scratch entries to reclaim: older than %dd, or idle while scratch is over its %s budget (%s). Re-run with --yes to apply.\n", len(stale), ttlDays, humanBytes(defaultScratchBudgetBytes), humanBytes(total))
+	printScratchGCPlan(stale, now)
+	fmt.Printf("%d scratch entries to reclaim (%s): idle past %dd, loose files past 1d, or closed-task scratch idle while scratch is over its %s budget. Re-run with --yes to apply.\n", len(stale), humanBytes(total), ttlDays, humanBytes(defaultScratchBudgetBytes))
 	return nil
+}
+
+// printScratchGCPlan lists the plan grouped by reclaim reason, with a size per
+// group.
+func printScratchGCPlan(plan []scratchEntry, now time.Time) {
+	for _, reason := range []string{scratchReasonClosedTask, scratchReasonHandNamed, scratchReasonLooseFile} {
+		var group []scratchEntry
+		for _, entry := range plan {
+			if entry.Reason == reason {
+				group = append(group, entry)
+			}
+		}
+		if len(group) == 0 {
+			continue
+		}
+		fmt.Printf("%s: %d entries, %s\n", reason, len(group), humanBytes(totalScratchBytes(group)))
+		for _, entry := range group {
+			fmt.Printf("- %s  %s  %dd old\n", entry.Name, humanBytes(entry.Bytes), int(now.Sub(entry.Newest).Hours()/24))
+		}
+	}
 }
 
 func scratchKeepCmd(vaultPath string, args Args) error {
@@ -174,6 +192,7 @@ func scratchEntriesJSON(entries []scratchEntry, now time.Time) []map[string]any 
 	for _, entry := range entries {
 		items = append(items, map[string]any{
 			"name":     entry.Name,
+			"reason":   entry.Reason,
 			"path":     entry.Path,
 			"bytes":    entry.Bytes,
 			"age_days": int(now.Sub(entry.Newest).Hours() / 24),
@@ -229,12 +248,15 @@ func printGCHelp() {
   tusker gc --keep <TASK-ID> | --unkeep <TASK-ID>
 
 Purpose:
-  Sweep .tusker/scratch/ for known closed or discarded tasks after the TTL.
-  While scratch is over its 200MiB budget, released task folders idle for
-  an hour may go too, largest first. Unknown or hand-named folders and
-  open tasks are never reclaimed. Scratch is ephemeral by
-  contract; anything durable belongs in evidence. The daemon runs this sweep
-  hourly for enabled projects.
+  Sweep .tusker/scratch/ after the TTL: closed or discarded task folders,
+  hand-named folders (<lane>/ and the like) idle past the TTL, and loose
+  files at the scratch root idle over 1 day. While scratch is over its
+  200MiB budget, released task folders idle for an hour may go too, largest
+  first. Open tasks and pinned (--keep) tasks are never reclaimed. Scratch
+  holds only regenerable logs and helper scripts, in
+  .tusker/scratch/<TASK-ID>/ or .tusker/scratch/<lane>/; anything durable
+  belongs in evidence. The daemon runs this sweep hourly for enabled
+  projects. The dry run groups entries by reason with sizes.
 
 Behavior:
   - default is dry-run; pass --yes to apply (--yes is the only apply flag)

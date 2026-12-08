@@ -211,3 +211,13 @@ func TestDomainMapsAreDeterministicAndRouteEvidenceThroughFindings(t *testing.T)
 		t.Fatalf("generated maps were linted as documents: %v", codes)
 	}
 }
+
+func TestLintFlagsScratchLinks(t *testing.T) {
+	root := shapedRepo(t)
+	writeDoc(t, root, "docs/system/ops/box-rule.md", shapedHeader("decision", "box-rule", "ops", "accepted", "decided_by: Sarav\ncreated: 2026-11-01\n")+
+		"# Box rule\n\nLogs were in .tusker/scratch/night-fixes/out.log.\n")
+	_, codes := lintCodes(t, root, nil)
+	if got := codes["docs/system/ops/box-rule.md"]; len(got) != 1 || got[0] != "DOC_SCRATCH_LINK" {
+		t.Fatalf("scratch link not reported: %v", codes)
+	}
+}

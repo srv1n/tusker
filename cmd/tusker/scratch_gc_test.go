@@ -208,7 +208,7 @@ func TestScratchGCReportsPartialFailure(t *testing.T) {
 	}
 }
 
-// Budget pressure reclaims released task scratch, never unknown data or open tasks.
+// Budget pressure reclaims released task scratch, never open tasks or fresh data.
 func TestScratchGCEvictsOverBudget(t *testing.T) {
 	vault := pickupV7TestVault(t)
 	mustRunPickupTest(t, Args{"vault": vault, "quiet": "true", "epic": "APP", "title": "Open work", "risk": "low", "priority": "p1", "owned-paths": "src", "v7": "true"}, newV7Task)
@@ -223,7 +223,7 @@ func TestScratchGCEvictsOverBudget(t *testing.T) {
 	openTask := sized("APP-T-0001", 150<<20, 3*time.Hour)
 	seedReleasedScratchTask(t, vault, "APP-T-0002", 2*time.Hour)
 	dump := sized("APP-T-0002", 150<<20, 2*time.Hour)
-	unknown := sized("acts-registry", 150<<20, 30*24*time.Hour)
+	unknown := sized("acts-registry", 150<<20, 3*24*time.Hour)
 	writing := sized("still-writing", 1<<10, time.Minute)
 	olderSmall := sized("older-notes", 1<<10, 48*time.Hour)
 
@@ -236,6 +236,58 @@ func TestScratchGCEvictsOverBudget(t *testing.T) {
 	for _, dir := range []string{openTask, unknown, writing, olderSmall} {
 		if _, err := os.Stat(dir); err != nil {
 			t.Fatalf("expected %s to survive budget eviction: %v", dir, err)
+		}
+	}
+}
+
+// Hand-named folders and loose files go once idle; open tasks, pinned tasks and
+// fresh entries stay. The plan names the reason for each.
+func TestScratchGCReclaimsHandNamedAndLooseFiles(t *testing.T) {
+	vault := pickupV7TestVault(t)
+	mustRunPickupTest(t, Args{"vault": vault, "quiet": "true", "epic": "APP", "title": "Open work", "risk": "low", "priority": "p1", "owned-paths": "src", "v7": "true"}, newV7Task)
+	openTask := seedAgedScratch(t, vault, "APP-T-0001", 30*24*time.Hour)
+	oldLane := seedAgedScratch(t, vault, "night-fixes", 30*24*time.Hour)
+	freshLane := seedAgedScratch(t, vault, "lane-b", 2*24*time.Hour)
+	loose := func(name string, age time.Duration) string {
+		path := filepath.Join(vault, "scratch", name)
+		if err := writeText(path, "log\n"); err != nil {
+			t.Fatal(err)
+		}
+		stamp := time.Now().Add(-age)
+		if err := os.Chtimes(path, stamp, stamp); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	oldLoose, freshLoose := loose("a1.log", 2*24*time.Hour), loose("b.log", time.Hour)
+
+	entries, err := scanScratchEntries(vault)
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan, _, err := planScratchReclaim(vault, entries, defaultScratchTTLDays*24*time.Hour, defaultScratchBudgetBytes, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	reasons := map[string]string{}
+	for _, entry := range plan {
+		reasons[entry.Name] = entry.Reason
+	}
+	if len(reasons) != 2 || reasons["night-fixes"] != scratchReasonHandNamed || reasons["a1.log"] != scratchReasonLooseFile {
+		t.Fatalf("unexpected plan reasons: %v", reasons)
+	}
+
+	if err := scratchGCCmd(Args{"vault": vault, "quiet": "true", "yes": "true"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, gone := range []string{oldLane, oldLoose} {
+		if _, err := os.Stat(gone); !os.IsNotExist(err) {
+			t.Fatalf("expected %s to be reclaimed, got err=%v", gone, err)
+		}
+	}
+	for _, kept := range []string{openTask, freshLane, freshLoose} {
+		if _, err := os.Stat(kept); err != nil {
+			t.Fatalf("expected %s to stay: %v", kept, err)
 		}
 	}
 }

@@ -88,6 +88,7 @@ func Lint(repoRoot string, cfg Config, only []string) (LintReport, error) {
 		issues = append(issues, rawIssues...)
 	}
 	if cfg.Present {
+		issues = append(issues, scratchLinkIssues(root, documents)...)
 		outside, err := outsideHomeIssues(root, cfg, only)
 		if err != nil {
 			return LintReport{}, err
@@ -304,6 +305,23 @@ func rawFolderIssues(root string, corpus Corpus, cfg Config) ([]Issue, error) {
 		}
 	}
 	return issues, nil
+}
+
+const scratchPathMarker = ".tusker/scratch/"
+
+// scratchLinkIssues reports documents (front matter included) that name a
+// .tusker/scratch/ path: gc deletes scratch, so the reference will dangle.
+func scratchLinkIssues(root string, documents []Document) []Issue {
+	var issues []Issue
+	for _, doc := range documents {
+		content, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(doc.Path)))
+		if err != nil || !strings.Contains(string(content), scratchPathMarker) {
+			continue
+		}
+		issues = append(issues, Issue{Code: "DOC_SCRATCH_LINK", Path: doc.Path,
+			Message: "names a " + scratchPathMarker + " path; scratch is disposable, so move the artifact into an evidence doc's raw folder or object storage and link that"})
+	}
+	return issues
 }
 
 // outsideHomeIssues reports Markdown files outside the docs home that the

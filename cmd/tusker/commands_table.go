@@ -352,7 +352,7 @@ func commandRows() []cliCommand {
 
 		// maintain
 		{Name: "gc", Group: "maintain",
-			Summary: "Sweep stale entries from .tusker/scratch; dry-run by default.",
+			Summary: "Sweep idle task folders, hand-named folders and loose files from .tusker/scratch; dry-run by default.",
 			Use:     "Use when .tusker/scratch is large or over its 200MiB budget, or to pin a task's scratch with --keep. Pass --yes to delete.",
 			Avoid:   "Not for deleting the vault or tracker state — use `tusker purge` or `tusker reset`. Not for evidence pruning — use `tusker evidence prune`.",
 			Ref:     printGCHelp, Run: run0(scratchGCCmd)},

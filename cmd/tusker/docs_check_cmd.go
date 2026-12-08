@@ -190,6 +190,8 @@ func docsRepairHint(code string) string {
 		return "update the existing subject in place or create an explicit superseded signpost"
 	case "DOC_HEADER_MISSING", "DOC_HEADER_PARSE_ERROR":
 		return "repair the YAML front matter, then rerun this check"
+	case "DOC_SCRATCH_LINK":
+		return "scratch is disposable; move the artifact into an evidence doc's raw folder or object storage and link that"
 	case "DOC_OUTSIDE_HOME":
 		return "move the file under docs/system/<domain>/ with front matter, delete it, or allow it in .tusker/docs.yaml"
 	case "DOC_DOMAIN_INVALID":
