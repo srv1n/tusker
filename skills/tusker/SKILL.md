@@ -5,29 +5,43 @@ description: Manage Tusker tasks, gates, decisions, and repository knowledge. Us
 
 # Tusker
 
-Mutate tracker state only through the CLI; read flags with `tusker help <command>`.
-Report refusals without rewriting generated state. Task records do not expand
-the user's authorization. `.tusker/scratch/` is disposable. Interactive
-sessions implement the work themselves: never launch a daemon or nested worker.
+Change tracker state only through the CLI (flags: `tusker help <command>`);
+report refusals without rewriting generated state. Task records never widen the
+user's authorization.
 
 | Intent | Command |
 |---|---|
-| Inspect | `tusker show <ID>`, `tusker list [kind] [--grep <text>]`, `tusker list docs --unbuilt` |
+| Inspect | `tusker show <ID>`, `tusker list [kind] [--grep <text>]` |
 | Author | `tusker new <kind>`, `tusker edit <ID>` |
-| Work | `tusker start <ID>`, `tusker done <IDs>\|--since <ref>`, `tusker stop <ID>`, all with `--by <you>` |
-| Health | `tusker check [--fix]` |
+| Work | `tusker start\|stop <ID>`, `tusker done <IDs>\|--since <ref>`, with `--by <you>` |
+| Health | `tusker check [--fix]`, `tusker list docs --unbuilt` |
 
-Commit your work, then `tusker done <ID> --by <you>`: it runs the task's
-`command:` checks at HEAD and closes the task when all pass. You close your own
-work; nobody else accepts it.
+`done` reruns nothing: run the task's `command:` checks first; it records them
+at HEAD and closes the task (review, if a requirement lacks proof). A `drift`
+or `partial` decision needs an open task naming it in `spec_refs`.
 
-A person is needed only for what an agent cannot do (credentials, OAuth or
-account access, payment, destructive external actions): create a blocking gate
-with `tusker new gate --blocks <TASK-ID> ...` and continue other work.
+## Docs
 
-Before reporting status, run `tusker list docs --unbuilt`. A decision marked
-`drift` or `partial` must be owned by an open task whose `spec_refs` names it;
-`tusker check` fails otherwise.
+`tusker docs find <terms>` (`--domain`, `--kind`, `--topic`); a weak hit
+prints the docs tree (`--tree` forces it). Expand a domain with
+`tusker docs tree --domain <d> [--topic <t>]`.
+
+A doc is `docs/system/<domain>/<subject>.md` (domains and scope:
+`.tusker/docs.yaml`). Front matter: `kind`, `subject` (= file name), `domain`
+(= folder), 1-3 `topics`, `status`, `read_when`, `skip_when`, `keywords`.
+Kinds and status: `doc` current|superseded; `decision`
+proposed|accepted|superseded, adds `decided_by`, `created`; `proposal`
+proposed|accepted|implemented|superseded; `evidence` final|superseded, adds
+`question`, `verdict`, `date`, `raw` (a key, or a folder
+`docs/system/<domain>/evidence/<subject>/`). Final evidence gets a row on its
+domain's `findings.md` in the same commit. Superseded sets `superseded_by`.
+
+Before committing docs: `tusker check --only docs`, then
+`tusker docs map --staged`, which renders the maps from the staged docs and
+stages them, as the pre-commit hook expects.
+
+Scratch, `.tusker/scratch/<task-or-lane>/`, holds regenerable logs; `tusker gc`
+reclaims a task's folder 7 days after it closes. Docs never link scratch.
 
 ## Route by stage
 

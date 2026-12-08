@@ -393,7 +393,7 @@ func TestUpdateCommandRefreshesRepoSkills(t *testing.T) {
 	assertContainsIndexTest(t, agents, "Keep this rule.")
 	assertContainsIndexTest(t, agents, "Use the `tusker` skill for tracked work.")
 	assertContainsIndexTest(t, agents, "`tusker done <TASK-ID> --by agent:<you>`")
-	assertContainsIndexTest(t, agents, "Project knowledge starts at `.tusker/SKILL.md`.")
+	assertContainsIndexTest(t, agents, "map `docs/system/INDEX.md`, search `tusker docs find <terms>`")
 	assertContainsIndexTest(t, agents, "`tusker list --next`")
 	assertContainsIndexTest(t, agents, "`tusker show <TASK-ID> --capsule`")
 	assertContainsIndexTest(t, agents, "Do not read `.tusker/events`, `_generated`, `attempts`, `evidence`, `Attachments`, raw logs, or full task files")
@@ -433,7 +433,7 @@ func TestInstallCommandInstallsRepoSkillsWithoutBinary(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertContainsIndexTest(t, agents, "Use the `tusker` skill for tracked work.")
-	assertContainsIndexTest(t, agents, "Project knowledge starts at `.tusker/SKILL.md`.")
+	assertContainsIndexTest(t, agents, "map `docs/system/INDEX.md`, search `tusker docs find <terms>`")
 	assertContainsIndexTest(t, agents, "Never launch a daemon or a nested worker")
 	assertNotContainsIndexTest(t, agents, "Progressive Tusker context")
 	assertExists(t, filepath.Join(repo, "CLAUDE.md"))

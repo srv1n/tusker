@@ -11,7 +11,7 @@
       "prompt": "Turn this request into the smallest useful tracked task.",
       "route": "Create, update, or close tracked work",
       "guide": "references/TRACK.md",
-      "loaded_words": 900,
+      "loaded_words": 728,
       "max_loaded_words": 913,
       "required": [
         "One bounded outcome is one task",
@@ -23,7 +23,7 @@
       "prompt": "Answer this repository question from its durable canon.",
       "route": "Answer from or write repo knowledge",
       "guide": "references/KNOWLEDGE.md",
-      "loaded_words": 904,
+      "loaded_words": 878,
       "max_loaded_words": 924,
       "required": [
         "tusker docs find",
@@ -35,7 +35,7 @@
       "prompt": "Read or update a documentation or spec contract without loading unrelated tracker guidance.",
       "route": "Read or update documentation/spec contracts",
       "guide": "references/SPECS.md",
-      "loaded_words": 792,
+      "loaded_words": 845,
       "max_loaded_words": 849,
       "required": [
         "tusker docs find",
@@ -47,7 +47,7 @@
       "prompt": "Run this ready task once and watch it finish.",
       "route": "Run a task, resolve gates, verify the outcome",
       "guide": "references/RUN.md",
-      "loaded_words": 1045,
+      "loaded_words": 905,
       "max_loaded_words": 1091,
       "required": [
         "Satisfy or waive a human gate only",
@@ -59,7 +59,7 @@
       "prompt": "Diagnose why this task is stuck without changing tracker state.",
       "route": "Tracker diagnosis, refusals, or stuck task state",
       "guide": "references/OPERATE.md",
-      "loaded_words": 1008,
+      "loaded_words": 740,
       "max_loaded_words": 1077,
       "required": [
         "Diagnose tracker state read-only",
@@ -71,7 +71,7 @@
       "prompt": "Wire this existing repository into Tusker without losing project knowledge.",
       "route": "Existing-repo onboarding",
       "guide": "references/REPO_ONBOARDING.md",
-      "loaded_words": 832,
+      "loaded_words": 682,
       "max_loaded_words": 895,
       "required": [
         "Existing Repository Onboarding",

@@ -1082,34 +1082,21 @@ func upsertGitignore(vaultPath string) error {
 }
 
 func renderTuskerPointerBlock(readmeLink string) string {
-	skillLink := tuskerSkillLinkFromReadme(readmeLink)
 	vaultRoot := tuskerVaultRootFromReadme(readmeLink)
 	return strings.Join([]string{
 		tuskerPointerBegin,
 		"## Tusker",
 		"",
-		fmt.Sprintf("Use the `tusker` skill for tracked work. Project knowledge starts at `%s`.", skillLink),
+		"Use the `tusker` skill for tracked work. Project knowledge lives in `docs/system/`: map `docs/system/INDEX.md`, search `tusker docs find <terms>` (a weak hit prints the docs tree).",
 		"",
 		"- Pick work with `tusker list --next`; read a task with `tusker show <TASK-ID> --capsule`.",
 		"- Implement it yourself and commit, then run `tusker done <TASK-ID> --by agent:<you>`. Run the checks yourself first; `done` reruns nothing, records them as passing at your HEAD and closes the task (or sends it to review when a requirement has no proof). Never launch a daemon or a nested worker.",
 		"- A person is needed only for credentials, OAuth or account access, payment, or a destructive external action: add a gate with `tusker new gate --blocks <TASK-ID>` and continue other work.",
 		fmt.Sprintf("- Do not read `%s/events`, `_generated`, `attempts`, `evidence`, `Attachments`, raw logs, or full task files unless the task requires it.", vaultRoot),
-		"- Put noisy logs in `.tusker/scratch/<TASK-ID>/`; scratch is deleted when the task closes.",
+		fmt.Sprintf("- Put noisy logs in `%s/scratch/<TASK-ID>/`; `tusker gc` reclaims a task's scratch %d days after it closes.", vaultRoot, defaultScratchTTLDays),
 		feedbackPointerInstruction(),
 		tuskerPointerEnd,
 	}, "\n")
-}
-
-func tuskerSkillLinkFromReadme(readmeLink string) string {
-	readmeLink = strings.TrimSpace(filepath.ToSlash(readmeLink))
-	if readmeLink == "" {
-		return filepath.ToSlash(filepath.Join(defaultRepoVaultDir, "SKILL.md"))
-	}
-	dir := filepath.ToSlash(filepath.Dir(readmeLink))
-	if dir == "." || dir == "" {
-		return "SKILL.md"
-	}
-	return filepath.ToSlash(filepath.Join(dir, "SKILL.md"))
 }
 
 func tuskerVaultRootFromReadme(readmeLink string) string {
