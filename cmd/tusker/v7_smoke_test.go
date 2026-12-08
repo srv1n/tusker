@@ -687,7 +687,7 @@ func TestV7CreationRejectsInvalidDurableStatus(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected V7 task creation to reject active as a durable status")
 	}
-	if !strings.Contains(err.Error(), "invalid V7 task status") {
+	if !strings.Contains(err.Error(), "invalid task status") {
 		t.Fatalf("unexpected error: %v", err)
 	}
 }

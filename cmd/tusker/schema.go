@@ -698,6 +698,17 @@ func sanitizeCanonicalNoteData(data map[string]any) {
 	}
 }
 
+// invalidEnum is an invalid-value error that names every valid value, so the
+// caller never has to probe with a fake value to read the list.
+func invalidEnum(code, what, value string, valid map[string]struct{}, options ...func(*TuskerError)) error {
+	names := make([]string, 0, len(valid))
+	for name := range valid {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	return tuskerError(code, fmt.Sprintf("invalid %s: %s (valid: %s)", what, value, strings.Join(names, ", ")), options...)
+}
+
 func makeSet(values ...string) map[string]struct{} {
 	out := make(map[string]struct{}, len(values))
 	for _, value := range values {

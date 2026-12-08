@@ -507,7 +507,7 @@ func newV7TaskWithActor(args Args, internal *v7InternalActor) error {
 	}
 	status := strings.ToLower(fallback(args.String("status"), defaultStatus))
 	if _, ok := v7TaskStatuses[status]; !ok {
-		return tuskerError(errorInvalidField, "invalid V7 task status: "+status)
+		return invalidEnum(errorInvalidField, "task status", status, v7TaskStatuses)
 	}
 	defaultReadiness := "held"
 	if status == "ready" || status == "rework" || args.Bool("ready") {
@@ -515,25 +515,25 @@ func newV7TaskWithActor(args Args, internal *v7InternalActor) error {
 	}
 	readiness := strings.ToLower(fallback(args.String("readiness"), defaultReadiness))
 	if _, ok := v7Readiness[readiness]; !ok {
-		return tuskerError(errorInvalidField, "invalid V7 readiness: "+readiness)
+		return invalidEnum(errorInvalidField, "readiness", readiness, v7Readiness)
 	}
 	risk := strings.ToLower(strings.TrimSpace(args.String("risk")))
 	if risk != "" {
 		if _, ok := risks[risk]; !ok {
-			return tuskerError(errorInvalidField, "invalid risk: "+risk)
+			return invalidEnum(errorInvalidField, "risk", risk, risks)
 		}
 	}
 	effectiveRisk := fallback(risk, "medium")
 	priority := strings.ToLower(strings.TrimSpace(args.String("priority")))
 	if priority != "" {
 		if _, ok := priorities[priority]; !ok {
-			return tuskerError(errorInvalidField, "invalid priority: "+priority)
+			return invalidEnum(errorInvalidField, "priority", priority, priorities)
 		}
 	}
 	size := strings.ToLower(strings.TrimSpace(args.String("size")))
 	if size != "" {
 		if _, ok := sizes[size]; !ok {
-			return tuskerError(errorInvalidField, "invalid size: "+size)
+			return invalidEnum(errorInvalidField, "size", size, sizes)
 		}
 	}
 	requestedEvidenceRequired := splitCSV(args.String("evidence-required"))
@@ -543,7 +543,7 @@ func newV7TaskWithActor(args Args, internal *v7InternalActor) error {
 	}
 	proofMode := strings.ToLower(fallback(args.String("proof-mode"), defaultProofMode))
 	if _, ok := v7ProofModes[proofMode]; !ok {
-		return tuskerError(errorInvalidField, "invalid proof_mode: "+proofMode)
+		return invalidEnum(errorInvalidField, "proof_mode", proofMode, v7ProofModes)
 	}
 	proofRequired := splitCSV(firstNonEmpty(args.String("proof-required"), args.String("required")))
 	if len(proofRequired) == 0 {
@@ -945,7 +945,7 @@ func newV7Gate(args Args) error {
 	}
 	gateKind := strings.ToLower(gateKindArg)
 	if _, ok := v7GateKinds[gateKind]; !ok {
-		return tuskerError(errorInvalidField, "invalid gate kind: "+gateKind)
+		return invalidEnum(errorInvalidField, "gate kind", gateKind, v7GateKinds, withHint("a gate holds a step only a person can do; `tusker new gate --help` explains each field"))
 	}
 	path := filepath.Join(vaultPath, "work", "gates", id+".md")
 	if fileExists(path) {
@@ -1459,7 +1459,7 @@ func requestV7ReviewAfterHandoff(vaultPath, taskID string, args Args) error {
 	}
 	task, ok := idx.Tasks[taskID]
 	if !ok {
-		return tuskerError(errorNotFound, "V7 task not found: "+taskID)
+		return tuskerError(errorNotFound, "V7 task not found: "+taskID+nearestIDsSuffix(taskID, v7IndexIDs(idx, "task")))
 	}
 	status := stringField(task.Data, "status")
 	if status == "review" || status == "done" || status == "cancelled" || status == "superseded" {
@@ -2297,7 +2297,34 @@ func resolveV7NoteFromIndex(idx v7Index, id, kind string) (Note, error) {
 			return note, nil
 		}
 	}
-	return Note{}, tuskerError(errorNotFound, fmt.Sprintf("V7 %s not found: %s", kind, id))
+	return Note{}, tuskerError(errorNotFound, fmt.Sprintf("V7 %s not found: %s%s", kind, id, nearestIDsSuffix(id, v7IndexIDs(idx, kind))))
+}
+
+// v7IndexIDs lists the IDs of one kind in the index, for nearest-ID hints.
+func v7IndexIDs(idx v7Index, kind string) []string {
+	var ids []string
+	add := func(notes map[string]Note) {
+		for id := range notes {
+			ids = append(ids, id)
+		}
+	}
+	switch kind {
+	case "task":
+		add(idx.Tasks)
+	case "gate":
+		add(idx.Gates)
+	case "wave":
+		add(idx.Waves)
+	case "escalation":
+		add(idx.Escalations)
+	case "decision":
+		add(idx.Decisions)
+	case "epic":
+		add(idx.Epics)
+	case "proposal":
+		add(idx.Proposals)
+	}
+	return ids
 }
 
 func v7ProjectedTaskState(vaultPath string, task Note, idx v7Index) map[string]any {

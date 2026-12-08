@@ -272,3 +272,21 @@ func TestUnknownAndRemovedCommandsPointToReplacements(t *testing.T) {
 		t.Fatal("unknown subcommand of a family succeeded")
 	}
 }
+
+func TestErrorsCarryTheFix(t *testing.T) {
+	err := invalidEnum(errorInvalidField, "gate kind", "zzz", v7GateKinds)
+	if msg := err.Error(); !strings.Contains(msg, "invalid gate kind: zzz (valid: auth, billing, ci, ") || !strings.Contains(msg, "subjective_acceptance") {
+		t.Fatalf("enum error must list the valid values: %v", err)
+	}
+	ids := []string{"AOS-T-0010", "AOS-T-0012", "AOS-T-0040", "BFL-T-0011"}
+	if got := nearestIDs("AOS-T-0011", ids); len(got) != 2 || got[0] != "AOS-T-0010" || got[1] != "AOS-T-0012" {
+		t.Fatalf("nearest IDs = %v", got)
+	}
+	if got := nearestIDs("aos-t-0010x", ids); len(got) == 0 || got[0] != "AOS-T-0010" {
+		t.Fatalf("a slip finds its ID: %v", got)
+	}
+	_, err = resolveNoteFromNotes([]Note{{Data: map[string]any{"id": "AOS-T-0010"}}, {Data: map[string]any{"id": "AOS-T-0012"}}}, "AOS-T-0011")
+	if err == nil || !strings.Contains(err.Error(), "(nearest: AOS-T-0010, AOS-T-0012)") {
+		t.Fatalf("NOT_FOUND must suggest the nearest IDs: %v", err)
+	}
+}

@@ -110,7 +110,7 @@ func evidenceV7AddCmd(args Args) error {
 		status = "pending_review"
 	}
 	if _, ok := v7EvidenceStatus[status]; !ok {
-		return tuskerError(errorInvalidField, "invalid evidence status: "+status)
+		return invalidEnum(errorInvalidField, "evidence status", status, v7EvidenceStatus)
 	}
 	data := map[string]any{
 		"schema":         "tusker.evidence/v1",

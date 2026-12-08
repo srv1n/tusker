@@ -128,7 +128,7 @@ func thinDoneOne(vault, repo, head, id, actor, logPath string) (string, string, 
 	}
 	task, ok := idx.Tasks[id]
 	if !ok {
-		return "", "", nil, fmt.Errorf("task not found")
+		return "", "", nil, fmt.Errorf("task not found%s", nearestIDsSuffix(id, v7IndexIDs(idx, "task")))
 	}
 	switch status := thinStatus(task); status {
 	case "done":

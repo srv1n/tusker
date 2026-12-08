@@ -305,7 +305,7 @@ func statusV7CmdWithInternalActor(args Args, internal *v7InternalActor, daemonLi
 		if nextStatus == "active" {
 			return tuskerError(errorInvalidField, "invalid V7 task status: "+nextStatus, withHint(v7ProtectedImplementationFlowHint(args)))
 		}
-		return tuskerError(errorInvalidField, "invalid V7 task status: "+nextStatus)
+		return invalidEnum(errorInvalidField, "task status", nextStatus, v7TaskStatuses)
 	}
 	directDone := nextStatus == "done"
 	if directDone && tuskerTier(vaultPath) >= 2 {

@@ -32,7 +32,7 @@ func newV7Domain(args Args) error {
 	}
 	status := strings.ToLower(fallback(args.String("status"), "current"))
 	if _, ok := v7DomainStatus[status]; !ok {
-		return tuskerError(errorInvalidField, "invalid domain status: "+status)
+		return invalidEnum(errorInvalidField, "domain status", status, v7DomainStatus)
 	}
 	title := fallback(args.String("title"), v7DefaultDomainTitle(id))
 	summary := fallback(args.String("summary"), "Durable source of truth for "+title+".")

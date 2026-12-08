@@ -6,7 +6,9 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -475,7 +477,74 @@ func resolveNoteFromNotes(notes []Note, idOrLink string) (Note, error) {
 			return note, nil
 		}
 	}
-	return Note{}, tuskerError(errorNotFound, "Note not found: "+target, withContext(map[string]any{"id": target}))
+	ids := make([]string, 0, len(notes))
+	for _, note := range notes {
+		if id := stringField(note.Data, "id"); id != "" {
+			ids = append(ids, id)
+		}
+	}
+	return Note{}, tuskerError(errorNotFound, "Note not found: "+target+nearestIDsSuffix(target, ids), withContext(map[string]any{"id": target}))
+}
+
+var idNumberSuffix = regexp.MustCompile(`^(.*?)(\d+)$`)
+
+// nearestIDs returns up to three IDs close to target: the same prefix with the
+// nearest number (AOS-T-0011 -> AOS-T-0010, AOS-T-0012), a case or one-character
+// slip, or a small edit distance.
+func nearestIDs(target string, ids []string) []string {
+	target = strings.TrimSpace(target)
+	if target == "" {
+		return nil
+	}
+	type scored struct {
+		id    string
+		score int
+	}
+	var hits []scored
+	targetMatch := idNumberSuffix.FindStringSubmatch(target)
+	for _, id := range ids {
+		if id == target {
+			continue
+		}
+		score := -1
+		m := idNumberSuffix.FindStringSubmatch(id)
+		switch {
+		case strings.EqualFold(id, target):
+			score = 0
+		case m != nil && targetMatch != nil && m[1] == targetMatch[1]:
+			a, _ := strconv.Atoi(m[2])
+			b, _ := strconv.Atoi(targetMatch[2])
+			if gap := max(a-b, b-a); gap <= 5 {
+				score = gap
+			}
+		default:
+			if d := editDistance(strings.ToLower(id), strings.ToLower(target)); d <= 2 {
+				score = d * 100
+			}
+		}
+		if score >= 0 {
+			hits = append(hits, scored{id, score})
+		}
+	}
+	sort.SliceStable(hits, func(i, j int) bool {
+		if hits[i].score != hits[j].score {
+			return hits[i].score < hits[j].score
+		}
+		return hits[i].id < hits[j].id
+	})
+	var out []string
+	for i := 0; i < len(hits) && i < 3; i++ {
+		out = append(out, hits[i].id)
+	}
+	return out
+}
+
+// nearestIDsSuffix is " (nearest: A, B)" or "".
+func nearestIDsSuffix(target string, ids []string) string {
+	if near := nearestIDs(target, ids); len(near) > 0 {
+		return " (nearest: " + strings.Join(near, ", ") + ")"
+	}
+	return ""
 }
 
 func baseIndexShape(note Note) map[string]any {
