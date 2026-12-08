@@ -6,15 +6,20 @@ import (
 )
 
 // Match is one row of a docs find answer: the document that satisfied the
-// query, its compact discovery guidance, and, when the raw hit was a
-// superseded document, the subject it was resolved forward from.
+// query, its compact discovery guidance, the best matching body line, and,
+// when the raw hit was a superseded document, the subject it was resolved
+// forward from.
 type Match struct {
 	Path         string
 	Subject      string
 	Description  string
 	ResolvedFrom string
+	Kind         Kind   `json:"kind"`
+	Status       string `json:"status"`
+	Domain       string `json:"domain,omitempty"`
 	ReadWhen     string `json:"read_when"`
 	SkipWhen     string `json:"skip_when"`
+	Line         string `json:"line,omitempty"`
 }
 
 // FindResult is the whole answer to a docs find query. Matches is empty only
@@ -29,44 +34,71 @@ type FindResult struct {
 	Limit        int  `json:"limit"`
 }
 
+// FindOptions narrows a search. An empty Status hides superseded documents
+// (a superseded hit resolves forward to its successor); "all" keeps every
+// status; any other value keeps only that status.
+type FindOptions struct {
+	Limit  int
+	Domain string
+	Topic  string
+	Kind   string
+	Status string
+}
+
+// Field weights, in the order the fields rank: a term found in the subject
+// outweighs the same term in the title, keywords, read_when, question,
+// verdict and finally the body.
 const (
-	scoreNone           = 0
-	scoreHeading        = 1
-	scoreSubjectContain = 2
-	scoreKeywordContain = 3
-	scoreKeywordExact   = 4
-	scoreSubjectExact   = 5
-	scoreReadWhen       = 2
+	weightSubjectExact = 10
+	weightKeywordExact = 8
+	weightSubject      = 7
+	weightTitle        = 6
+	weightKeyword      = 5
+	weightReadWhen     = 4
+	weightQuestion     = 3
+	weightVerdict      = 2
+	weightBody         = 1
 )
 
-// Find runs a deterministic, bounded keyword search over document subjects,
-// keywords, positive read_when guidance, and Markdown headings. Multi-word
-// queries require every term to match; when that yields nothing it falls back
-// to the best single term. Results rank exact subject over keyword alias over
-// read_when guidance over heading substring, breaking ties by canonical
-// document, then spec, then decision log, then path. skip_when is surfaced as
-// guidance only and never treated as a positive match.
+// Find runs a deterministic, bounded full-text search over subject, title,
+// keywords, read_when, question, verdict and body. Each query term scores the
+// weight of the best field it appears in; a document's score is the sum.
+// Multi-word queries require every term; when that yields nothing the search
+// falls back to any term. Ties break by kind (doc, proposal, decision,
+// evidence), then hub documents, then path. skip_when is guidance only and
+// never a positive match.
 func Find(corpus Corpus, query string) FindResult {
-	return FindWithLimit(corpus, query, DefaultFindLimit)
+	return FindWith(corpus, query, FindOptions{})
 }
 
 // FindWithLimit is the explicit bounded form used by callers that need a
 // smaller or larger shortlist. A non-positive limit uses DefaultFindLimit so
 // no caller accidentally turns a worker-facing query into a full tree dump.
 func FindWithLimit(corpus Corpus, query string, limit int) FindResult {
+	return FindWith(corpus, query, FindOptions{Limit: limit})
+}
+
+// FindWith is Find with filters.
+func FindWith(corpus Corpus, query string, options FindOptions) FindResult {
+	limit := options.Limit
 	if limit <= 0 {
 		limit = DefaultFindLimit
 	}
-	result := FindResult{Query: query}
-	result.Limit = limit
+	result := FindResult{Query: query, Limit: limit}
 	terms := splitTerms(query)
 	if len(terms) == 0 {
 		return result
 	}
+	candidates := Corpus{}
+	for _, doc := range corpus.Documents {
+		if findFilterMatches(doc, options, false) {
+			candidates.Documents = append(candidates.Documents, doc)
+		}
+	}
 
-	scored := scoreDocuments(corpus, terms, true)
+	scored := scoreDocuments(candidates, terms, true)
 	if len(scored) == 0 && len(terms) > 1 {
-		scored = scoreDocuments(corpus, terms, false)
+		scored = scoreDocuments(candidates, terms, false)
 	}
 	if len(scored) == 0 {
 		result.Suggestions = suggestSubjects(corpus, terms)
@@ -97,9 +129,14 @@ func FindWithLimit(corpus Corpus, query string, limit int) FindResult {
 	for _, hit := range scored {
 		doc := hit.doc
 		resolvedFrom := ""
-		if current, ok := resolver.ResolveCurrent(doc.Subject); ok {
-			resolvedFrom = current.ResolvedFrom
-			doc = current.Document
+		if options.Status == "" {
+			if current, ok := resolver.ResolveCurrent(doc.Subject); ok {
+				resolvedFrom = current.ResolvedFrom
+				doc = current.Document
+			}
+			if isSuperseded(doc) || !findFilterMatches(doc, options, true) {
+				continue
+			}
 		}
 		key := strings.ToLower(strings.TrimSpace(doc.Subject))
 		if key == "" {
@@ -118,12 +155,44 @@ func FindWithLimit(corpus Corpus, query string, limit int) FindResult {
 			Subject:      doc.Subject,
 			Description:  describe(doc),
 			ResolvedFrom: resolvedFrom,
+			Kind:         doc.Kind,
+			Status:       doc.Status,
+			Domain:       DeclaredDomain(doc),
 			ReadWhen:     compactDiscoveryText(doc, "read_when"),
 			SkipWhen:     compactDiscoveryText(doc, "skip_when"),
+			Line:         bestLine(doc.Body, terms),
 		})
 	}
 	result.Truncated = result.TotalMatches > len(result.Matches)
 	return result
+}
+
+// findFilterMatches applies the domain, topic, kind and status filters.
+// Before resolution (resolved false) the default status filter lets
+// superseded documents through so they can resolve forward.
+func findFilterMatches(doc Document, options FindOptions, resolved bool) bool {
+	if options.Domain != "" && !strings.EqualFold(DeclaredDomain(doc), options.Domain) {
+		return false
+	}
+	if options.Topic != "" && !containsFold(Topics(doc), options.Topic) {
+		return false
+	}
+	if options.Kind != "" {
+		want, ok := normalizeKind(options.Kind)
+		if !ok || doc.Kind != want {
+			return false
+		}
+	}
+	switch status := strings.ToLower(strings.TrimSpace(options.Status)); status {
+	case "", "all":
+		return status == "all" || !resolved || !isSuperseded(doc)
+	default:
+		return strings.EqualFold(strings.TrimSpace(doc.Status), status)
+	}
+}
+
+func isSuperseded(doc Document) bool {
+	return strings.EqualFold(strings.TrimSpace(doc.Status), "superseded")
 }
 
 type scoredDoc struct {
@@ -134,60 +203,109 @@ type scoredDoc struct {
 func scoreDocuments(corpus Corpus, terms []string, requireAll bool) []scoredDoc {
 	var scored []scoredDoc
 	for _, doc := range corpus.Documents {
-		best := scoreNone
-		matchedTerms := 0
+		fields := searchFieldsOf(doc)
+		total, matchedTerms := 0, 0
 		for _, term := range terms {
-			termScore := scoreTerm(doc, term)
-			if termScore > scoreNone {
+			if termScore := fields.score(term); termScore > 0 {
 				matchedTerms++
-			}
-			if termScore > best {
-				best = termScore
+				total += termScore
 			}
 		}
-		if best == scoreNone {
+		if total == 0 || (requireAll && matchedTerms < len(terms)) {
 			continue
 		}
-		if requireAll && matchedTerms < len(terms) {
-			continue
-		}
-		scored = append(scored, scoredDoc{doc: doc, score: best})
+		scored = append(scored, scoredDoc{doc: doc, score: total})
 	}
 	return scored
 }
 
-func scoreTerm(doc Document, term string) int {
-	subject := strings.ToLower(strings.TrimSpace(doc.Subject))
-	if subject == term {
-		return scoreSubjectExact
-	}
-	best := scoreNone
-	if subject != "" && strings.Contains(subject, term) {
-		best = scoreSubjectContain
+// searchFields holds a document's lower-cased searchable text.
+type searchFields struct {
+	subject, title, readWhen, question, verdict, body string
+	keywords                                          []string
+}
+
+func searchFieldsOf(doc Document) searchFields {
+	fields := searchFields{
+		subject:  strings.ToLower(strings.TrimSpace(doc.Subject)),
+		title:    strings.ToLower(describeTitle(doc)),
+		readWhen: strings.ToLower(discoveryText(doc, "read_when")),
+		question: strings.ToLower(discoveryText(doc, "question")),
+		verdict:  strings.ToLower(discoveryText(doc, "verdict")),
+		body:     strings.ToLower(doc.Body),
 	}
 	for _, keyword := range doc.Keywords {
-		keyword = strings.ToLower(strings.TrimSpace(keyword))
-		if keyword == "" {
-			continue
-		}
-		if keyword == term && scoreKeywordExact > best {
-			best = scoreKeywordExact
-		} else if strings.Contains(keyword, term) && scoreKeywordContain > best {
-			best = scoreKeywordContain
+		if keyword = strings.ToLower(strings.TrimSpace(keyword)); keyword != "" {
+			fields.keywords = append(fields.keywords, keyword)
 		}
 	}
-	if best > scoreNone {
-		return best
+	return fields
+}
+
+func (f searchFields) score(term string) int {
+	if f.subject == term {
+		return weightSubjectExact
 	}
-	if readWhen := discoveryText(doc, "read_when"); readWhen != "" && strings.Contains(strings.ToLower(readWhen), term) {
-		return scoreReadWhen
-	}
-	for _, heading := range headings(doc.Body) {
-		if strings.Contains(strings.ToLower(heading), term) {
-			return scoreHeading
+	for _, keyword := range f.keywords {
+		if keyword == term {
+			return weightKeywordExact
 		}
 	}
-	return scoreNone
+	switch {
+	case strings.Contains(f.subject, term):
+		return weightSubject
+	case strings.Contains(f.title, term):
+		return weightTitle
+	}
+	for _, keyword := range f.keywords {
+		if strings.Contains(keyword, term) {
+			return weightKeyword
+		}
+	}
+	switch {
+	case strings.Contains(f.readWhen, term):
+		return weightReadWhen
+	case strings.Contains(f.question, term):
+		return weightQuestion
+	case strings.Contains(f.verdict, term):
+		return weightVerdict
+	case strings.Contains(f.body, term):
+		return weightBody
+	}
+	return 0
+}
+
+// describeTitle is the front-matter title or the first heading.
+func describeTitle(doc Document) string {
+	if title := scalar(doc.Raw["title"]); title != "" {
+		return title
+	}
+	return firstHeading(doc.Body)
+}
+
+// bestLine returns the body line holding the most query terms, trimmed.
+func bestLine(body string, terms []string) string {
+	best, bestCount := "", 0
+	for _, line := range strings.Split(body, "\n") {
+		trimmed := strings.TrimSpace(line)
+		lower := strings.ToLower(trimmed)
+		count := 0
+		for _, term := range terms {
+			if strings.Contains(lower, term) {
+				count++
+			}
+		}
+		if count > bestCount {
+			best, bestCount = trimmed, count
+			if count == len(terms) {
+				break
+			}
+		}
+	}
+	if runes := []rune(best); len(runes) > 200 {
+		best = string(runes[:200]) + "…"
+	}
+	return best
 }
 
 func describe(doc Document) string {

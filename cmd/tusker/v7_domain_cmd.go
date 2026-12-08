@@ -639,7 +639,7 @@ func renderV7ProjectSkillBody(domains []Note) string {
 		"## Updating Canon",
 		"",
 		"- Project canon lives in `docs/system/` (chapters, `proposals/`, `decisions/`, and `domains/<domain>/`). Update the narrowest owning doc when durable truth changes.",
-		"- Find and open canon with `tusker list docs --grep <query>` and `tusker show <subject>`; create new docs, proposals, or decisions with `tusker new doc` instead of hand-writing files.",
+		"- Find and open canon with `tusker docs find <query>` and `tusker show <subject>`; create new docs, proposals, or decisions with `tusker new doc` instead of hand-writing files.",
 		"- Run `tusker check --only docs` after editing canon.",
 		"- Legacy `knowledge/domains/<domain>/CANON.md` records remain compatibility pointers; run `tusker check --only validate --json` after changing them.",
 		"- Do not put proof logs, task history, attempts, event streams, generated packets, or raw terminal output in canon.",

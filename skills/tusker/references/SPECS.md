@@ -1,6 +1,6 @@
 # Documentation authoring
 
-Use a supplied canonical document directly, or `tusker list docs --grep <query>` to
+Use a supplied canonical document directly, or `tusker docs find <query>` to
 locate its owner. Update the existing subject in place.
 The corpus serves humans and agents under one placement rule: current
 chapters in `docs/system/` (per domain under `docs/system/domains/<domain>/`),

@@ -57,7 +57,7 @@ func TestMapRendersAllThreeArtifacts(t *testing.T) {
 		t.Fatalf("read index: %v", err)
 	}
 	indexText := string(index)
-	for _, want := range []string{"| Subject | File | Description | Freshness |", "cli", "never"} {
+	for _, want := range []string{"# Documentation map", "## Top level", "| [cli](cli.md) |"} {
 		if !strings.Contains(indexText, want) {
 			t.Fatalf("index missing %q:\n%s", want, indexText)
 		}
@@ -205,12 +205,16 @@ func TestMapRefusesMalformedGraph(t *testing.T) {
 				t.Fatalf("expected defect %s, got %#v", tc.code, mapErr.Defects)
 			}
 
-			// Refusal must write nothing: no INDEX or graph.json created,
-			// at either the generated or the legacy location.
-			for _, rel := range []string{GeneratedIndexRelPath, GeneratedGraphRelPath, legacyIndexRelPath, legacyGraphRelPath} {
+			// A malformed graph writes no graph.json at either location;
+			// the domain map does not depend on graph health and still
+			// regenerates.
+			for _, rel := range []string{GeneratedGraphRelPath, legacyGraphRelPath} {
 				if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(rel))); !os.IsNotExist(err) {
 					t.Fatalf("%s written despite refusal", rel)
 				}
+			}
+			if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(legacyIndexRelPath))); err != nil {
+				t.Fatalf("domain map not written alongside a malformed graph: %v", err)
 			}
 		})
 	}

@@ -26,7 +26,7 @@
       "loaded_words": 904,
       "max_loaded_words": 924,
       "required": [
-        "tusker list docs --grep",
+        "tusker docs find",
         "not in canon"
       ]
     },
@@ -38,7 +38,7 @@
       "loaded_words": 792,
       "max_loaded_words": 849,
       "required": [
-        "tusker list docs --grep",
+        "tusker docs find",
         "tusker docs adopt"
       ]
     },

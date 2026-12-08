@@ -76,6 +76,9 @@ type mapArtifacts struct {
 	overview string
 	index    string
 	graph    []byte
+	// maps holds the top-level map (docs/system/INDEX.md) and the per-domain
+	// indexes, keyed by repository path.
+	maps map[string]string
 }
 
 // WriteDocsMap regenerates the doc-map artifacts on disk from the current
@@ -88,40 +91,57 @@ type mapArtifacts struct {
 // the generated location; CheckDocsMapFresh reports a legacy-only tree as a
 // migration diagnostic.
 func WriteDocsMap(repoRoot string) error {
-	artifacts, err := buildDocsMap(repoRoot)
-	if err != nil {
-		return err
+	artifacts, buildErr := buildDocsMap(repoRoot)
+	mapErr, malformed := buildErr.(*MapError)
+	if buildErr != nil && !malformed {
+		return buildErr
 	}
 	root, err := openDocsMapRoot(repoRoot)
 	if err != nil {
 		return err
 	}
 	defer root.Close()
-	if err := root.MkdirAll(filepath.FromSlash(GeneratedDocsRoot), 0o755); err != nil {
-		return err
-	}
-	targets := []string{overviewRelPath, GeneratedIndexRelPath, GeneratedGraphRelPath, legacyIndexRelPath, legacyGraphRelPath}
-	for _, relative := range targets {
-		if err := validateDocsMapArtifact(root, relative); err != nil {
-			return err
-		}
-	}
-	writes := []struct {
+	type write struct {
 		rel  string
 		data []byte
-	}{
-		{overviewRelPath, []byte(artifacts.overview)},
-		{GeneratedIndexRelPath, []byte(artifacts.index)},
-		{GeneratedGraphRelPath, artifacts.graph},
-		{legacyIndexRelPath, []byte(artifacts.index)},
-		{legacyGraphRelPath, artifacts.graph},
 	}
-	for _, write := range writes {
-		if err := writeDocsMapArtifact(root, write.rel, write.data); err != nil {
+	var writes []write
+	for _, rel := range sortedKeys(artifacts.maps) {
+		writes = append(writes, write{rel, []byte(artifacts.maps[rel])})
+	}
+	writes = append(writes, write{GeneratedIndexRelPath, []byte(artifacts.index)})
+	if !malformed {
+		writes = append(writes, write{GeneratedGraphRelPath, artifacts.graph}, write{legacyGraphRelPath, artifacts.graph})
+		if artifacts.overview != "" {
+			writes = append(writes, write{overviewRelPath, []byte(artifacts.overview)})
+		}
+	}
+	for _, current := range writes {
+		if err := validateDocsMapArtifact(root, current.rel); err != nil {
 			return err
 		}
 	}
+	for _, current := range writes {
+		if err := root.MkdirAll(filepath.Dir(filepath.FromSlash(current.rel)), 0o755); err != nil {
+			return err
+		}
+		if err := writeDocsMapArtifact(root, current.rel, current.data); err != nil {
+			return err
+		}
+	}
+	if malformed {
+		return mapErr
+	}
 	return nil
+}
+
+func sortedKeys(values map[string]string) []string {
+	keys := make([]string, 0, len(values))
+	for key := range values {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	return keys
 }
 
 func openDocsMapRoot(repoRoot string) (*os.Root, error) {
@@ -249,26 +269,43 @@ func rejectDocsMapSymlinkPath(root *os.Root, relative string) error {
 // DOCS_MAP_LEGACY_LOCATION migration diagnostic instead of stale/missing
 // errors so the move stays explicit and recoverable.
 func CheckDocsMapFresh(repoRoot string) ([]Issue, error) {
-	if _, err := os.Stat(filepath.Join(repoRoot, filepath.FromSlash(overviewRelPath))); os.IsNotExist(err) {
-		return nil, nil
+	_, statErr := os.Stat(filepath.Join(repoRoot, filepath.FromSlash(overviewRelPath)))
+	hasOverview := !os.IsNotExist(statErr)
+	if !hasOverview {
+		// Without an overview only a domain-configured repository has a map.
+		if cfg, err := LoadConfig(repoRoot); err != nil || !cfg.Shaped() {
+			return nil, err
+		}
 	}
 	artifacts, err := buildDocsMap(repoRoot)
-	if err != nil {
-		if mapErr, ok := err.(*MapError); ok {
-			issues := make([]Issue, 0, len(mapErr.Defects))
-			for _, defect := range mapErr.Defects {
-				issues = append(issues, Issue{Code: defect.Code, Path: defect.Path, Message: defect.Message})
-			}
-			return issues, nil
-		}
+	mapErr, malformed := err.(*MapError)
+	if err != nil && !malformed {
 		return nil, err
 	}
 	var issues []Issue
+	if malformed {
+		for _, defect := range mapErr.Defects {
+			issues = append(issues, Issue{Code: defect.Code, Path: defect.Path, Message: defect.Message})
+		}
+	}
+	for _, rel := range sortedKeys(artifacts.maps) {
+		committed, err := os.ReadFile(filepath.Join(repoRoot, filepath.FromSlash(rel)))
+		if err != nil && !os.IsNotExist(err) {
+			return nil, err
+		}
+		if err != nil || !bytes.Equal(committed, []byte(artifacts.maps[rel])) {
+			issues = append(issues, Issue{Code: "DOCS_MAP_STALE", Path: rel, Message: "generated docs map is stale or missing; run `tusker docs map`"})
+		}
+	}
+	if malformed {
+		sortIssues(issues)
+		return issues, nil
+	}
 	committed, err := os.ReadFile(filepath.Join(repoRoot, filepath.FromSlash(overviewRelPath)))
-	if err != nil {
+	if err != nil && hasOverview {
 		return nil, err
 	}
-	if !bytes.Equal(committed, []byte(artifacts.overview)) {
+	if hasOverview && !bytes.Equal(committed, []byte(artifacts.overview)) {
 		issues = append(issues, Issue{
 			Code:    "DOCS_MAP_STALE",
 			Path:    overviewRelPath,
@@ -316,8 +353,15 @@ func CheckDocsMapFresh(repoRoot string) ([]Issue, error) {
 	return issues, nil
 }
 
+// buildDocsMap renders every map artifact. The domain maps never depend on
+// graph health: when the graph is malformed it returns them with a *MapError
+// and leaves the overview diagram and graph empty.
 func buildDocsMap(repoRoot string) (mapArtifacts, error) {
 	corpus, _, err := LoadRepository(repoRoot)
+	if err != nil {
+		return mapArtifacts{}, err
+	}
+	cfg, err := LoadConfig(repoRoot)
 	if err != nil {
 		return mapArtifacts{}, err
 	}
@@ -325,39 +369,45 @@ func buildDocsMap(repoRoot string) (mapArtifacts, error) {
 	copy(docs, corpus.Documents)
 	sort.Slice(docs, func(i, j int) bool { return docs[i].Subject < docs[j].Subject })
 
-	if defects := findMapDefects(repoRoot, docs); len(defects) > 0 {
+	artifacts := mapArtifacts{maps: renderDomainMaps(docs, cfg)}
+	artifacts.index = artifacts.maps[legacyIndexRelPath]
+	if defects := findMapDefects(repoRoot, docs, cfg); len(defects) > 0 {
 		sort.Slice(defects, func(i, j int) bool {
 			if defects[i].Path != defects[j].Path {
 				return defects[i].Path < defects[j].Path
 			}
 			return defects[i].Code < defects[j].Code
 		})
-		return mapArtifacts{}, &MapError{Defects: defects}
+		return artifacts, &MapError{Defects: defects}
 	}
 
+	// The overview diagram is optional: a repository filed by domain may
+	// have no 00-overview.md.
 	overviewPath := filepath.Join(repoRoot, filepath.FromSlash(overviewRelPath))
-	current, err := os.ReadFile(overviewPath)
-	if err != nil {
+	if current, err := os.ReadFile(overviewPath); err == nil {
+		if artifacts.overview, err = injectRegion(string(current), renderMermaid(docs)); err != nil {
+			return mapArtifacts{}, err
+		}
+	} else if !os.IsNotExist(err) {
 		return mapArtifacts{}, err
 	}
-	overview, err := injectRegion(string(current), renderMermaid(docs))
-	if err != nil {
+	if artifacts.graph, err = renderGraphJSON(docs); err != nil {
 		return mapArtifacts{}, err
 	}
-
-	graphBytes, err := renderGraphJSON(docs)
-	if err != nil {
-		return mapArtifacts{}, err
-	}
-
-	return mapArtifacts{
-		overview: overview,
-		index:    renderIndex(repoRoot, docs),
-		graph:    graphBytes,
-	}, nil
+	return artifacts, nil
 }
 
-func findMapDefects(repoRoot string, docs []Document) []MapDefect {
+// MapFiles lists the domain map files `tusker docs map` writes, with their
+// rendered content, without writing anything.
+func MapFiles(repoRoot string) (map[string]string, error) {
+	artifacts, err := buildDocsMap(repoRoot)
+	if _, malformed := err.(*MapError); err != nil && !malformed {
+		return nil, err
+	}
+	return artifacts.maps, nil
+}
+
+func findMapDefects(repoRoot string, docs []Document, cfg Config) []MapDefect {
 	var defects []MapDefect
 	subjects := make(map[string]struct{}, len(docs))
 	seen := make(map[string]struct{}, len(docs))
@@ -399,6 +449,10 @@ func findMapDefects(repoRoot string, docs []Document) []MapDefect {
 			continue
 		}
 		parent := strings.TrimSpace(doc.PartOf)
+		if parent == "" && cfg.Shaped() {
+			// The one-shape contract files documents by domain, not part_of.
+			continue
+		}
 		if parent == "" {
 			defects = append(defects, MapDefect{
 				Code:    "DOCS_MAP_ORPHAN",
@@ -589,37 +643,6 @@ func mermaidID(subject string) string {
 		return "node"
 	}
 	return "n_" + id
-}
-
-func renderIndex(repoRoot string, docs []Document) string {
-	var builder strings.Builder
-	builder.WriteString(docsMapBeginMarker + "\n")
-	builder.WriteString("# Documentation index\n\n")
-	builder.WriteString("Generated by `tusker check --fix`. Do not edit by hand.\n\n")
-	builder.WriteString("| Subject | File | Description | Freshness |\n")
-	builder.WriteString("|---|---|---|---|\n")
-	for _, doc := range docs {
-		if doc.Subject == "" {
-			continue
-		}
-		description := scalar(doc.Raw["title"])
-		if description == "" {
-			description = doc.Subject
-		}
-		builder.WriteString(fmt.Sprintf("| %s | %s | %s | %s |\n",
-			doc.Subject, doc.Path, description, freshness(repoRoot, doc)))
-	}
-	builder.WriteString(docsMapEndMarker + "\n")
-	return builder.String()
-}
-
-func freshness(repoRoot string, doc Document) string {
-	if value := strings.TrimSpace(doc.LastVerified); value != "" {
-		if stamp, ok := verifiedStamp(value); ok && verifiedCommitExists(repoRoot, stamp.Commit) {
-			return value
-		}
-	}
-	return "never"
 }
 
 func repoFileExists(repoRoot, target string) bool {

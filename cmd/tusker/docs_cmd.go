@@ -321,7 +321,20 @@ func splitGitPaths(output string) []string {
 func docsFindCmd(args Args) error {
 	query := positionalPhrase(args)
 	if query == "" {
-		return tuskerError(errorMissingArg, "docs find needs a query, for example: tusker list docs --grep worktree")
+		return tuskerError(errorMissingArg, "docs find needs a query, for example: tusker docs find worktree")
+	}
+	options := docgraph.FindOptions{
+		Domain: strings.TrimSpace(args.String("domain")),
+		Topic:  strings.TrimSpace(args.String("topic")),
+		Kind:   strings.TrimSpace(args.String("kind")),
+		Status: strings.TrimSpace(args.String("status")),
+	}
+	if raw := strings.TrimSpace(args.String("limit")); raw != "" {
+		limit, err := strconv.Atoi(raw)
+		if err != nil || limit <= 0 {
+			return tuskerError(errorInvalidArg, "docs find --limit must be a positive number, got: "+raw)
+		}
+		options.Limit = limit
 	}
 	vaultPath, err := resolveVaultPath(args, false)
 	if err != nil {
@@ -331,7 +344,7 @@ func docsFindCmd(args Args) error {
 	if err != nil {
 		return err
 	}
-	result := docgraph.Find(corpus, query)
+	result := docgraph.FindWith(corpus, query, options)
 	if args.Bool("json") {
 		emitJSON(result)
 		return nil
@@ -353,23 +366,26 @@ func renderDocsFind(result docgraph.FindResult) string {
 		return builder.String()
 	}
 	for _, match := range result.Matches {
-		line := match.Path
-		if match.Description != "" {
-			line += " — " + match.Description
+		kind := string(match.Kind)
+		if match.Status != "" {
+			kind += ", " + match.Status
 		}
+		fmt.Fprintf(&builder, "%s (%s) %s\n", firstNonEmpty(match.Subject, match.Description), kind, match.Path)
 		if match.ReadWhen != "" {
-			line += " — read when: " + match.ReadWhen
+			fmt.Fprintf(&builder, "  read when: %s\n", match.ReadWhen)
 		}
 		if match.SkipWhen != "" {
-			line += " — skip when: " + match.SkipWhen
+			fmt.Fprintf(&builder, "  skip when: %s\n", match.SkipWhen)
+		}
+		if match.Line != "" {
+			fmt.Fprintf(&builder, "  > %s\n", match.Line)
 		}
 		if match.ResolvedFrom != "" {
-			line += fmt.Sprintf(" (resolved forward from superseded %q)", match.ResolvedFrom)
+			fmt.Fprintf(&builder, "  resolved forward from superseded %q\n", match.ResolvedFrom)
 		}
-		builder.WriteString(line + "\n")
 	}
 	if result.Truncated {
-		fmt.Fprintf(&builder, "Showing %d of %d matches; use the subject or path above to open the full document.\n", len(result.Matches), result.TotalMatches)
+		fmt.Fprintf(&builder, "Showing %d of %d matches; narrow with --domain, --topic, --kind or --status, or raise --limit.\n", len(result.Matches), result.TotalMatches)
 	}
 	return builder.String()
 }
@@ -380,14 +396,64 @@ func docsMapCmd(args Args) error {
 		return err
 	}
 	repoRoot := v7RepoRoot(vaultPath)
-	if err := docgraph.WriteDocsMap(repoRoot); err != nil {
+	if args.Bool("dry-run") {
+		return docsMapDryRun(repoRoot, args.Bool("json"))
+	}
+	err = docgraph.WriteDocsMap(repoRoot)
+	mapErr, malformed := err.(*docgraph.MapError)
+	if err != nil && !malformed {
 		return err
 	}
+	// The domain maps are written either way; a malformed graph only keeps
+	// the overview diagram and graph.json from regenerating.
 	if args.Bool("json") {
-		emitJSON(map[string]any{"ok": true})
+		result := map[string]any{"ok": true}
+		if malformed {
+			result["graph_defects"] = mapErr.Defects
+		}
+		emitJSON(result)
+		return nil
+	}
+	if malformed {
+		fmt.Printf("Docs map regenerated. Overview diagram and graph.json not regenerated: %d graph defect%s; run `tusker check --only docs`.\n", len(mapErr.Defects), plural(len(mapErr.Defects)))
 		return nil
 	}
 	fmt.Println("Docs map, index, and graph regenerated.")
+	return nil
+}
+
+// docsMapDryRun lists each map file with its line count and whether it would
+// change, writing nothing. --json includes the rendered content.
+func docsMapDryRun(repoRoot string, asJSON bool) error {
+	files, err := docgraph.MapFiles(repoRoot)
+	if err != nil {
+		return err
+	}
+	paths := make([]string, 0, len(files))
+	for path := range files {
+		paths = append(paths, path)
+	}
+	sort.Strings(paths)
+	rows := make([]map[string]any, 0, len(paths))
+	for _, path := range paths {
+		current, readErr := os.ReadFile(filepath.Join(repoRoot, filepath.FromSlash(path)))
+		state := "unchanged"
+		switch {
+		case readErr != nil:
+			state = "new"
+		case string(current) != files[path]:
+			state = "changed"
+		}
+		lines := strings.Count(files[path], "\n")
+		if asJSON {
+			rows = append(rows, map[string]any{"path": path, "lines": lines, "state": state, "content": files[path]})
+		} else {
+			fmt.Printf("%s  %d lines  %s\n", path, lines, state)
+		}
+	}
+	if asJSON {
+		emitJSON(map[string]any{"dry_run": true, "files": rows})
+	}
 	return nil
 }
 

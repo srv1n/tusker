@@ -117,6 +117,9 @@ func TestDocsCommandRoutes(t *testing.T) {
 		{[]string{"tusker", "show", "overview", "--backlinks", "--limit", "4"}, "show"},
 		{[]string{"tusker", "check", "--only", "docs", "--json"}, "check"},
 		{[]string{"tusker", "docs", "verify", "overview"}, "docs verify"},
+		{[]string{"tusker", "docs", "find", "gemma", "--domain", "indexing"}, "docs find"},
+		{[]string{"tusker", "docs", "map", "--dry-run"}, "docs map"},
+		{[]string{"tusker", "hooks", "install"}, "hooks install"},
 	} {
 		command, _ := parseCLI(test.argv)
 		if command != test.want {
@@ -128,7 +131,9 @@ func TestDocsCommandRoutes(t *testing.T) {
 		"tusker list docs --dir [<managed-directory>] [--limit <n>] [--json]",
 		"tusker show <subject-or-path> [--section <heading>] [--current] [--json]",
 		"tusker show <subject-or-path> --backlinks [--limit <n>] [--json]",
-		"tusker check --only docs [<subject-or-path>] [--json]",
+		"tusker check --only docs [--staged] [--init-baseline|--update-baseline] [--strict] [--json]",
+		"tusker docs find <query>",
+		"tusker docs map [--dry-run] [--json]",
 	} {
 		if !strings.Contains(help, want) {
 			t.Fatalf("docs help omitted %q:\n%s", want, help)

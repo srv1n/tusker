@@ -99,7 +99,7 @@ code_conformance: not_applicable
 created: %s
 last_verified:
 read_when: "You need the top-level map of how this repository works."
-skip_when: "You need one subsystem's current contract; use tusker list docs --grep."
+skip_when: "You need one subsystem's current contract; use tusker docs find."
 ---
 
 # System overview

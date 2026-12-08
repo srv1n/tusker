@@ -56,7 +56,7 @@ dispatch work. Project registration does not enable automation.
 
 ## Read next
 
-- Change specifications and product decisions: `docs/system/proposals/` and `docs/system/decisions/` (find a subject with `tusker list docs --grep`; legacy `.tusker/specs/` paths still resolve)
+- Change specifications and product decisions: `docs/system/proposals/` and `docs/system/decisions/` (find a subject with `tusker docs find`; legacy `.tusker/specs/` paths still resolve)
 - [Workflow audit and remaining repairs](../reports/spec-to-proof-audit.md)
 - [Tasks and proof](tasks-and-proof.md)
 - [Proof and closeout](proof-and-closeout.md)
@@ -78,7 +78,7 @@ specifications in `docs/system/proposals/`, and product decisions in
 `docs/system/decisions/`. `docs/system/00-overview.md` is the entry point; a
 domain `00-index.md` names its reading order. `.tusker/` holds tracker state
 and thin pointers only. Legacy `.tusker/specs/` paths still resolve during
-transition; all new knowledge writes use `docs/system/`. Use `tusker list docs --grep`
+transition; all new knowledge writes use `docs/system/`. Use `tusker docs find`
 to route by subject before reading a full document; superseded subjects point
 to their current replacement. A subject is the stable identity across moves;
 prefer ordinary relative Markdown links.

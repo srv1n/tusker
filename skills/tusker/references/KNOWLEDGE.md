@@ -30,8 +30,12 @@ the code was checked against it. Acceptance records intent, not
 implementation proof. Product decisions live in `docs/system/decisions/`;
 work and lifecycle decisions stay with the tracker.
 
+Kinds: `doc`, `proposal`, `decision`, `evidence` (`question`, `verdict`,
+`date`, `raw`). With domains in `.tusker/docs.yaml`, files live at
+`docs/system/<domain>/<subject>.md`; `tusker check --only docs` enforces it.
+
 For a known document or packet reference, read its governing section directly.
-Otherwise use `tusker list docs --grep <query>` and the matching `read_when` section.
+Otherwise use `tusker docs find <query>` and the matching `read_when` section.
 Expand to `docs browse` or `docs backlinks` only if that leaves a specific gap;
 check targeted help when syntax is uncertain. A documented answer comes from a
 current doc read now, or is **not in canon**.

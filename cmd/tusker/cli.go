@@ -353,12 +353,15 @@ Examples:
 
 func printDocsHelp() {
 	fmt.Println(`Documentation graph commands:
-  tusker list docs --grep <query>
+  tusker docs find <query> [--domain <d>] [--topic <t>] [--kind doc|decision|proposal|evidence] [--status <s>|all] [--limit <n>] [--json]
+  tusker list docs --grep <query>       (same search as docs find)
+  tusker docs map [--dry-run] [--json]
   tusker list docs --dir [<managed-directory>] [--limit <n>] [--json]
   tusker show <subject-or-path> [--section <heading>] [--current] [--json]
   tusker show <subject-or-path> --backlinks [--limit <n>] [--json]
-  tusker check --only docs [<subject-or-path>] [--json]
+  tusker check --only docs [--staged] [--init-baseline|--update-baseline] [--strict] [--json]
   tusker check --only docs --since <ref> [--waive <subject>]... [--json]
+  tusker hooks install [--force]
   tusker new doc <subject> --read-when <line> --skip-when <line> [--kind doc|proposal|decision|spec] [--domain <name>] [--index] [--decides-for <subject>] [--supersedes <subject>]
   tusker new doc <subject> --read-when <line> --skip-when <line> [--kind doc|proposal|decision|spec] --print [--json]
   tusker check --fix
@@ -384,6 +387,34 @@ active work, duplicate subjects, target collisions, path escapes, and symlink
 escapes are refused with the exact conflicting paths before any damaging
 write. Generated map artifacts are left untouched; run tusker check --fix after
 review. --apply and --yes are not accepted aliases.
+
+docs find searches subject, title, keywords, read_when, question, verdict and
+body, weighted in that order. Superseded documents are hidden (a superseded hit
+resolves forward to its successor) unless --status names a status or all. Each
+hit prints subject, kind, status, path, read_when and the best matching line.
+
+docs map writes docs/system/INDEX.md: per domain, tables of decisions, docs and
+proposals with read_when, and a link to the domain's findings page (evidence is
+reached through findings). With a domain list configured it also writes
+docs/system/<domain>/INDEX.md listing every document grouped by topic. The
+overview diagram and graph.json regenerate only when the graph is well formed.
+
+.tusker/docs.yaml (optional; TUSKER_DOCS_CONFIG points at another file):
+  home: docs/system
+  domains: [<domain>, ...]       # enables the one-shape rules below
+  topics: [architecture, ...]    # closed list; defaults ship
+  allow_outside_home: [README.md, "**/README.md", ...]
+  raw_inline_limit_mb: 5
+  baseline: .tusker/docs-baseline.txt
+With the file present, Markdown outside docs/system fails unless allowed or
+baselined. With domains set, every document needs kind, subject (= file name;
+a domain's findings.md is <domain>-findings), domain (= its folder), 1-3
+topics, status, read_when, skip_when and keywords; decisions add decided_by and
+created; evidence (status final|superseded) adds question, verdict, date and
+raw, and final evidence must be named on its domain's findings.md. Raw data
+folders docs/system/<domain>/evidence/<subject>/ must be named by an evidence
+raw field and stay under the inline limit. Files in the baseline are counted,
+not failed; --update-baseline only shrinks it.
 
 Placement: current chapters live in docs/system (per domain under
 docs/system/domains/<domain>), change specifications in docs/system/proposals,

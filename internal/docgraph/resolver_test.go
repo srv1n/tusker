@@ -151,8 +151,10 @@ func TestRepositorySpecsAreDiscoverableFromCanonicalRoot(t *testing.T) {
 		{query: "tusker-trust-and-efficiency", path: ".tusker/specs/tusker-trust-and-efficiency.md"},
 	} {
 		result := Find(corpus, test.query)
-		if len(result.Matches) != 1 || result.Matches[0].Path != test.path || result.Matches[0].Subject != test.query {
-			t.Fatalf("Find(%q) = %#v, want one canonical match at %s", test.query, result, test.path)
+		// Full text also finds documents that mention the subject; the
+		// exact subject still ranks first.
+		if len(result.Matches) == 0 || result.Matches[0].Path != test.path || result.Matches[0].Subject != test.query {
+			t.Fatalf("Find(%q) = %#v, want the canonical match at %s first", test.query, result, test.path)
 		}
 		if result.Matches[0].ReadWhen == "" || result.Matches[0].SkipWhen == "" {
 			t.Fatalf("Find(%q) omitted routing metadata: %#v", test.query, result.Matches[0])

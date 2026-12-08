@@ -31,7 +31,7 @@ save `tusker show <ID> --why --json --output <new-path>` and report the file.
 
 Product knowledge lives under `docs/system/`; `.tusker/` holds tracker state
 and thin pointers only. For a stale or misplaced document, route by subject
-first (`tusker list docs --grep`), fix the owning document, and check:
+first (`tusker docs find`), fix the owning document, and check:
 
 ```sh
 tusker check --only docs --json

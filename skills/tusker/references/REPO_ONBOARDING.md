@@ -35,7 +35,7 @@ Current behavior goes in `docs/system/` (per domain under
 ```sh
 tusker new doc auth --kind proposal
 tusker new doc auth-scope --kind decision --decides-for auth
-tusker list docs --grep auth
+tusker docs find auth
 ```
 
 Cold-reader answers: document current behavior in `docs/system/` (new domain

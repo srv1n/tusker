@@ -22,7 +22,7 @@ Do not put task progress, proof logs, attempts, or generated output in canon.
 ## System documents
 
 `docs/system/` explains current product behavior. Use
-`tusker list docs --grep <query>` before you add a page. Update the existing subject
+`tusker docs find <query>` before you add a page. Update the existing subject
 when it already owns the answer.
 
 The managed document corpus has one placement rule. Current chapters live

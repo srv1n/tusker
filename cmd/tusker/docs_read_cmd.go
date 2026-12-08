@@ -306,7 +306,7 @@ func browseParseErrorForCommand(path string, err error) error {
 func docsDiscoveryError(err error) error {
 	var pathErr *docgraph.PathError
 	if errors.As(err, &pathErr) {
-		hint := "run `tusker list docs --grep <query>` to locate a managed document"
+		hint := "run `tusker docs find <query>` to locate a managed document"
 		if pathErr.Code == "DOC_HEADER_PARSE_ERROR" || pathErr.Code == "DOC_HEADER_MISSING" || pathErr.Code == "DOC_HEADER_TYPE_INVALID" {
 			hint = "run `tusker check --only docs " + pathErr.Path + "` to inspect the document header"
 		}

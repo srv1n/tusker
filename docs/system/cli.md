@@ -263,13 +263,30 @@ routine routing so unused profiles do not consume context.
 
 ## Documentation and skills
 
-- `tusker list docs --grep <query>` searches the managed corpus: current chapters
+- `tusker docs find <query>` searches the managed corpus: current chapters
   in `docs/system/`, change specifications in `docs/system/proposals/`, and
   product decisions in `docs/system/decisions/` (legacy `.tusker/specs/`
   paths still resolve during transition).
-- Search returns a bounded shortlist with `read_when` and `skip_when` guidance.
-  JSON also reports `total_matches` and `truncated`; open the returned subject
-  or stable path to read the full document.
+- Search is full text over subject, title, keywords, `read_when`, `question`,
+  `verdict` and body, weighted in that order. `--domain`, `--topic`, `--kind`
+  and `--status` (`all` includes superseded; the default hides them and resolves
+  a superseded hit forward) narrow it. Each hit prints subject, kind, status,
+  path, `read_when` and the best matching line; JSON also reports
+  `total_matches` and `truncated`. `tusker list docs --grep` is the same search.
+- `tusker docs map [--dry-run]` writes `docs/system/INDEX.md` (per domain:
+  decisions, docs and proposals with `read_when`, plus the findings page) and,
+  when `.tusker/docs.yaml` lists domains, `docs/system/<domain>/INDEX.md` with
+  every document grouped by topic.
+- `tusker check --only docs` is the docs lint. It exits nonzero on errors and
+  ends with one line such as `docs: 0 errors, 13 stale, 2 long`. With
+  `.tusker/docs.yaml` present, Markdown outside `docs/system` fails unless
+  allowed; with domains listed, each document needs the one-shape front matter
+  (kind `doc|decision|proposal|evidence`, subject = file name, domain = folder,
+  1-3 topics from the closed list, keywords) and final evidence must be named on
+  its domain's `findings.md`. Files in the baseline are counted, not failed;
+  `--init-baseline` creates it and `--update-baseline` only shrinks it.
+  `--staged` lints staged files only; `tusker hooks install` adds it as a
+  pre-commit hook that also regenerates the map.
 - `tusker new doc <subject> --read-when <line> --skip-when <line> --kind
   doc|proposal|decision` creates a document in the portable tree. Both triage
   lines are required: a `doc` without `--domain` defaults to the system
