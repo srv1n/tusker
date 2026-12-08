@@ -93,43 +93,53 @@ func thinDone(vault string, ids []string, actor string, opts thinDoneOptions) er
 	if err != nil || head == "" {
 		return tuskerError(errorInvalidTransition, "cannot resolve HEAD in "+repo)
 	}
+	// Each task prints its verdict first, then its notes, then the
+	// acceptance rows. A refused task is reported once, in the error, with
+	// one line per task and its reason.
 	var refused []string
 	for _, id := range ids {
-		result, criteria, err := thinDoneOne(vault, repo, head, id, actor, opts.Log)
+		result, criteria, notes, err := thinDoneOne(vault, repo, head, id, actor, opts.Log)
 		if err != nil {
-			result = "refused: " + err.Error()
 			refused = append(refused, id+": "+err.Error())
+			continue
 		}
-		fmt.Printf("%-12s %s\n", id, result)
+		fmt.Printf("%s %s\n", id, result)
+		for _, note := range notes {
+			fmt.Printf("note: %s: %s\n", id, note)
+		}
 		if criteria != "" {
 			fmt.Print(criteria)
 		}
 	}
 	if len(refused) > 0 {
-		return afterResultEmitted(tuskerError(errorInvalidArg, "not recorded:\n"+strings.Join(refused, "\n")))
+		message := refused[0]
+		if len(ids) > 1 {
+			message = fmt.Sprintf("%d of %d tasks not recorded:\n%s", len(refused), len(ids), strings.Join(refused, "\n"))
+		}
+		return afterResultEmitted(tuskerError(errorInvalidArg, message))
 	}
 	return nil
 }
 
-func thinDoneOne(vault, repo, head, id, actor, logPath string) (string, string, error) {
+func thinDoneOne(vault, repo, head, id, actor, logPath string) (string, string, []string, error) {
 	idx, err := loadV7Index(vault)
 	if err != nil {
-		return "", "", err
+		return "", "", nil, err
 	}
 	task, ok := idx.Tasks[id]
 	if !ok {
-		return "", "", fmt.Errorf("task not found")
+		return "", "", nil, fmt.Errorf("task not found")
 	}
 	switch status := thinStatus(task); status {
 	case "done":
-		return "already done", "", nil
+		return "already done", "", nil, nil
 	case "cancelled", "superseded":
-		return "", "", fmt.Errorf("task is %s", status)
+		return "", "", nil, fmt.Errorf("task is %s", status)
 	}
 	notes := thinBlockerNotes(idx, task, id)
 	if owned := normalizeList(task.Data["owned_paths"]); len(owned) > 0 {
 		if dirty := thinDirty(repo, vault, owned); dirty != "" {
-			notes = append(notes, "uncommitted files under owned paths (recorded at "+shortSHA(head)+" anyway):\n"+dirty)
+			notes = append(notes, "uncommitted under owned paths (recorded at "+shortSHA(head)+" anyway): "+thinDirtySummary(dirty))
 		}
 	}
 	report := "reported by " + actor + " at " + shortSHA(head)
@@ -162,10 +172,7 @@ func thinDoneOne(vault, repo, head, id, actor, logPath string) (string, string, 
 		return data, body, true, nil
 	})
 	if err != nil {
-		return "", "", err
-	}
-	for _, note := range notes {
-		fmt.Printf("note: %s: %s\n", id, note)
+		return "", "", nil, err
 	}
 	kind, result := "closed", fmt.Sprintf("done at %s", shortSHA(head))
 	if commands > 0 {
@@ -175,7 +182,7 @@ func thinDoneOne(vault, repo, head, id, actor, logPath string) (string, string, 
 		kind, result = "review_requested", "review: needs proof for "+strings.Join(unproven, "; ")
 	}
 	if err := emitV7Event(vault, id, "task", kind, actor, map[string]any{"commit": head}); err != nil {
-		return "", "", err
+		return "", "", nil, err
 	}
 	if affected, err := v7TaskIDsForTaskControl(vault, id); err == nil {
 		_, _ = reconcileV7ControlProjections(vault, affected, actor, "done:"+id)
@@ -187,7 +194,7 @@ func thinDoneOne(vault, repo, head, id, actor, logPath string) (string, string, 
 			return data, body, true, nil
 		})
 	}
-	return result, thinCriteriaBlock(task.Body, unproven), nil
+	return result, thinCriteriaBlock(task.Body, unproven), notes, nil
 }
 
 // thinUnproven names requirements that nothing proves: an acceptance ID no
@@ -350,8 +357,37 @@ func thinPathsOverlap(a, b []string) bool {
 }
 
 func shortSHA(sha string) string {
-	if len(sha) > 10 {
-		return sha[:10]
+	if len(sha) > 8 {
+		return sha[:8]
 	}
 	return sha
+}
+
+// shortRev shows a state revision as 8 hex characters.
+func shortRev(rev string) string {
+	return shortSHA(strings.TrimPrefix(rev, "sha256:"))
+}
+
+// thinDirtySummary turns `git status --porcelain` output into one line: the
+// file count and the first three paths.
+func thinDirtySummary(porcelain string) string {
+	lines := strings.Split(strings.TrimSpace(porcelain), "\n")
+	var names []string
+	for _, line := range lines {
+		if f := strings.Fields(line); len(f) > 1 {
+			names = append(names, f[len(f)-1])
+		}
+	}
+	if len(names) == 0 {
+		return strings.TrimSpace(porcelain)
+	}
+	shown := names
+	if len(shown) > 3 {
+		shown = shown[:3]
+	}
+	more := ""
+	if len(names) > 3 {
+		more = fmt.Sprintf(" +%d more", len(names)-3)
+	}
+	return fmt.Sprintf("%d file%s: %s%s", len(names), plural(len(names)), strings.Join(shown, ", "), more)
 }

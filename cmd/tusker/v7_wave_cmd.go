@@ -135,7 +135,7 @@ Membership is stored in frontmatter. Run `+"`tusker show %s`"+` for the boundary
 		return nil
 	}
 	if !args.Bool("quiet") {
-		fmt.Printf("Created wave %s with %d member%s.\n", id, len(members), plural(len(members)))
+		fmt.Printf("Created %s (%d member%s)\n", id, len(members), plural(len(members)))
 	}
 	return nil
 }

@@ -99,10 +99,13 @@ func TestThinLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatalf("done: %v\n%s", err, out)
 	}
-	for _, want := range []string{"THN-G-0001", "uncommitted files under owned paths", "review: needs proof for A2 (manual proof: owner opens the screen)"} {
+	for _, want := range []string{"THN-G-0001", "uncommitted under owned paths", "review: needs proof for A2 (manual proof: owner opens the screen)"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("done output missing %q:\n%s", want, out)
 		}
+	}
+	if !strings.HasPrefix(out, "THN-T-0002 review: needs proof") {
+		t.Fatalf("the verdict line comes first, notes after:\n%s", out)
 	}
 	if _, err := os.Stat(ran); !os.IsNotExist(err) {
 		t.Fatal("done reran a check")

@@ -654,7 +654,7 @@ func updateV7TaskCmd(args Args) error {
 	if args.Bool("json") {
 		emitJSON(map[string]any{"ok": true, "task": id, "state_rev": nextRev, "changes": changes})
 	} else if !args.Bool("quiet") {
-		fmt.Printf("Updated task %s (state_rev %s)\n", id, nextRev)
+		fmt.Printf("Updated %s rev %s\n", id, shortRev(nextRev))
 	}
 	return nil
 }

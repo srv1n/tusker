@@ -437,7 +437,7 @@ TBD.
 		return err
 	}
 	if !args.Bool("quiet") {
-		fmt.Printf("Created V7 epic %s at %s\n", acronym, path)
+		fmt.Printf("Created epic %s\n", acronym)
 	}
 	return emitV7Event(vaultPath, acronym, "epic", "created", "agent:"+defaultActorName(), nil)
 }
@@ -717,9 +717,8 @@ func newV7TaskWithActor(args Args, internal *v7InternalActor) error {
 	if bad := v7MalformedVerificationRows(body); len(bad) > 0 {
 		return tuskerError(errorInvalidArg, v7MalformedVerificationReason(bad))
 	}
-	for _, warning := range checkCommandWarnings(v7RepoRoot(vaultPath), body) {
-		fmt.Fprintf(os.Stderr, "%s warning: %s\n", id, warning)
-	}
+	commandWarnings := checkCommandWarnings(v7RepoRoot(vaultPath), body)
+	heldReason := ""
 
 	// --force-ready may bypass proof/dispatchability checks, never the strict
 	// governing-spec requirement for a demanding task. Report every applicable
@@ -736,7 +735,7 @@ func newV7TaskWithActor(args Args, internal *v7InternalActor) error {
 		// ready was only the default: keep the task and park it in backlog.
 		status, readiness = "backlog", "held"
 		data["status"], data["readiness"] = status, readiness
-		fmt.Fprintf(os.Stderr, "%s created in backlog: %s\n", id, strings.Join(uniqueStrings(readyBlockers), "; "))
+		heldReason = strings.Join(uniqueStrings(readyBlockers), "; ")
 		readyBlockers = nil
 	}
 	readyBlockers = uniqueStrings(readyBlockers)
@@ -771,7 +770,13 @@ func newV7TaskWithActor(args Args, internal *v7InternalActor) error {
 		return err
 	}
 	if !args.Bool("quiet") {
-		fmt.Printf("Created V7 task %s at %s\n", id, path)
+		fmt.Printf("Created %s (%s, %s)\n", id, epic, status)
+		for _, warning := range commandWarnings {
+			fmt.Fprintf(os.Stderr, "%s warning: %s\n", id, warning)
+		}
+		if heldReason != "" {
+			fmt.Fprintf(os.Stderr, "%s held in backlog: %s\n", id, heldReason)
+		}
 		warnV7UnsatisfiableVerificationRows(id, Note{AbsolutePath: path, RelativePath: filepath.ToSlash(filepath.Join("work", "tasks", id+".md")), Data: data, Body: body}, warningIndex)
 	}
 	return nil
@@ -1007,7 +1012,7 @@ func newV7Gate(args Args) error {
 		return err
 	}
 	if !args.Bool("quiet") {
-		fmt.Printf("Created gate %s at %s\n", id, path)
+		fmt.Printf("Created %s (blocks %s, open)\n", id, strings.Join(blocks, ", "))
 	}
 	if err := emitV7Event(vaultPath, id, "gate", "created", actor, map[string]any{"blocks": blocks}); err != nil {
 		return err
@@ -1141,7 +1146,7 @@ func newV7Decision(args Args) error {
 		return err
 	}
 	if !args.Bool("quiet") {
-		fmt.Printf("Created decision %s at %s\n", id, path)
+		fmt.Printf("Created %s (%s, %s)\n", id, epic, status)
 	}
 	return emitV7Event(vaultPath, id, "decision", "created", actor, nil)
 
