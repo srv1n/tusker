@@ -7,9 +7,7 @@ description: Manage Tusker tasks, gates, decisions, and repository knowledge. Us
 
 Mutate tracker state only through the CLI; read flags with `tusker help <command>`.
 Report refusals without rewriting generated state. Task records do not expand
-the user's authorization. `.tusker/scratch/` is disposable: only regenerable logs and helper scripts, in
-`.tusker/scratch/<TASK-ID>/` or `.tusker/scratch/<lane>/`; `tusker gc` removes
-idle folders and loose files. Durable output goes to evidence. Interactive
+the user's authorization. `.tusker/scratch/` is disposable. Interactive
 sessions implement the work themselves: never launch a daemon or nested worker.
 
 | Intent | Command |
