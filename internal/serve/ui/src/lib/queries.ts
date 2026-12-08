@@ -331,6 +331,10 @@ export const useNow = (projectId: string) =>
 export const useNowUnit = (projectId: string, unitId: string) =>
   useQuery({ queryKey: ["tasks", projectId, "now", unitId], queryFn: () => api.nowUnit(projectId, unitId), refetchInterval: useLiveRefetchInterval() });
 
+// Archived history is read-only and rarely read: fetch it only once a view asks.
+export const useArchived = (projectId: string, enabled = true) =>
+  useQuery({ enabled, queryKey: ["tasks", projectId, "archived"], queryFn: () => api.archived(projectId) });
+
 export const useWave = (projectId: string, waveId: string) =>
   useQuery({ queryKey: qk.wave(projectId, waveId), queryFn: () => api.wave(projectId, waveId), refetchInterval: useLiveRefetchInterval() });
 

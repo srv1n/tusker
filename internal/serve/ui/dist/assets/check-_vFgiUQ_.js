@@ -1,0 +1,1 @@
+import{Gt as e}from"./queries-CyQT0r2B.js";var t=e(`check`,[[`path`,{d:`M20 6 9 17l-5-5`,key:`1gmf2c`}]]);export{t};

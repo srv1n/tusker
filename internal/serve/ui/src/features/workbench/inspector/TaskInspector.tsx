@@ -13,6 +13,7 @@ import { AgentAccessApprovalList, HumanActionCard } from "@/features/human-actio
 import { AgentCoordinationSummary, taskRunBlocker, TaskContractDisclosure, TaskRouting, tierLabel } from "@/features/product/TaskScreens";
 import { isSafeHref } from "@/features/editor/sanitize";
 import { TaskStateBadge } from "@/components/ui/chips";
+import { ParkedReason, parkReasonOf } from "@/components/ui/lifecycle";
 import {
   acceptedDelivery,
   currentAttemptRecord,
@@ -269,6 +270,7 @@ function ReadyInspector({
             <span data-testid="inspector-stage"><TaskStateBadge state={state} /></span>
             <span data-testid="inspector-next-action" role="status" className="min-w-0 flex-1 whitespace-pre-wrap text-[12px] leading-5 text-muted">{state.reason}</span>
           </div>
+          <ParkedReason reason={parkReasonOf(task)} className="mt-1 block" />
           {state.next_action ? <p data-testid="inspector-state-next" className="mt-1 text-[12px] leading-5 text-ink-soft">Next: {state.next_action}</p> : null}
 
           <div className="mt-3 flex flex-wrap gap-2 empty:hidden">

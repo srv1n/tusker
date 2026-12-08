@@ -1,5 +1,8 @@
+import { useState } from "react";
 import { cardClass } from "@/components/ui/primitives";
 import { TaskStateBadge } from "@/components/ui/chips";
+import { FoldToggle } from "@/components/ui/lifecycle";
+import { relativeTime } from "@/lib/time";
 import type { RunSummary, TaskStateCode, WaveListItem } from "@/types/domain";
 
 /** Waves group by their server-computed state, most urgent first (task-states spec rule 5). */
@@ -31,16 +34,19 @@ export function WaveList({ waves, query, onOpenWave, loading, error }: {
   loading: boolean;
   error?: string;
 }) {
+  const [showDormant, setShowDormant] = useState(false);
   if (loading) return <p role="status" aria-label="Loading waves" className="text-[13px] text-muted">Loading waves…</p>;
   if (error) return <p role="alert" className="text-[13px] text-fail">Wave list unavailable. {error}</p>;
   const needle = query.trim().toLowerCase();
   const matches = waves.filter((wave) => `${wave.id} ${wave.title} ${wave.summary ?? ""}`.toLowerCase().includes(needle));
+  const dormantCount = matches.filter((wave) => wave.dormant).length;
+  const shown = showDormant ? matches : matches.filter((wave) => !wave.dormant);
   const groups = GROUP_ORDER.map((code) => {
-    const rows = matches.filter((wave) => wave.state.state === code).sort(code === "done" ? byLanded : byId);
+    const rows = shown.filter((wave) => wave.state.state === code).sort(code === "done" ? byLanded : byId);
     return { code, title: rows[0]?.state.label ?? code, rows };
   }).filter((group) => group.rows.length > 0);
   return <div className="space-y-5">
-    {groups.length === 0 ? <p className="text-[13px] text-muted">{waves.length ? "No waves match." : "No waves yet."}</p> : null}
+    {groups.length === 0 ? <p className="text-[13px] text-muted">{waves.length ? (dormantCount > 0 && matches.length === dormantCount ? "No active waves." : "No waves match.") : "No waves yet."}</p> : null}
     {groups.map((group) => <section key={group.code} aria-label={group.title}>
       <h2 className="mb-1.5 text-[12px] font-medium text-muted">{group.title} · {group.rows.length}</h2>
       <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{group.rows.map((wave) => {
@@ -49,6 +55,7 @@ export function WaveList({ waves, query, onOpenWave, loading, error }: {
           <button type="button" onClick={() => onOpenWave(wave.id)} aria-label={`Open wave ${wave.title}, ${wave.state.label}`} className={`${cardClass(true)} flex h-full w-full flex-col gap-2 p-4`}>
             <span className="flex w-full items-center gap-2">
               <span className="font-mono text-[11px] text-faint">{wave.id}</span>
+              {wave.lastTouched ? <span data-wave-touched className="text-[11px] text-faint" title={wave.lastTouched}>{relativeTime(wave.lastTouched)}</span> : null}
               <TaskStateBadge state={wave.state} className="ml-auto" />
             </span>
             <span className={`line-clamp-2 text-[14px] font-semibold leading-5 ${closed ? "text-muted" : "text-ink"}`}>{wave.title}</span>
@@ -62,5 +69,6 @@ export function WaveList({ waves, query, onOpenWave, loading, error }: {
         </li>;
       })}</ul>
     </section>)}
+    {dormantCount > 0 ? <FoldToggle open={showDormant} onToggle={() => setShowDormant(!showDormant)} data-wave-dormant-toggle="">{dormantCount} dormant</FoldToggle> : null}
   </div>;
 }

@@ -1003,6 +1003,27 @@ export interface WaveListItem {
   liveRun?: boolean;
   reviewWait?: boolean;
   recovery?: RecoveryDiagnosis;
+  /** Newest write to any member task (RFC3339). */
+  lastTouched?: string;
+  /** Unfinished and untouched for the dormant window; hidden by default. */
+  dormant?: boolean;
+}
+
+/** One archived task or wave from GET /api/archived (read-only history). */
+export interface ArchivedItem {
+  id: string;
+  kind: "task" | "wave";
+  title: string;
+  status: string;
+  epicId: string;
+  waveId: string;
+  closedAt: string;
+  path: string;
+}
+
+export interface ArchivedList {
+  count: number;
+  items: ArchivedItem[];
 }
 
 export interface ReviewBatch {
@@ -1120,6 +1141,11 @@ export interface TaskCapsule {
   latestAttemptOutcome?: RunOutcome;
   latestAttemptAt?: string | null;
   recovery?: RecoveryDiagnosis;
+  /** Server lifecycle tier: dormant tasks are hidden by default. */
+  lifecycle?: "active" | "dormant" | "closed";
+  lastTouched?: string;
+  /** Why a parked (idea) task waits. */
+  parkReason?: string;
 }
 
 export interface AcceptanceRow {

@@ -3,6 +3,7 @@ import { RotateCcw } from "lucide-react";
 import type { TaskCapsule } from "@/types/domain";
 import { cn } from "@/lib/cn";
 import { TaskStateBadge } from "@/components/ui/chips";
+import { ParkedReason, parkReasonOf } from "@/components/ui/lifecycle";
 import { availableTags, boardGroupFor, boardGroups, filterBoardTasks } from "./boardModel";
 
 const TASK_BATCH_SIZE = 50;
@@ -48,6 +49,7 @@ function TaskCard({ task, tagsByTaskId, tagsVisible, onSelectTask }: {
       </div>
       <div className="mt-1 text-[13px] font-medium leading-snug text-ink group-hover:text-accent">{task.title}</div>
       {task.state.reason ? <div className="mt-1 line-clamp-2 text-[11.5px] leading-4 text-muted">{task.state.reason}</div> : null}
+      <ParkedReason reason={parkReasonOf(task)} className="mt-1 line-clamp-2 block" />
       <TaskTags task={task} tagsByTaskId={tagsByTaskId} visible={tagsVisible} />
     </button>
   );
@@ -119,7 +121,7 @@ export function TaskBoard({
                   className="grid h-11 w-full grid-cols-[6.5rem_minmax(0,1fr)_auto] items-center gap-3 px-3 text-left hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40"
                 >
                   <span className="truncate font-mono text-[11px] text-faint">{task.id}</span>
-                  <span className="truncate text-[13px] text-ink">{task.title}</span>
+                  <span className="flex min-w-0 items-baseline gap-2"><span className="truncate text-[13px] text-ink">{task.title}</span><ParkedReason reason={parkReasonOf(task)} className="min-w-0 flex-1 truncate" /></span>
                   <TaskStateBadge state={task.state} />
                 </button>
               </li>

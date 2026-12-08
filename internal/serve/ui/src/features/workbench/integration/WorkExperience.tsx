@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams, useRouterState } from "@tanstack/react-ro
 import { MoreHorizontal } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { api } from "@/lib/api";
+import { ArchivedSection, FoldToggle } from "@/components/ui/lifecycle";
 import { useLiveRefetchInterval } from "@/lib/stream";
 import { qk, useProjects, useRun, useRuns, useTask, useTasks, useWaves, useWave, useWaveList, useWaveReview } from "@/lib/queries";
 import { WaveCallout, WaveMeta, WavePrimaryAction, WaveReviewDetail } from "@/features/workbench/integration/WaveAuthority";
@@ -126,18 +127,25 @@ export function WorkBoard() {
   const waves = useWaves(projectId);
   const [mode, setMode] = useState<"board" | "list">("board");
   const [selected, setSelected] = useState<string | null>(null);
+  const [showDormant, setShowDormant] = useState(false);
   const unassigned = new URLSearchParams(location.searchStr).get("scope") === "unassigned";
   const unassignedIds = useMemo(() => {
     const membered = new Set((waves.data ?? []).flatMap((wave) => [...wave.memberIds, ...wave.members.map((member) => member.id)]));
     return (tasks.data ?? []).filter((task) => !membered.has(task.id)).map((task) => task.id);
   }, [tasks.data, waves.data]);
+  const dormantCount = (tasks.data ?? []).filter((task) => task.lifecycle === "dormant").length;
+  const shownTasks = useMemo(() => showDormant ? tasks.data ?? [] : (tasks.data ?? []).filter((task) => task.lifecycle !== "dormant"), [tasks.data, showDormant]);
   const modeToggle = <div className="flex rounded-md border border-line bg-panel p-0.5" aria-label="Task view">{(["board", "list"] as const).map((value) => <button key={value} type="button" aria-pressed={mode === value} onClick={() => setMode(value)} className={segment(mode === value)}>{value === "board" ? "Board" : "List"}</button>)}</div>;
   const body = unassigned && waves.isPending
     ? <p role="status" className="p-5 text-[13px] text-muted">Loading wave membership…</p>
     : unassigned && waves.error
       ? <p role="alert" className="p-5 text-[13px] text-fail">Unassigned tasks are unavailable until wave membership can be loaded.</p>
-      : <TaskBoard tasks={tasks.data ?? []} mode={mode} onModeChange={setMode} onSelectTask={setSelected} taskIds={unassigned ? unassignedIds : undefined} selectedTags={[]} onSelectedTagsChange={() => {}} tagsAvailable={false} />;
-  return <Shell left={<WorkTitle projectId={projectId} current="board" />} right={modeToggle}>{body}<InspectorHost selected={selected} onClose={() => setSelected(null)} /></Shell>;
+      : <TaskBoard tasks={shownTasks} mode={mode} onModeChange={setMode} onSelectTask={setSelected} taskIds={unassigned ? unassignedIds : undefined} selectedTags={[]} onSelectedTagsChange={() => {}} tagsAvailable={false} />;
+  const folds = <div className="flex flex-none flex-wrap items-start gap-x-5 gap-y-1 border-b border-line px-4 py-2 empty:hidden">
+    {dormantCount > 0 ? <FoldToggle open={showDormant} onToggle={() => setShowDormant(!showDormant)} data-tasks-dormant-toggle="">{dormantCount} dormant</FoldToggle> : null}
+    <ArchivedSection projectId={projectId} />
+  </div>;
+  return <Shell left={<WorkTitle projectId={projectId} current="board" />} right={modeToggle}>{folds}{body}<InspectorHost selected={selected} onClose={() => setSelected(null)} /></Shell>;
 }
 
 function combineMemberDetails(queries: UseQueryResult<TaskDetail>[]) {

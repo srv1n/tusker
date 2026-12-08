@@ -21,6 +21,10 @@ export interface NowTask {
   closedBy?: string;
   /** Column in the open-task graph; -1 for closed tasks. */
   layer: number;
+  /** Open, untouched for the dormant window; views hide it behind one "N dormant" toggle. */
+  dormant?: boolean;
+  /** Why a parked task waits. */
+  parkReason?: string;
 }
 
 export interface NowNeeds {
@@ -51,7 +55,12 @@ export interface NowUnit {
   next: NowTask | null;
   needs: NowNeeds;
   lastActivity?: string;
+  lastTouched?: string;
   active: boolean;
+  /** Dormant open member tasks; still counted in `total`. */
+  dormant: number;
+  /** Archived tasks of an epic; archived done ones are already in `done` and `total`. */
+  archived: number;
 }
 
 export interface NowUnitDetail extends NowUnit {
@@ -63,4 +72,8 @@ export interface NowView {
   at: string;
   units: NowUnit[];
   inactive: NowUnit[];
+  /** Dormant epics/waves, removed from `inactive`. */
+  dormant: NowUnit[];
+  dormantDays: number;
+  dormantTasks: number;
 }

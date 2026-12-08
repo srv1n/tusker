@@ -11,6 +11,7 @@ import { api } from "@/lib/api";
 import { useDiscardTask, useRecovery, useReviewBatch, useRun, useTask, useTaskCreate, useTaskEdit, useTaskRoute, useTaskStart, useTasks, useWaveList } from "@/lib/queries";
 import { isTaskConflict, NEW_TASK_BODY, taskDraft, taskEditPatch, type TaskDraft } from "@/features/product/taskAuthoring";
 import { TaskStateBadge } from "@/components/ui/chips";
+import { ParkedReason, parkReasonOf } from "@/components/ui/lifecycle";
 import { boardGroups } from "@/features/workbench/board/boardModel";
 import { Markdown } from "@/features/docs/Markdown";
 import { AgentAccessApprovalList, HumanActionCard } from "@/features/human-action/HumanActionCard";
@@ -342,6 +343,7 @@ function TaskLink({ projectId, task }: { projectId: string; task: TaskCapsule })
       <div className="text-[13.5px] font-semibold leading-snug text-ink group-hover:text-accent transition-colors">
         {task.title}
       </div>
+      <ParkedReason reason={parkReasonOf(task)} className="mt-1 block" />
       <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px]">
         {task.epicId && (
           <span className="rounded bg-panel px-1.5 py-0.5 font-mono text-[10px] text-muted">
@@ -554,7 +556,7 @@ export function TaskDetail() {
             intro={detail.intent || "Task contract and objective proof."}
 			actions={<div className="flex flex-wrap items-center justify-end gap-2"><TaskStateBadge state={detail.state} />{outcomeUnknown ? <ProductButton tone="primary" disabled={busy} onClick={() => recovery.mutate("recover_unknown")} aria-label={`${RECOVERY_ACTION_LABEL} ${detail.id}`}><Play size={13} />{recovery.isPending ? "Verifying…" : RECOVERY_ACTION_LABEL}</ProductButton> : runnable && <ProductButton tone="primary" disabled={busy} onClick={() => taskStart.mutate()} aria-label={`Run task ${detail.id}`}><Play size={13} />{directiveQueued ? "Queued" : taskStart.isPending ? "Queuing…" : "Run task"}</ProductButton>}</div>}
           >
-			<div className="mb-6 rounded-lg border border-line bg-panel px-4 py-3" aria-live="polite">{detail.state.reason ? <p data-testid="task-state-reason" className="whitespace-pre-wrap text-[13px] text-ink">{detail.state.reason}</p> : null}{detail.state.next_action ? <p className="mt-1 text-[12px] text-ink-soft">Next: {detail.state.next_action}</p> : null}<p className="mt-2 text-[12px] text-muted">{outcomeUnknown ? RECOVERY_EXPLANATION : "Run queues this task. A paused wave stays paused."}</p>{!outcomeUnknown && startable && runBlocker && <p role="status" className="mt-2 text-[12px] text-warn">{runBlocker}</p>}<ActionResultLine className="mt-2" pending={outcomeUnknown ? recovery.isPending : taskStart.isPending} error={outcomeUnknown ? recovery.error : taskStart.error} result={outcomeUnknown ? recovery.data : taskStart.data} />{detail.runDirective && <p className="mt-2 text-[11px] leading-4 text-muted">{detail.runDirective.state === "queued" && `Queued by ${detail.runDirective.actor} · expires ${detail.runDirective.expiresAt}`}{detail.runDirective.state === "lapsed" && (detail.runDirective.reason ?? "The queued run lapsed before dispatch.")}{detail.runDirective.state === "consumed" && `Claimed by ${detail.runDirective.actor}.`}</p>}</div>
+			<div className="mb-6 rounded-lg border border-line bg-panel px-4 py-3" aria-live="polite">{parkReasonOf(detail) ? <p data-testid="task-park-reason" className="mb-2 text-[13px] font-medium text-ink">Parked: {parkReasonOf(detail)}</p> : null}{detail.state.reason ? <p data-testid="task-state-reason" className="whitespace-pre-wrap text-[13px] text-ink">{detail.state.reason}</p> : null}{detail.state.next_action ? <p className="mt-1 text-[12px] text-ink-soft">Next: {detail.state.next_action}</p> : null}<p className="mt-2 text-[12px] text-muted">{outcomeUnknown ? RECOVERY_EXPLANATION : "Run queues this task. A paused wave stays paused."}</p>{!outcomeUnknown && startable && runBlocker && <p role="status" className="mt-2 text-[12px] text-warn">{runBlocker}</p>}<ActionResultLine className="mt-2" pending={outcomeUnknown ? recovery.isPending : taskStart.isPending} error={outcomeUnknown ? recovery.error : taskStart.error} result={outcomeUnknown ? recovery.data : taskStart.data} />{detail.runDirective && <p className="mt-2 text-[11px] leading-4 text-muted">{detail.runDirective.state === "queued" && `Queued by ${detail.runDirective.actor} · expires ${detail.runDirective.expiresAt}`}{detail.runDirective.state === "lapsed" && (detail.runDirective.reason ?? "The queued run lapsed before dispatch.")}{detail.runDirective.state === "consumed" && `Claimed by ${detail.runDirective.actor}.`}</p>}</div>
             <TaskContractDisclosure body={detail.body} projectId={projectId} open />
             <TaskContractEditor key={detail.id} detail={detail} projectId={projectId} />
             <TaskRouting detail={detail} run={run.data} projectId={projectId} />

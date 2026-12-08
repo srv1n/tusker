@@ -17,6 +17,7 @@ import type {
 import type { TaskCreateBody, TaskEditBody } from "@/features/product/taskAuthoring";
 import type { NowUnitDetail, NowView } from "@/features/now/types";
 import type {
+  ArchivedList,
   WorkMeasurementSummary,
   DaemonStatus,
   ActionResult,
@@ -463,6 +464,10 @@ export const api = {
 
   nowUnit: (projectId: string, unitId: string): Promise<NowUnitDetail> =>
     real(withProject(`/now/${encodeURIComponent(unitId)}`, projectId)),
+
+  // GET /api/archived?project=
+  archived: (projectId: string): Promise<ArchivedList> =>
+    real(withProject("/archived", projectId)),
 
   // GET /api/epics?project=
   epics: (projectId?: string): Promise<EpicSummary[]> =>

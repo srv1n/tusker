@@ -4,6 +4,7 @@ import { ArrowLeft, ChevronDown, ChevronRight, Circle, CircleCheck, CirclePlay, 
 import { useNow, useNowUnit } from "@/lib/queries";
 import { relativeTime } from "@/lib/time";
 import { cn } from "@/lib/cn";
+import { ArchivedSection, FoldToggle, ParkedReason } from "@/components/ui/lifecycle";
 import { ProductEmpty, ProductLoading, ProductUnavailable } from "@/features/product/shared";
 import { GRAPH_MAX_OPEN, NODE_H, NODE_W, graphReadable, isOpen, layoutGraph, shortIds } from "./nowGraph";
 import type { NowNeeds, NowState, NowTask, NowUnit, NowUnitDetail } from "./types";
@@ -106,6 +107,8 @@ function ProgressBar({ unit }: { unit: NowUnit }) {
         <span className="font-semibold">{unit.done}</span>
         <span className="text-faint"> / {unit.total}</span>
         {unit.review > 0 && <span className="ml-2 text-warn">+{unit.review} review</span>}
+        {unit.dormant > 0 && <span data-now-unit-dormant className="ml-2 text-[11.5px] text-faint">· {unit.dormant} dormant</span>}
+        {unit.archived > 0 && <span data-now-unit-archived className="ml-2 text-[11.5px] text-faint">{unit.archived} archived</span>}
       </div>
     </div>
   );
@@ -229,16 +232,15 @@ function UnitCard({ projectId, unit }: { projectId: string; unit: NowUnit }) {
   );
 }
 
-function InactiveList({ projectId, units }: { projectId: string; units: NowUnit[] }) {
+/** A folded list of units behind one link: inactive and dormant share the card style. */
+function UnitFold({ projectId, units, testAttr, children }: { projectId: string; units: NowUnit[]; testAttr: "data-now-inactive" | "data-now-dormant"; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   if (units.length === 0) return null;
   return (
     <section className="mt-6">
-      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} data-now-inactive className="flex items-center gap-1.5 text-[12.5px] text-muted hover:text-ink">
-        {open ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronRight size={14} aria-hidden="true" />}
-        {units.length} inactive
-        <span className="text-faint">(landed, idle for 3+ days, or backlog only)</span>
-      </button>
+      <FoldToggle open={open} onToggle={() => setOpen(!open)} {...{ [testAttr]: "" }}>
+        {children}
+      </FoldToggle>
       {open && (
         <ul className="mt-2 divide-y divide-line-soft rounded-lg border border-line bg-raised">
           {units.map((unit) => (
@@ -254,6 +256,26 @@ function InactiveList({ projectId, units }: { projectId: string; units: NowUnit[
         </ul>
       )}
     </section>
+  );
+}
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+function InactiveList({ projectId, units }: { projectId: string; units: NowUnit[] }) {
+  return (
+    <UnitFold projectId={projectId} units={units} testAttr="data-now-inactive">
+      {units.length} inactive
+      <span className="text-faint">(landed, idle for 3+ days, or backlog only)</span>
+    </UnitFold>
+  );
+}
+
+function DormantList({ projectId, units, days, tasks }: { projectId: string; units: NowUnit[]; days: number; tasks: number }) {
+  return (
+    <UnitFold projectId={projectId} units={units} testAttr="data-now-dormant">
+      {plural(units.length, "dormant unit")} · {plural(tasks, "dormant task")}
+      <span className="text-faint">(untouched for {days > 0 ? days : 14}+ days)</span>
+    </UnitFold>
   );
 }
 
@@ -291,6 +313,7 @@ export function Now() {
               </div>
             )}
             <InactiveList projectId={projectId} units={view.inactive} />
+            <DormantList projectId={projectId} units={view.dormant ?? []} days={view.dormantDays} tasks={view.dormantTasks} />
           </>
         )}
       </div>
@@ -337,6 +360,8 @@ function TaskRow({ projectId, task }: { projectId: string; task: NowTask }) {
           <span className="text-[12px] text-warn">gate {task.gates?.join(", ")}</span>
         ) : task.state === "done" || task.state === "cancelled" ? (
           <span className="text-[11.5px] text-faint">{ago(task.closedAt)}</span>
+        ) : task.parkReason ? (
+          <ParkedReason reason={task.parkReason} />
         ) : null}
       </span>
     </li>
@@ -418,10 +443,13 @@ export function NowUnitPage() {
   const { projectId, unitId } = useParams({ strict: false }) as { projectId: string; unitId: string };
   const unitQ = useNowUnit(projectId, unitId);
   const [showClosed, setShowClosed] = useState(false);
+  const [showDormant, setShowDormant] = useState(false);
   useTick();
   const unit: NowUnitDetail | undefined = unitQ.data;
-  const open = unit?.tasks.filter(isOpen) ?? [];
-  const closed = unit?.tasks.filter((task) => !isOpen(task)) ?? [];
+  const dormantCount = unit?.tasks.filter((task) => isOpen(task) && task.dormant).length ?? 0;
+  const tasks = unit ? (showDormant ? unit.tasks : unit.tasks.filter((task) => !task.dormant || !isOpen(task))) : [];
+  const open = tasks.filter(isOpen);
+  const closed = tasks.filter((task) => !isOpen(task));
   const done = closed.filter((task) => task.state === "done").length;
   const cancelled = closed.length - done;
   return (
@@ -451,17 +479,22 @@ export function NowUnitPage() {
             </header>
             {open.length > GRAPH_MAX_OPEN ? (
               <p className="mb-3 text-[11.5px] text-faint">{open.length} open tasks: too many for a readable graph, so only the list is shown.</p>
-            ) : graphReadable(unit.tasks) ? (
-              <DependencyGraph projectId={projectId} tasks={unit.tasks} />
+            ) : graphReadable(tasks) ? (
+              <DependencyGraph projectId={projectId} tasks={tasks} />
             ) : null}
             {open.length === 0 ? (
-              <ProductEmpty title="Nothing open" detail="Every task here is done or cancelled." />
+              <ProductEmpty title="Nothing open" detail={dormantCount > 0 ? `Nothing active here; ${dormantCount} dormant ${dormantCount === 1 ? "task is" : "tasks are"} hidden.` : "Every task here is done or cancelled."} />
             ) : (
               <ul data-now-list className="overflow-hidden rounded-lg border border-line bg-raised">
                 {open.map((task) => (
                   <TaskRow key={task.id} projectId={projectId} task={task} />
                 ))}
               </ul>
+            )}
+            {dormantCount > 0 && (
+              <section className="mt-3">
+                <FoldToggle open={showDormant} onToggle={() => setShowDormant(!showDormant)} data-now-dormant-toggle="">{dormantCount} dormant</FoldToggle>
+              </section>
             )}
             {closed.length > 0 && (
               <section className="mt-3">
@@ -478,6 +511,7 @@ export function NowUnitPage() {
                 )}
               </section>
             )}
+            {unit.archived > 0 && <ArchivedSection projectId={projectId} epicId={unit.id} count={unit.archived} className="mt-3" />}
           </>
         )}
       </div>
