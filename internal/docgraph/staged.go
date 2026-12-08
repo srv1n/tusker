@@ -97,7 +97,7 @@ func LintStaged(repoRoot string) (LintReport, error) {
 			return LintReport{}, err
 		}
 		for _, issue := range stale {
-			issue.Message = "the staged docs map does not match the staged docs; run `tusker docs map` and stage the map files"
+			issue.Message = "the staged docs map does not match the staged docs; run `tusker docs map --staged`"
 			errs = append(errs, issue)
 		}
 	}
@@ -208,4 +208,115 @@ func stagedDocsChanged(repoRoot string) (bool, error) {
 		}
 	}
 	return false, nil
+}
+
+// StagedMapResult reports what WriteStagedDocsMap changed.
+type StagedMapResult struct {
+	// Staged lists map files written into the index (or removed from it).
+	Staged []string `json:"staged"`
+	// Removed lists generated domain indexes deleted from the index.
+	Removed []string `json:"removed"`
+	// WorkingTree lists the staged paths whose working-tree copy was
+	// updated too; the others had unstaged edits and were left alone.
+	WorkingTree []string `json:"working_tree"`
+}
+
+// WriteStagedDocsMap renders the docs maps from the staged snapshot and
+// writes them straight into the index, so unstaged doc edits in the working
+// tree (another lane's, on a shared checkout) never leak into a commit's map.
+// A working-tree copy is updated only when it still equals the old staged
+// content. The overview diagram and graph.json are left to `tusker docs map`.
+func WriteStagedDocsMap(repoRoot string) (StagedMapResult, error) {
+	result := StagedMapResult{Staged: []string{}, Removed: []string{}, WorkingTree: []string{}}
+	root, err := filepath.Abs(repoRoot)
+	if err != nil {
+		return result, err
+	}
+	tmp, err := os.MkdirTemp("", "tusker-docs-staged-map-")
+	if err != nil {
+		return result, err
+	}
+	defer os.RemoveAll(tmp)
+	stagedDir := filepath.Join(tmp, "staged")
+	if _, _, err := materializeSnapshot(root, stagedDir, ""); err != nil {
+		return result, err
+	}
+	maps, err := MapFiles(stagedDir)
+	if err != nil {
+		return result, err
+	}
+	stale, err := staleDomainMaps(stagedDir, maps)
+	if err != nil {
+		return result, err
+	}
+	for _, rel := range sortedKeys(maps) {
+		old, inIndex, err := readSnapshotFile(stagedDir, rel)
+		if err != nil {
+			return result, err
+		}
+		if inIndex && old == maps[rel] {
+			continue
+		}
+		sha, err := gitIn(root, nil, maps[rel], "hash-object", "-w", "--stdin")
+		if err != nil {
+			return result, err
+		}
+		if _, err := gitIn(root, nil, "", "update-index", "--add", "--cacheinfo", "100644,"+strings.TrimSpace(sha)+","+rel); err != nil {
+			return result, err
+		}
+		result.Staged = append(result.Staged, rel)
+		if updated, err := syncWorkingCopy(root, rel, old, inIndex, maps[rel], true); err != nil {
+			return result, err
+		} else if updated {
+			result.WorkingTree = append(result.WorkingTree, rel)
+		}
+	}
+	for _, rel := range stale {
+		old, _, err := readSnapshotFile(stagedDir, rel)
+		if err != nil {
+			return result, err
+		}
+		if _, err := gitIn(root, nil, "", "update-index", "--force-remove", "--", rel); err != nil {
+			return result, err
+		}
+		result.Removed = append(result.Removed, rel)
+		if updated, err := syncWorkingCopy(root, rel, old, true, "", false); err != nil {
+			return result, err
+		} else if updated {
+			result.WorkingTree = append(result.WorkingTree, rel)
+		}
+	}
+	return result, nil
+}
+
+func readSnapshotFile(dir, rel string) (string, bool, error) {
+	data, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(rel)))
+	if os.IsNotExist(err) {
+		return "", false, nil
+	}
+	return string(data), err == nil, err
+}
+
+// syncWorkingCopy writes (or, keep false, deletes) the working-tree file only
+// when it holds exactly the old staged content, or is absent along with it.
+func syncWorkingCopy(root, rel, old string, oldExists bool, content string, keep bool) (bool, error) {
+	target := filepath.Join(root, filepath.FromSlash(rel))
+	current, err := os.ReadFile(target)
+	switch {
+	case os.IsNotExist(err):
+		if oldExists || !keep {
+			return false, nil
+		}
+	case err != nil:
+		return false, err
+	case !oldExists || string(current) != old:
+		return false, nil
+	}
+	if !keep {
+		return true, os.Remove(target)
+	}
+	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+		return false, err
+	}
+	return true, os.WriteFile(target, []byte(content), 0o644)
 }

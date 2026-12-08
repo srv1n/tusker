@@ -12,7 +12,7 @@ import (
 const docsHookMarker = "# tusker:docs-pre-commit"
 
 // docsPreCommitHook lints the staged snapshot, docs map included. It never
-// stages anything: a stale map fails the commit and names `tusker docs map`.
+// stages anything: a stale map fails the commit and names `tusker docs map --staged`.
 const docsPreCommitHook = `#!/bin/sh
 ` + docsHookMarker + ` (written by tusker hooks install; rerun it to refresh)
 command -v tusker >/dev/null 2>&1 || { echo "pre-commit: tusker is not on PATH" >&2; exit 1; }

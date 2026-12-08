@@ -353,9 +353,11 @@ Examples:
 
 func printDocsHelp() {
 	fmt.Println(`Documentation graph commands:
-  tusker docs find <query> [--domain <d>] [--topic <t>] [--kind doc|decision|proposal|evidence] [--status <s>|all] [--limit <n>] [--json]
+  tusker docs find <query> [--domain <d>] [--topic <t>] [--kind doc|decision|proposal|evidence] [--status <s>|all] [--limit <n>] [--tree] [--json]
   tusker list docs --grep <query>       (same search as docs find)
+  tusker docs tree [--domain <d> [--topic <t>]] [--json]
   tusker docs map [--dry-run] [--json]
+  tusker docs map --staged [--json]
   tusker list docs --dir [<managed-directory>] [--limit <n>] [--json]
   tusker show <subject-or-path> [--section <heading>] [--current] [--json]
   tusker show <subject-or-path> --backlinks [--limit <n>] [--json]
@@ -392,6 +394,17 @@ docs find searches subject, title, keywords, read_when, question, verdict and
 body, weighted in that order. Superseded documents are hidden (a superseded hit
 resolves forward to its successor) unless --status names a status or all. Each
 hit prints subject, kind, status, path, read_when and the best matching line.
+When the result is weak (no hit, only some terms found, or the best hit
+scores under 5 per term: on average no term hit a subject, title or keyword), the
+docs tree follows under "No strong match. Docs are organised as:"; --tree
+always prints it. --json carries it in "tree" and the verdict in "weak".
+
+docs tree prints one line per domain: doc count and the covers line from
+.tusker/docs.yaml (or its busiest topics). --domain <d> expands one domain:
+its findings page, subfolders, and live docs by first topic with a one-line
+summary (front matter summary, else title, else read_when), at most 10 per
+topic unless --topic names one; evidence, superseded docs and implemented
+proposals are counted, not listed.
 
 docs map writes docs/system/INDEX.md: per domain, tables of decisions, docs and
 proposals with read_when, and a link to the domain's findings page (evidence is
@@ -399,10 +412,17 @@ reached through findings). With a domain list configured it also writes
 docs/system/<domain>/INDEX.md listing every document grouped by topic, and
 deletes generated domain indexes it no longer writes. The
 overview diagram and graph.json regenerate only when the graph is well formed.
+--staged renders the maps from the staged docs and writes them straight into
+the index (the pre-commit hook compares against exactly that), so unstaged doc
+edits from another lane never fail the commit. A working-tree map is updated
+only when it equals the old staged copy; graph.json and the overview are left
+to a plain docs map.
 
 .tusker/docs.yaml (optional):
   home: docs/system
-  domains: [<domain>, ...]       # enables the one-shape rules below
+  domains: [<domain>, ...]       # enables the one-shape rules below; or a map
+                                 # per domain: - name: <domain>
+                                 #               covers: "<what it covers. Not: ...>"
   topics: [architecture, ...]    # closed list; defaults ship
   allow_outside_home: [README.md, "**/README.md", ...]
   raw_inline_limit_mb: 5

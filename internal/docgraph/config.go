@@ -34,14 +34,17 @@ var DefaultAllowOutsideHome = []string{
 type Config struct {
 	// Present is true when a config file was found; outside-home lint and
 	// the baseline apply only then.
-	Present          bool     `json:"present"`
-	Path             string   `json:"path,omitempty"`
-	Home             string   `json:"home"`
-	Domains          []string `json:"domains"`
-	Topics           []string `json:"topics"`
-	AllowOutsideHome []string `json:"allow_outside_home"`
-	RawInlineLimitMB int      `json:"raw_inline_limit_mb"`
-	Baseline         string   `json:"baseline"`
+	Present bool     `json:"present"`
+	Path    string   `json:"path,omitempty"`
+	Home    string   `json:"home"`
+	Domains []string `json:"domains"`
+	// Covers holds each domain's one-line scope: what it covers and what it
+	// does not. Domains declared in the plain list form have none.
+	Covers           map[string]string `json:"covers,omitempty"`
+	Topics           []string          `json:"topics"`
+	AllowOutsideHome []string          `json:"allow_outside_home"`
+	RawInlineLimitMB int               `json:"raw_inline_limit_mb"`
+	Baseline         string            `json:"baseline"`
 }
 
 // Shaped reports whether the one-shape rules (domain, topics, the per-kind
@@ -61,12 +64,12 @@ func LoadConfig(repoRoot string) (Config, error) {
 		return cfg, err
 	}
 	var raw struct {
-		Home             string   `yaml:"home"`
-		Domains          []string `yaml:"domains"`
-		Topics           []string `yaml:"topics"`
-		AllowOutsideHome []string `yaml:"allow_outside_home"`
-		RawInlineLimitMB *int     `yaml:"raw_inline_limit_mb"`
-		Baseline         string   `yaml:"baseline"`
+		Home             string        `yaml:"home"`
+		Domains          []domainEntry `yaml:"domains"`
+		Topics           []string      `yaml:"topics"`
+		AllowOutsideHome []string      `yaml:"allow_outside_home"`
+		RawInlineLimitMB *int          `yaml:"raw_inline_limit_mb"`
+		Baseline         string        `yaml:"baseline"`
 	}
 	if err := yaml.Unmarshal(data, &raw); err != nil {
 		return cfg, fmt.Errorf("%s: %w", path, err)
@@ -75,10 +78,20 @@ func LoadConfig(repoRoot string) (Config, error) {
 	if home := strings.Trim(filepath.ToSlash(strings.TrimSpace(raw.Home)), "/"); home != "" && home != DocsSystemRoot {
 		return cfg, fmt.Errorf("%s: home %q is not supported; the managed home is %s", path, raw.Home, DocsSystemRoot)
 	}
-	cfg.Domains = cleanList(raw.Domains)
-	for _, domain := range cfg.Domains {
+	for _, entry := range raw.Domains {
+		domain := strings.TrimSpace(entry.Name)
+		if domain == "" {
+			continue
+		}
 		if !domainSlug.MatchString(domain) {
 			return cfg, fmt.Errorf("%s: domain %q must be a lowercase slug (it names a folder)", path, domain)
+		}
+		cfg.Domains = append(cfg.Domains, domain)
+		if covers := strings.Join(strings.Fields(entry.Covers), " "); covers != "" {
+			if cfg.Covers == nil {
+				cfg.Covers = map[string]string{}
+			}
+			cfg.Covers[domain] = covers
 		}
 	}
 	if topics := cleanList(raw.Topics); len(topics) > 0 {
@@ -98,6 +111,42 @@ func LoadConfig(repoRoot string) (Config, error) {
 		cfg.Baseline = clean
 	}
 	return cfg, nil
+}
+
+// domainEntry is one item of the domains list: a plain slug, or a map with
+// name and covers (one line: what the domain covers and what it does not).
+type domainEntry struct {
+	Name   string
+	Covers string
+}
+
+func (e *domainEntry) UnmarshalYAML(node *yaml.Node) error {
+	if node.Kind == yaml.ScalarNode {
+		return node.Decode(&e.Name)
+	}
+	if node.Kind != yaml.MappingNode {
+		return fmt.Errorf("line %d: a domain is a slug or a map with name and covers", node.Line)
+	}
+	for i := 0; i+1 < len(node.Content); i += 2 {
+		key, value := node.Content[i].Value, node.Content[i+1]
+		var target *string
+		switch key {
+		case "name":
+			target = &e.Name
+		case "covers":
+			target = &e.Covers
+		default:
+			return fmt.Errorf("line %d: unknown domain field %q (want name, covers)", node.Content[i].Line, key)
+		}
+		if value.Kind != yaml.ScalarNode {
+			return fmt.Errorf("line %d: domain %s must be a string", value.Line, key)
+		}
+		*target = value.Value
+	}
+	if strings.TrimSpace(e.Name) == "" {
+		return fmt.Errorf("line %d: a domain map needs a name", node.Line)
+	}
+	return nil
 }
 
 func cleanList(values []string) []string {

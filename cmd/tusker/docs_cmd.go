@@ -24,6 +24,7 @@ func docsCmd(subcommand string, args Args) error {
 		"find":      docsFindCmd,
 		"new":       docsNewCmd,
 		"map":       docsMapCmd,
+		"tree":      docsTreeCmd,
 		"status":    docsStatusCmd,
 		"verify":    docsVerifyCmd,
 		"adopt":     docsAdoptCmd,
@@ -345,11 +346,91 @@ func docsFindCmd(args Args) error {
 		return err
 	}
 	result := docgraph.Find(corpus, query, options)
+	weak := docsFindWeak(result)
+	var tree *docgraph.DocsTree
+	if weak || args.Bool("tree") {
+		cfg, err := docgraph.LoadConfig(v7RepoRoot(vaultPath))
+		if err != nil {
+			return tuskerError(errorConfigInvalid, err.Error())
+		}
+		built := docgraph.BuildTree(corpus, cfg)
+		tree = &built
+	}
 	if args.Bool("json") {
-		emitJSON(result)
+		emitJSON(struct {
+			docgraph.FindResult
+			Weak bool               `json:"weak"`
+			Tree *docgraph.DocsTree `json:"tree,omitempty"`
+		}{result, weak, tree})
 		return nil
 	}
 	fmt.Print(renderDocsFind(result))
+	if tree != nil {
+		if weak {
+			fmt.Print("\nNo strong match. Docs are organised as:\n")
+		} else {
+			fmt.Print("\nDocs are organised as:\n")
+		}
+		fmt.Print(tree.Render())
+	}
+	return nil
+}
+
+// docsFindWeakScore is the per-term score below which the best hit is weak:
+// under it, the average term reached no keyword, title or subject (read_when,
+// question, verdict or body only). Chosen on rzn (1,063 docs): on-topic
+// queries score 5 to 10 per term ("flaky tests" 5, "backup restore" 8);
+// misses score 1 to 4.5 ("kubernetes" 1, "disk space" 4 on the wrong doc,
+// "prompt injection" 4 on a credential-injection survey).
+const docsFindWeakScore = 5
+
+// docsFindWeak reports a miss worth showing the tree for: nothing matched,
+// only some terms matched anywhere, or the best hit is a body scrape.
+func docsFindWeak(result docgraph.FindResult) bool {
+	if len(result.Matches) == 0 || result.AnyTerm {
+		return true
+	}
+	terms := len(strings.Fields(result.Query))
+	if terms == 0 {
+		terms = 1
+	}
+	return result.Matches[0].Score < docsFindWeakScore*terms
+}
+
+func docsTreeCmd(args Args) error {
+	vaultPath, err := resolveVaultPath(args, false)
+	if err != nil {
+		return err
+	}
+	repoRoot := v7RepoRoot(vaultPath)
+	cfg, err := docgraph.LoadConfig(repoRoot)
+	if err != nil {
+		return tuskerError(errorConfigInvalid, err.Error())
+	}
+	corpus, _, err := docgraph.LoadRepository(repoRoot)
+	if err != nil {
+		return err
+	}
+	if domain := strings.TrimSpace(args.String("domain")); domain != "" && domain != "true" {
+		tree, err := docgraph.BuildDomainTree(corpus, cfg, domain, args.String("topic"))
+		if err != nil {
+			return tuskerError(errorInvalidArg, err.Error())
+		}
+		if args.Bool("json") {
+			emitJSON(tree)
+			return nil
+		}
+		fmt.Print(tree.Render())
+		return nil
+	} else if domain == "true" {
+		return tuskerError(errorMissingArg, "docs tree --domain needs a domain name")
+	}
+	tree := docgraph.BuildTree(corpus, cfg)
+	if args.Bool("json") {
+		emitJSON(tree)
+		return nil
+	}
+	fmt.Print(tree.Render())
 	return nil
 }
 
@@ -399,6 +480,9 @@ func docsMapCmd(args Args) error {
 	if args.Bool("dry-run") {
 		return docsMapDryRun(repoRoot, args.Bool("json"))
 	}
+	if args.Bool("staged") {
+		return docsMapStagedCmd(repoRoot, args.Bool("json"))
+	}
 	err = docgraph.WriteDocsMap(repoRoot)
 	mapErr, malformed := err.(*docgraph.MapError)
 	if err != nil && !malformed {
@@ -419,6 +503,33 @@ func docsMapCmd(args Args) error {
 		return nil
 	}
 	fmt.Println("Docs map, index, and graph regenerated.")
+	return nil
+}
+
+// docsMapStagedCmd renders the maps from the staged docs and stages them,
+// leaving other lanes' unstaged edits out of the commit's map.
+func docsMapStagedCmd(repoRoot string, asJSON bool) error {
+	result, err := docgraph.WriteStagedDocsMap(repoRoot)
+	if err != nil {
+		return err
+	}
+	if asJSON {
+		emitJSON(result)
+		return nil
+	}
+	if len(result.Staged)+len(result.Removed) == 0 {
+		fmt.Println("Staged docs map already matches the staged docs.")
+		return nil
+	}
+	for _, rel := range result.Staged {
+		fmt.Printf("staged: %s\n", rel)
+	}
+	for _, rel := range result.Removed {
+		fmt.Printf("removed from index: %s\n", rel)
+	}
+	if kept := len(result.Staged) + len(result.Removed) - len(result.WorkingTree); kept > 0 {
+		fmt.Printf("%d working-tree cop%s had unstaged edits and %s left alone.\n", kept, map[bool]string{true: "y", false: "ies"}[kept == 1], map[bool]string{true: "was", false: "were"}[kept == 1])
+	}
 	return nil
 }
 

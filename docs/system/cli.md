@@ -273,10 +273,24 @@ routine routing so unused profiles do not consume context.
   a superseded hit forward) narrow it. Each hit prints subject, kind, status,
   path, `read_when` and the best matching line; JSON also reports
   `total_matches` and `truncated`. `tusker list docs --grep` is the same search.
+  A weak result (no hit, only some terms found, or a best score under 5 per
+  term) prints the docs tree after the hits under "No strong match. Docs are
+  organised as:"; `--tree` always prints it, and JSON carries `weak`, `score`
+  per match and the tree in `tree`.
+- `tusker docs tree` prints one line per domain: its doc count and the covers
+  line from `.tusker/docs.yaml` (or its busiest topics). `--domain <d>` expands
+  one domain: findings page, subfolders, and live docs by first topic with a
+  one-line summary, at most 10 per topic unless `--topic <t>` names one.
 - `tusker docs map [--dry-run]` writes `docs/system/INDEX.md` (per domain:
-  decisions, docs and proposals with `read_when`, plus the findings page) and,
-  when `.tusker/docs.yaml` lists domains, `docs/system/<domain>/INDEX.md` with
-  every document grouped by topic.
+  the covers line, decisions, docs and proposals with `read_when`, plus the
+  findings page) and, when `.tusker/docs.yaml` lists domains,
+  `docs/system/<domain>/INDEX.md` with every document grouped by topic.
+  `--staged` renders the maps from the staged docs and writes them straight
+  into the index, so another lane's unstaged doc edits on a shared checkout
+  never fail the pre-commit hook; a working-tree map is updated only when it
+  equals the old staged copy.
+- A domain in `.tusker/docs.yaml` is a slug, or a map with `name` and `covers`
+  (one line: what it covers and, after `Not:`, where neighbouring topics live).
 <!-- docs-check: ignore-path .tusker/docs.yaml -->
 - `tusker check --only docs` is the docs lint. It exits nonzero on errors and
   ends with one line such as `docs: 0 errors, 13 stale, 2 long`. With

@@ -197,7 +197,7 @@ func docsRepairHint(code string) string {
 	case "DOC_BASELINE_GROWN", "DOC_BASELINE_MOVED":
 		return "keep the baseline where HEAD has it and only remove entries; fix the file instead of exempting it"
 	case "DOCS_MAP_STALE":
-		return "run `tusker docs map`, then stage the map files"
+		return "run `tusker docs map --staged` before a commit (it renders from the staged docs and stages the maps), or `tusker docs map` to refresh the working tree"
 	case "DOC_OUTSIDE_HOME":
 		return "move the file under docs/system/<domain>/ with front matter, delete it, or allow it in .tusker/docs.yaml"
 	case "DOC_DOMAIN_INVALID":

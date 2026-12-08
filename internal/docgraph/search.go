@@ -20,6 +20,9 @@ type Match struct {
 	ReadWhen     string `json:"read_when"`
 	SkipWhen     string `json:"skip_when"`
 	Line         string `json:"line,omitempty"`
+	// Score is the summed field weight of the query terms (see the weight
+	// constants); a body-only hit scores one per term.
+	Score int `json:"score"`
 }
 
 // FindResult is the whole answer to a docs find query. Matches is empty only
@@ -32,6 +35,9 @@ type FindResult struct {
 	TotalMatches int  `json:"total_matches"`
 	Truncated    bool `json:"truncated"`
 	Limit        int  `json:"limit"`
+	// AnyTerm is true when no document held every term and the matches come
+	// from the any-term fallback.
+	AnyTerm bool `json:"any_term,omitempty"`
 }
 
 // FindOptions narrows a search. An empty Status hides superseded documents
@@ -90,6 +96,7 @@ func Find(corpus Corpus, query string, options FindOptions) FindResult {
 	scored := scoreDocuments(candidates, terms, true)
 	if len(scored) == 0 && len(terms) > 1 {
 		scored = scoreDocuments(candidates, terms, false)
+		result.AnyTerm = len(scored) > 0
 	}
 	if len(scored) == 0 {
 		result.Suggestions = suggestSubjects(corpus, terms)
@@ -152,6 +159,7 @@ func Find(corpus Corpus, query string, options FindOptions) FindResult {
 			ReadWhen:     compactDiscoveryText(doc, "read_when"),
 			SkipWhen:     compactDiscoveryText(doc, "skip_when"),
 			Line:         bestLine(doc.Body, terms),
+			Score:        hit.score,
 		})
 	}
 	result.Truncated = result.TotalMatches > len(result.Matches)
