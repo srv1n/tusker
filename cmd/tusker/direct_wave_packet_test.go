@@ -114,9 +114,9 @@ func TestDirectWavePacketStandaloneLevelsRetainContract(t *testing.T) {
 				t.Fatalf("%s %s packet gained synthetic wave context", tc.id, audience)
 			}
 		}
-		capsule := renderCapsuleWithVault(task, vault)
-		if !strings.Contains(capsule, "Status: backlog") {
-			t.Fatalf("%s capsule lost durable status:\n%s", tc.id, capsule)
+		view := renderTicket(task, vault, idx)
+		if !strings.HasPrefix(view, tc.id+"  backlog") {
+			t.Fatalf("%s ticket lost durable status:\n%s", tc.id, view)
 		}
 	}
 }

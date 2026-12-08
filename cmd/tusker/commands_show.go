@@ -15,7 +15,7 @@ type showTaskStatusProjection struct {
 	Status              string                             `json:"status"`
 	Readiness           string                             `json:"readiness,omitempty"`
 	StateRev            string                             `json:"state_rev,omitempty"`
-	Capsule             string                             `json:"capsule"`
+	View                string                             `json:"view"`
 	DependencyContracts dependencyContractReviewProjection `json:"dependencyContracts"`
 	State               *taskState                         `json:"state,omitempty"`
 }
@@ -29,7 +29,7 @@ func showNoteCmd(args Args) error {
 	}
 	id := firstNonEmpty(args.String("id"), args.String("_pos0"))
 	if strings.TrimSpace(id) == "" {
-		return tuskerError(errorMissingArg, "show requires an id", withHint("use `tusker show <ID> --capsule`"))
+		return tuskerError(errorMissingArg, "show requires an id", withHint("use `tusker show <ID>`"))
 	}
 	notes, err := listAllNotes(vaultPath)
 	if err != nil {
@@ -40,87 +40,53 @@ func showNoteCmd(args Args) error {
 		return err
 	}
 	idx := v7IndexFromNotes(notes)
-	mode := "capsule"
-	for _, candidate := range []string{"full", "acceptance", "evidence", "verification", "capsule"} {
-		if args.Bool(candidate) {
-			mode = candidate
-			break
-		}
-	}
-	if args.String("section") != "" {
-		mode = "section"
-	}
-	contracts := newDependencyContractReviewProjection()
-	if noteDisplayKind(note.Data) == "task" && (mode == "capsule" || args.Bool("json")) {
-		contracts = dependencyContractReviewForTask(idx, note)
-	}
 	if args.Bool("json") {
 		var state *taskState
+		contracts := newDependencyContractReviewProjection()
 		if noteDisplayKind(note.Data) == "task" {
 			computed := cliTaskStateWithIndex(vaultPath, note, idx)
 			state = &computed
+			contracts = dependencyContractReviewForTask(idx, note)
 		}
 		emitJSON(showTaskStatusProjection{
 			Schema: "tusker.task-status/v1", ReadOnly: true,
 			ID: stringField(note.Data, "id"), Kind: noteDisplayKind(note.Data),
 			Title: stringField(note.Data, "title"), Status: stringField(note.Data, "status"),
-			Readiness: stringField(v7LiveTaskNote(vaultPath, note, idx).Data, "readiness"), StateRev: stringField(note.Data, "state_rev"), Capsule: strings.TrimSpace(renderCapsuleWithIndex(note, vaultPath, idx)),
+			Readiness: stringField(v7LiveTaskNote(vaultPath, note, idx).Data, "readiness"), StateRev: stringField(note.Data, "state_rev"), View: renderTicket(note, vaultPath, idx),
 			DependencyContracts: contracts, State: state,
 		})
 		return nil
 	}
-	switch mode {
-	case "full":
+	switch {
+	case args.Bool("full"):
 		content, err := readText(note.AbsolutePath)
 		if err != nil {
 			return err
 		}
-		fmt.Print(content)
-		if !strings.HasSuffix(content, "\n") {
-			fmt.Println()
-		}
-	case "acceptance":
-		if strings.HasSuffix(stringField(note.Data, "schema"), "/v7") {
-			printSectionOrFallback(note, "## Acceptance")
-		} else {
-			printSectionOrFallback(note, "## Acceptance contract")
-		}
-	case "evidence":
+		fmt.Print(ensureTrailingNewline(content))
+	case args.Bool("evidence"):
 		printSectionOrFallback(note, "## Evidence")
-	case "verification":
-		printVerification(note, args)
-	case "section":
-		heading := strings.TrimSpace(args.String("section"))
-		if !strings.HasPrefix(heading, "#") {
-			heading = "## " + heading
-		}
-		printSectionOrFallback(note, heading)
+	case args.Bool("verification"):
+		fmt.Print(verificationView(note, args))
+	case strings.TrimSpace(args.String("section")) != "":
+		printTicketSection(note, args.String("section"))
 	default:
-		content := renderCapsuleWithIndex(note, vaultPath, idx)
-		if projected := renderDependencyContractReview(contracts.Dependencies); projected != "" {
-			content += "\n" + projected
-		}
-		fmt.Print(content)
+		fmt.Print(renderTicket(note, vaultPath, idx))
 	}
 	return nil
 }
 
-func printVerification(note Note, args Args) {
-	var lines []string
-	if summary := strings.TrimSpace(stringField(note.Data, "verification_summary")); summary != "" {
-		lines = append(lines, "Verification: "+summary)
-	}
-	if by := strings.TrimSpace(stringField(note.Data, "verified_by")); by != "" {
-		lines = append(lines, "Verified by: "+by)
-	}
-	if at := strings.TrimSpace(stringField(note.Data, "verified_at")); at != "" {
-		lines = append(lines, "Verified at: "+at)
-	}
-	if summary := strings.TrimSpace(stringField(note.Data, "close_summary")); summary != "" {
-		lines = append(lines, "Close: "+summary)
-	}
-	if by := strings.TrimSpace(stringField(note.Data, "closed_by")); by != "" {
-		lines = append(lines, "Closed by: "+by)
+// verificationView is the checks with their last results, the close summary,
+// and the tail of the Verification log.
+func verificationView(note Note, args Args) string {
+	lines := ticketCheckLines(note.Body)
+	for _, field := range []struct{ key, label string }{
+		{"verification_summary", "Verification"}, {"verified_by", "Verified by"}, {"verified_at", "Verified at"},
+		{"close_summary", "Close"}, {"closed_by", "Closed by"},
+	} {
+		if value := strings.TrimSpace(stringField(note.Data, field.key)); value != "" {
+			lines = append(lines, field.label+": "+value)
+		}
 	}
 	if content := strings.TrimSpace(sectionContent(note.Body, "## Verification log")); content != "" {
 		limit := atoiSafe(args.String("lines"))
@@ -128,21 +94,30 @@ func printVerification(note Note, args Args) {
 			limit = 5
 		}
 		logLines, total := boundedNonEmptyTail(content, limit)
-		if len(lines) > 0 {
-			lines = append(lines, "")
-		}
 		lines = append(lines, fmt.Sprintf("Verification log: last %d of %d entries", len(logLines), total))
 		lines = append(lines, logLines...)
 		if total > len(logLines) {
-			lines = append(lines, "")
 			lines = append(lines, `Full log: tusker show `+stringField(note.Data, "id")+` --section "Verification log"`)
 		}
 	}
 	if len(lines) == 0 {
-		fmt.Fprintf(os.Stdout, "%s\n(no verification summary or Verification log section)\n", noteHeaderLine(note))
+		lines = append(lines, "(no Verification table, summary or log)")
+	}
+	return ticketHeaderLine(note) + "\n" + strings.Join(lines, "\n") + "\n"
+}
+
+// printTicketSection prints one level-2 section with its subsections; a
+// deeper heading falls back to the exact-heading match.
+func printTicketSection(note Note, heading string) {
+	if section, ok := ticketSectionByHeading(note.Body, heading); ok && !strings.HasPrefix(strings.TrimSpace(heading), "###") {
+		fmt.Printf("%s\n## %s\n%s\n", ticketHeaderLine(note), section.Heading, strings.Join(section.Lines, "\n"))
 		return
 	}
-	fmt.Fprintf(os.Stdout, "%s\n\n%s\n", noteHeaderLine(note), strings.Join(lines, "\n"))
+	heading = strings.TrimSpace(heading)
+	if !strings.HasPrefix(heading, "#") {
+		heading = "## " + heading
+	}
+	printSectionOrFallback(note, heading)
 }
 
 func boundedNonEmptyTail(content string, limit int) ([]string, int) {
@@ -167,14 +142,6 @@ func printSectionOrFallback(note Note, heading string) {
 	fmt.Fprintf(os.Stdout, "%s\n\n%s\n", noteHeaderLine(note), content)
 }
 
-func renderCapsuleWithVault(note Note, vaultPath string) string {
-	var idx v7Index
-	if vaultPath != "" && noteDisplayKind(note.Data) == "task" {
-		idx, _ = loadV7Index(vaultPath)
-	}
-	return renderCapsuleWithIndex(note, vaultPath, idx)
-}
-
 // v7LiveTaskNote overlays the readiness and next-step fields projected from
 // the live index (dependencies, gates, status) onto a task note, so a read
 // surface never repeats a wait a since-cleared blocker left in frontmatter.
@@ -193,120 +160,6 @@ func v7LiveTaskNote(vaultPath string, note Note, idx v7Index) Note {
 	return note
 }
 
-func renderCapsuleWithIndex(note Note, vaultPath string, idx v7Index) string {
-	note = v7LiveTaskNote(vaultPath, note, idx)
-	content, hasFrontmatterCapsule := renderV7FrontmatterCapsule(note)
-	if !hasFrontmatterCapsule {
-		content = strings.TrimSpace(sectionContent(note.Body, "## Agent capsule"))
-		if content == "" {
-			content = synthesizeCapsuleWithIndex(note, vaultPath, idx)
-		} else if extra := capsuleFrontmatterFacts(note); extra != "" {
-			content = content + "\n" + extra
-		}
-	} else if extra := capsuleFrontmatterFacts(note); extra != "" {
-		content = content + "\n" + extra
-	}
-	if attempts := strings.Join(v7TaskAttemptRuntimeLinesFromIndex(idx, note), "\n"); attempts != "" && !strings.Contains(content, "- Attempt:") {
-		content = content + "\n" + attempts
-	}
-	return noteHeaderLine(note) + "\n\n" + content + "\n"
-}
-
-func capsuleFrontmatterFacts(note Note) string {
-	if noteDisplayKind(note.Data) != "task" {
-		return ""
-	}
-	var lines []string
-	if status := strings.TrimSpace(stringField(note.Data, "status")); status != "" {
-		lines = append(lines, "- Status: "+status)
-	}
-	if owner := strings.TrimSpace(stringField(note.Data, "owner")); owner != "" {
-		lines = append(lines, "- Owner: "+owner)
-	}
-	if refs := normalizeList(note.Data["spec_refs"]); len(refs) > 0 {
-		lines = append(lines, "- spec_refs: "+strings.Join(refs, ", "))
-	}
-	if nextAction := strings.TrimSpace(stringField(note.Data, "next_action")); nextAction != "" {
-		lines = append(lines, "- Next action: "+nextAction)
-	}
-	if specRefs := v7SpecRefsCapsuleLine("", note); specRefs != "" {
-		lines = append(lines, specRefs)
-	}
-	if summary := strings.TrimSpace(stringField(note.Data, "verification_summary")); summary != "" {
-		lines = append(lines, "- Verification: "+summary)
-	}
-	if summary := strings.TrimSpace(stringField(note.Data, "close_summary")); summary != "" {
-		lines = append(lines, "- Close: "+summary)
-	}
-	return strings.Join(lines, "\n")
-}
-
-func synthesizeCapsuleWithIndex(note Note, vaultPath string, idx v7Index) string {
-	var lines []string
-	noteType := noteDisplayKind(note.Data)
-	switch noteType {
-	case "task":
-		lines = append(lines,
-			"- Essence: "+firstNonEmpty(strings.TrimSpace(stringField(note.Data, "title")), stringField(note.Data, "id"))+".",
-			"- Status: "+stringField(note.Data, "status"),
-		)
-		if epic := wikiTarget(note.Data["epic"]); epic != "" {
-			lines = append(lines, "- Epic: "+epic)
-		}
-		if risk, priority := stringField(note.Data, "risk"), stringField(note.Data, "priority"); risk != "" || priority != "" {
-			lines = append(lines, "- Risk/priority: "+firstNonEmpty(risk, "?")+"/"+firstNonEmpty(priority, "?"))
-		}
-		if strings.HasSuffix(stringField(note.Data, "schema"), "/v7") {
-			if owner := stringField(note.Data, "owner"); owner != "" {
-				lines = append(lines, "- Owner: "+owner)
-			}
-			if nextAction := stringField(note.Data, "next_action"); nextAction != "" {
-				lines = append(lines, "- Next action: "+nextAction)
-			}
-			if domains := normalizeList(note.Data["domains"]); len(domains) > 0 {
-				lines = append(lines, "- Domains: "+strings.Join(domains, ", "))
-				lines = append(lines, "- Project skill route: read `"+vaultDisplayPath(vaultPath, "SKILL.md")+"`, then `"+vaultDisplayPath(vaultPath, "knowledge/domains/<domain>/INDEX.md")+"` and `CANON.md`.")
-			}
-			if specRefs := v7SpecRefsCapsuleLine(vaultPath, note); specRefs != "" {
-				lines = append(lines, specRefs)
-			}
-			if id := stringField(note.Data, "id"); id != "" {
-				lines = append(lines, "- Packet: `tusker show "+id+" --packet agent`")
-			}
-			lines = append(lines, v7TaskAttemptRuntimeLinesFromIndex(idx, note)...)
-		}
-		if intent := firstParagraph(sectionContent(note.Body, "## Intent")); intent != "" {
-			lines = append(lines, "- Intent: "+intent)
-		}
-		if summary := strings.TrimSpace(stringField(note.Data, "verification_summary")); summary != "" {
-			lines = append(lines, "- Verification: "+summary)
-		}
-		if summary := strings.TrimSpace(stringField(note.Data, "close_summary")); summary != "" {
-			lines = append(lines, "- Close: "+summary)
-		}
-		lines = append(lines, "- Read next: `tusker show "+stringField(note.Data, "id")+" --acceptance`, then exact anchors only.")
-	case "epic":
-		lines = append(lines,
-			"- Summary: "+firstNonEmpty(strings.TrimSpace(stringField(note.Data, "summary")), strings.TrimSpace(stringField(note.Data, "title"))),
-			"- Status: "+stringField(note.Data, "status"),
-			"- Drill down: `tusker list --epic "+stringField(note.Data, "id")+" --type task --open --limit 10`.",
-		)
-		if specRefs := v7SpecRefsCapsuleLine(vaultPath, note); specRefs != "" {
-			lines = append(lines, specRefs)
-		}
-	case "doc":
-		lines = append(lines,
-			"- Summary: "+firstNonEmpty(strings.TrimSpace(sectionContent(note.Body, "## Summary")), stringField(note.Data, "title")),
-			"- Node: "+stringField(note.Data, "node"),
-			"- Audience/mode: "+firstNonEmpty(stringField(note.Data, "audience"), "?")+"/"+firstNonEmpty(stringField(note.Data, "mode"), "?"),
-		)
-	default:
-		lines = append(lines, "- Summary: "+firstNonEmpty(strings.TrimSpace(stringField(note.Data, "title")), stringField(note.Data, "id")))
-	}
-	lines = append(lines, "- Avoid: raw logs, attachments, generated indexes, and full note reads unless explicitly needed.")
-	return strings.Join(lines, "\n")
-}
-
 func noteHeaderLine(note Note) string {
 	return fmt.Sprintf("%s  %s  %s  %s", stringField(note.Data, "id"), noteDisplayKind(note.Data), stringField(note.Data, "status"), stringField(note.Data, "title"))
 }
@@ -316,15 +169,4 @@ func noteDisplayKind(data map[string]any) string {
 		return firstNonEmpty(stringField(data, "kind"), stringField(data, "type"))
 	}
 	return firstNonEmpty(stringField(data, "type"), stringField(data, "kind"))
-}
-
-func firstParagraph(text string) string {
-	for _, block := range strings.Split(strings.TrimSpace(text), "\n\n") {
-		block = strings.TrimSpace(block)
-		if block == "" || strings.HasPrefix(block, "|") || strings.HasPrefix(block, "-") {
-			continue
-		}
-		return strings.Join(strings.Fields(block), " ")
-	}
-	return ""
 }

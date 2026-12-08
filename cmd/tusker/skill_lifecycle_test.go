@@ -109,7 +109,7 @@ func TestFactorySkillContractIsTaskScoped(t *testing.T) {
 	for _, required := range []string{
 		"--covers A1", "One bounded outcome is one task",
 		"Never manufacture proof",
-		"tusker show <TASK-ID> --capsule",
+		"tusker show <TASK-ID>", "Read the whole ticket",
 	} {
 		if !strings.Contains(normalizedText, required) {
 			t.Fatalf("canonical task-management skill missing %q", required)

@@ -7,7 +7,7 @@ background: the daemon is disabled, and you never launch one or a nested
 ## Loop
 
 ```sh
-tusker show <TASK-ID> --capsule          # the contract: intent, acceptance, checks
+tusker show <TASK-ID>                    # the whole ticket; read all of it
 tusker start <TASK-ID> --by agent:<you>  # optional: shows others the task is yours
 # edit, run the checks yourself (here, on a build box, or in a central gate), commit
 tusker done <TASK-ID> --by agent:<you> [--log <path>]   # records it; reruns nothing

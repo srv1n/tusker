@@ -108,7 +108,7 @@ func compactCapsuleOneLine(text string, note Note, budget int) string {
 
 func capsuleContinuationTarget(note Note) string {
 	if id := strings.TrimSpace(stringField(note.Data, "id")); id != "" {
-		return "`tusker show " + id + " --capsule`"
+		return "`tusker show " + id + "`"
 	}
 	if path := strings.TrimSpace(filepath.ToSlash(note.RelativePath)); path != "" {
 		return "`" + path + "`"

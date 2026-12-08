@@ -2609,7 +2609,7 @@ func writeV7PacketExecutionEntry(b *strings.Builder, task Note) {
 	fmt.Fprintf(b, "## Finish\n\n")
 	fmt.Fprintf(b, "1. Optional: `tusker start %s --by agent:<you>` marks the owned paths as yours.\n", id)
 	fmt.Fprintf(b, "2. Implement, run the checks yourself, and commit.\n")
-	fmt.Fprintf(b, "3. `tusker done %s --by agent:<you>` reruns every `command:` check at HEAD and closes the task when they pass.\n\n", id)
+	fmt.Fprintf(b, "3. `tusker done %s --by agent:<you>` reruns nothing: it records the checks as passing at your HEAD and closes the task.\n\n", id)
 	fmt.Fprintf(b, "A person is needed only for credentials, OAuth or account access, payment, or a destructive external action: add `tusker new gate --blocks %s ...` and move on. Never launch a daemon or a nested worker.\n\n", id)
 }
 
@@ -2756,7 +2756,7 @@ func v7ExplainerQuiz(task Note, report v7ProofReport) string {
 		},
 		{
 			Question: "Does this explainer packet count as evidence or approval?",
-			Answer:   "No. It is an understanding aid. Proof comes from the task's verification checks, which `tusker done` reruns.",
+			Answer:   "No. It is an understanding aid. Proof comes from the task's verification checks, which the agent runs before `tusker done` records them.",
 		},
 	}
 	var lines []string

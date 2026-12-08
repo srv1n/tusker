@@ -1,6 +1,6 @@
 ## Tusker: tasks and knowledge
 Written by `tusker install` (`manage_instructions` in ~/.config/tusker/config.yaml); edit the source in Tusker, not here. Every repo with a `.tusker/` folder runs its work and its documentation through Tusker.
-- Tasks: `tusker list --next` to pick, `tusker show <ID> --capsule` to read. Run the task's checks yourself, commit, then `tusker done <ID> --by agent:<you>`: it reruns nothing, records the checks as passing at your HEAD and closes the task (review when a requirement has no proof).
+- Tasks: `tusker list --next` to pick, `tusker show <ID>` to read the whole ticket. Run the task's checks yourself, commit, then `tusker done <ID> --by agent:<you>`: it reruns nothing, records the checks as passing at your HEAD and closes the task (review when a requirement has no proof).
 - A step only a person can do (credentials, payment, account access, a destructive external action) becomes `tusker new gate --blocks <ID>`; keep working on the rest.
 - Knowledge: durable truth lives only in `docs/system/<domain>/<subject>.md` (domains and topics: `.tusker/docs.yaml`; map: `docs/system/INDEX.md`). Find it with `tusker docs find <terms>`; browse with `tusker docs tree [--domain <d>]`.
 - Write it with `tusker new doc <subject> --kind doc|decision|proposal|evidence --domain <d> --topics <t1,t2> --read-when <line> --skip-when <line>`; a decision adds `--decided-by`, evidence `--question` and `--verdict`. A ruling from the user becomes a decision doc the same session.

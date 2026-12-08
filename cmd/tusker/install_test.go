@@ -395,7 +395,7 @@ func TestUpdateCommandRefreshesRepoSkills(t *testing.T) {
 	assertContainsIndexTest(t, agents, "`tusker done <TASK-ID> --by agent:<you>`")
 	assertContainsIndexTest(t, agents, "map `docs/system/INDEX.md`, search `tusker docs find <terms>`")
 	assertContainsIndexTest(t, agents, "`tusker list --next`")
-	assertContainsIndexTest(t, agents, "`tusker show <TASK-ID> --capsule`")
+	assertContainsIndexTest(t, agents, "read the whole ticket with `tusker show <TASK-ID>`")
 	assertContainsIndexTest(t, agents, "Do not read `.tusker/events`, `_generated`, `attempts`, `evidence`, `Attachments`, raw logs, or full task files")
 	assertContainsIndexTest(t, agents, "Never launch a daemon or a nested worker")
 	assertContainsIndexTest(t, agents, "`tusker new gate --blocks <TASK-ID>`")

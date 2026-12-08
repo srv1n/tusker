@@ -37,7 +37,7 @@ func TestRecordAgreementProjectionClearsStaleDependencyNextAction(t *testing.T) 
 	}
 }
 
-func TestRecordAgreementCapsuleDerivesNextActionFromLiveDependencies(t *testing.T) {
+func TestRecordAgreementTicketDerivesReadinessFromLiveDependencies(t *testing.T) {
 	dep := Note{Data: map[string]any{"schema": "tusker.task/v7", "kind": "task", "id": "APP-T-0010", "status": "done"}}
 	task := Note{Data: map[string]any{
 		"schema": "tusker.task/v7", "kind": "task", "id": "APP-T-0012", "title": "Dependent", "status": "ready",
@@ -45,9 +45,9 @@ func TestRecordAgreementCapsuleDerivesNextActionFromLiveDependencies(t *testing.
 		"next_action": "Wait for dependency APP-T-0010 to reach done.",
 	}}
 	idx := v7Index{Tasks: map[string]Note{"APP-T-0010": dep, "APP-T-0012": task}}
-	capsule := renderCapsuleWithIndex(task, "", idx)
-	if strings.Contains(capsule, "Wait for dependency") || !strings.Contains(capsule, "- Next action: "+v7DefaultReadyNextAction) {
-		t.Fatalf("capsule repeated a stale dependency wait:\n%s", capsule)
+	view := renderTicket(task, "", idx)
+	if !strings.HasPrefix(view, "APP-T-0012  ready  Dependent\n") || strings.Contains(view, "blocked") {
+		t.Fatalf("ticket repeated a stale dependency wait:\n%s", view)
 	}
 }
 

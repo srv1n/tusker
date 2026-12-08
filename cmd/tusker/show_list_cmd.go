@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"os"
 	"regexp"
 	"strings"
 )
@@ -63,6 +64,9 @@ var showTaskViews = []showView{
 // showRun is the `tusker show` entry point. It returns an exit code so
 // `--why` keeps doctor's 0/1/2 contract.
 func showRun(args Args) (int, error) {
+	if ids := showExtraIDs(args); len(ids) > 0 {
+		return showMany(args, ids)
+	}
 	id := showID(args)
 	if id == "" {
 		return 2, tuskerError(errorMissingArg, "show requires an id", withHint("use `tusker show <ID>`; see `tusker show --help`"))
@@ -84,7 +88,7 @@ func showRun(args Args) (int, error) {
 		return 0, coordinatorBatchCmd(args, "status")
 	}
 	for _, view := range showTaskViews {
-		if _, ok := args[view.flag]; ok {
+		if _, ok := args[view.flag]; ok && !showPacketIsTicket(args, view.flag) {
 			return view.run(copyArgsForInternalMutation(args))
 		}
 	}
@@ -110,6 +114,65 @@ func showRun(args Args) (int, error) {
 		return 0, err
 	}
 	return 0, nil
+}
+
+// showPacketIsTicket: `--packet` and `--packet agent` are the ticket view;
+// other audiences keep their packets.
+func showPacketIsTicket(args Args, flag string) bool {
+	if flag != "packet" {
+		return false
+	}
+	audience := strings.TrimSpace(args.String("packet"))
+	return audience == "true" || audience == "" || audience == "agent"
+}
+
+// showExtraIDs returns every positional ID when more than one was given.
+// A bare flag swallows the next word, so `show A --capsule B` gives B back.
+func showExtraIDs(args Args) []string {
+	var ids []string
+	for _, id := range strings.Split(args.String("_pos"), "\n") {
+		if id = strings.TrimSpace(id); id != "" {
+			ids = append(ids, id)
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	for _, flag := range showBoolFlags {
+		if v, ok := args[flag]; ok && v != "true" && v != "false" && v != "" {
+			args[flag] = "true"
+			ids = append(ids, strings.TrimSpace(v))
+		}
+	}
+	if len(ids) < 2 {
+		return nil
+	}
+	return ids
+}
+
+// showMany prints each record in turn, separated by a blank line. A failing
+// ID prints its error and the rest still print; the exit code is the worst.
+func showMany(args Args, ids []string) (int, error) {
+	worst := 0
+	for i, id := range ids {
+		if i > 0 {
+			fmt.Println()
+		}
+		one := copyArgsForInternalMutation(args)
+		for key := range one {
+			if strings.HasPrefix(key, "_pos") {
+				delete(one, key)
+			}
+		}
+		one["id"], one["_pos0"], one["_pos"] = id, id, id
+		code, err := showRun(one)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "%s: %v\n", id, err)
+			code = max(code, 1)
+		}
+		worst = max(worst, code)
+	}
+	return worst, nil
 }
 
 // showID reads the ID and normalises it into id/_pos0/_pos for the handlers.

@@ -41,7 +41,7 @@ When the user rules, update the decision doc in the same session, or run
 
 ## Resume and resolve gaps
 
-Use the capsule for task status and the full packet for implementation. Preserve
+Read the whole ticket with `tusker show <TASK-ID>`. Preserve
 acceptance, conditions, non-goals, and ownership. Follow its exact references;
 a domain index helps only when the owning document is not already identified.
 

@@ -35,7 +35,7 @@ more agent tool work until the person answers.
 ```bash
 tusker list
 tusker list tasks --grep "<term>"
-tusker show <TASK-ID> --capsule
+tusker show <TASK-ID>
 tusker edit <TASK-ID> --covers A1 --check "command: <check>" --result pending
 tusker start <TASK-ID> --by <you>
 tusker done <TASK-ID> --by <you>

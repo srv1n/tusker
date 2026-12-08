@@ -11,7 +11,7 @@ user's authorization.
 
 | Intent | Command |
 |---|---|
-| Inspect | `tusker show <ID>`, `tusker list [kind] [--grep <text>]` |
+| Inspect | `tusker show <ID> [<ID>...]` (the whole ticket; read all of it), `tusker list [kind] [--grep <text>]` |
 | Author | `tusker new <kind>`, `tusker edit <ID>` |
 | Work | `tusker start\|stop <ID>`, `tusker done <IDs>\|--since <ref>`, with `--by <you>` |
 | Health | `tusker check [--fix]`, `tusker list docs --unbuilt` |
