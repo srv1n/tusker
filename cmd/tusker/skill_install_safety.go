@@ -22,16 +22,22 @@ func replaceSkillInstallDestination(destination string, populate func(string) er
 }
 
 func skillInstallBoundary(destination string) (string, error) {
+	names := []string{currentSkillInstallDir}
+	for _, skill := range companionSkills {
+		names = append(names, skill.name)
+	}
 	for _, rootName := range []string{".agents", ".claude", ".codex"} {
-		suffix := filepath.Join(rootName, "skills", currentSkillInstallDir)
-		if destination == suffix || !strings.HasSuffix(destination, string(filepath.Separator)+suffix) {
-			continue
+		for _, name := range names {
+			suffix := filepath.Join(rootName, "skills", name)
+			if destination == suffix || !strings.HasSuffix(destination, string(filepath.Separator)+suffix) {
+				continue
+			}
+			boundary := strings.TrimSuffix(destination, string(filepath.Separator)+suffix)
+			if boundary == "" {
+				boundary = string(filepath.Separator)
+			}
+			return boundary, nil
 		}
-		boundary := strings.TrimSuffix(destination, string(filepath.Separator)+suffix)
-		if boundary == "" {
-			boundary = string(filepath.Separator)
-		}
-		return boundary, nil
 	}
 	return nearestExistingSkillInstallBoundary(filepath.Dir(destination))
 }

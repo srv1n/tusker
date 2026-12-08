@@ -84,6 +84,17 @@ func updateCmdWithBinaryPreflight(args Args, preflight func(Args) error) error {
 		}
 	}
 
+	consent := manageInstructions(manageInstructionsNone)
+	if !args.Bool("skills-only") {
+		var err error
+		if consent, err = resolveManageInstructions(args, os.Stdin, isTTY(os.Stdin) && isTTY(os.Stdout)); err != nil {
+			return err
+		}
+	}
+	if args.Bool("dry-run") {
+		return installInstructionBlocks(args, consent, true)
+	}
+
 	updatedSkills := []string{}
 	destinations := []string{}
 	repoRoot := ""
@@ -118,6 +129,7 @@ func updateCmdWithBinaryPreflight(args Args, preflight func(Args) error) error {
 	destinations = uniqueInstallDestinations(destinations)
 
 	installedSkillModes := map[string]string{}
+	companions := []companionInstall{}
 	for _, destination := range destinations {
 		mode, err := skillInstallModeForDestination(args, destination, repoRoot)
 		if err != nil {
@@ -128,6 +140,11 @@ func updateCmdWithBinaryPreflight(args Args, preflight func(Args) error) error {
 		}
 		updatedSkills = append(updatedSkills, destination)
 		installedSkillModes[destination] = mode
+		installed, err := installCompanionSkills(destination, mode, args.String("source"))
+		if err != nil {
+			return err
+		}
+		companions = append(companions, installed...)
 	}
 
 	pointerUpdates := []repoPointerUpdate{}
@@ -158,6 +175,10 @@ func updateCmdWithBinaryPreflight(args Args, preflight func(Args) error) error {
 		}
 		binaryUpdated = true
 	}
+	instructionChanges, err := installInstructionBlocksQuiet(args, consent)
+	if err != nil {
+		return err
+	}
 
 	if args.Bool("json") {
 		emitJSON(map[string]any{
@@ -171,12 +192,22 @@ func updateCmdWithBinaryPreflight(args Args, preflight func(Args) error) error {
 			"skill_source":         nullIfEmptyString(args.String("skill-source")),
 			"skill_source_kind":    nullIfEmptyString(args.String("skill-source-kind")),
 			"existing_user_skills": existingSkills,
+			"companion_skills":     companions,
+			"manage_instructions":  string(consent),
+			"instruction_blocks":   instructionChanges,
 		})
 		return nil
 	}
 
 	for _, destination := range updatedSkills {
 		fmt.Printf("Updated Tusker skill at %s (%s)\n", destination, installedSkillModes[destination])
+	}
+	for _, companion := range companions {
+		if companion.LinkTo != "" {
+			fmt.Printf("Kept linked skill at %s -> %s\n", companion.Path, companion.LinkTo)
+		} else {
+			fmt.Printf("Updated companion skill at %s (%s)\n", companion.Path, companion.Mode)
+		}
 	}
 	for _, update := range pointerUpdates {
 		fmt.Printf("%s %s\n", capitalize(update.action), update.path)
@@ -187,12 +218,59 @@ func updateCmdWithBinaryPreflight(args Args, preflight func(Args) error) error {
 	if guidanceWarning != "" {
 		fmt.Printf("Warning: %s\n", guidanceWarning)
 	}
+	for _, change := range instructionChanges {
+		fmt.Printf("%s Tusker instruction block in %s\n", capitalize(change.Action), change.Path)
+	}
 	if !args.Bool("repo-only") && !userSkillSelection {
 		printUserSkillRefreshGuidance("update", existingSkills)
 	} else if len(updatedSkills) == 0 {
 		fmt.Println("No install destinations selected.")
 	}
 	return nil
+}
+
+// installInstructionBlocks applies (or with dryRun prints) the instruction
+// block edits consent allows. --repo-only never touches the global files.
+func installInstructionBlocks(args Args, consent manageInstructions, dryRun bool) error {
+	changes, err := planInstallInstructionBlocks(args, consent)
+	if err != nil {
+		return err
+	}
+	changed, err := applyInstructionBlocks(changes, dryRun, args.Bool("json"))
+	if err != nil {
+		return err
+	}
+	if args.Bool("json") {
+		emitJSON(map[string]any{"ok": true, "dry_run": dryRun, "manage_instructions": string(consent), "instruction_blocks": changed})
+	} else if len(changed) == 0 {
+		fmt.Printf("No Tusker instruction blocks would change (%s: %s).\n", manageInstructionsKey, consent)
+	}
+	return nil
+}
+
+func installInstructionBlocksQuiet(args Args, consent manageInstructions) ([]managedBlockChange, error) {
+	changes, err := planInstallInstructionBlocks(args, consent)
+	if err != nil {
+		return nil, err
+	}
+	return applyInstructionBlocks(changes, false, true)
+}
+
+func planInstallInstructionBlocks(args Args, consent manageInstructions) ([]managedBlockChange, error) {
+	if args.Bool("repo-only") {
+		consent = manageInstructions(strings.NewReplacer("both", "repo", "global", manageInstructionsNone).Replace(string(consent)))
+	}
+	repoRoot := ""
+	if repoPath := strings.TrimSpace(args.String("repo")); repoPath != "" {
+		abs, err := filepath.Abs(repoPath)
+		if err != nil {
+			return nil, err
+		}
+		repoRoot = abs
+	} else if root, err := findRepoRoot(mustGetwd()); err == nil {
+		repoRoot = root
+	}
+	return planInstructionBlocks(consent, repoRoot)
 }
 
 func printUserSkillRefreshGuidance(command string, destinations []string) {
@@ -496,6 +574,9 @@ func skillBundleCmd(args Args) error {
 			if err := installSkillPayloadWithMode(filepath.Join(stage, rel), skillInstallModeCopy); err != nil {
 				return err
 			}
+			if _, err := installCompanionSkills(filepath.Join(stage, rel), skillInstallModeCopy, ""); err != nil {
+				return err
+			}
 		}
 		return writeText(filepath.Join(stage, skillBundleMarker), "schema: tusker.skill-bundle/v1\n")
 	}); err != nil {
@@ -738,6 +819,7 @@ func findRepoRoot(start string) (string, error) {
 func printUpdateHelp() {
 	fmt.Println(`Usage:
   tusker install [--bin-dir <path>] [--bin] [--no-bin] [--all-user-skills] [--codex-user] [--claude-user] [--repo <path>] [--repo-only] [--skills-only] [--mode copy|symlink] [--source <checkout>] [--json]
+  tusker install [--manage-instructions global|repo|both|none] [--dry-run] [--json]
 
 Purpose:
   Refresh selected skill installs from the currently running binary. Use --bin
@@ -758,11 +840,22 @@ Behavior:
   - with --skills-only, regenerates only the repo .agents/.claude skill
     packages and leaves AGENTS.md/CLAUDE.md untouched (the old skill sync)
   - --mode (alias --skill-mode) picks copy or symlink for every destination
+  - companion skills (tusker-docs-consolidate) install beside every tusker
+    skill destination; a live symlink already there is kept
+  - manage_instructions in ~/.config/tusker/config.yaml (set by
+    --manage-instructions, or asked once on a TTY; default none) lets install
+    keep the generated block between <!-- tusker:global:begin/end --> current
+    in ~/.claude/CLAUDE.md, ~/.codex/AGENTS.md and ~/.gemini/GEMINI.md
+    (symlinks resolved, each real file written once) and refresh an existing
+    Tusker block in the repo's AGENTS.md/CLAUDE.md; init adds the repo block.
+    Text outside the markers is never touched; every changed file is printed
+  - --dry-run prints the instruction block diffs and changes nothing
 
 Examples:
   tusker install
   tusker install --bin --bin-dir ~/.local/bin
   tusker install --all-user-skills
+  tusker install --manage-instructions both --dry-run
   tusker install --repo . --repo-only
   tusker install --repo . --repo-only --mode copy
   tusker install --repo . --repo-only --mode symlink --source ~/src/tusker
@@ -946,6 +1039,10 @@ func initCmd(args Args) error {
 		vaultRelative = defaultRepoVaultDir
 	}
 	if !vaultOnly && !args.Bool("no-pointers") {
+		consent, _, err := storedManageInstructions()
+		if err != nil {
+			return err
+		}
 		readmeLink := filepath.ToSlash(filepath.Join(vaultRelative, "README.md"))
 		for _, filename := range []string{"AGENTS.md", "CLAUDE.md"} {
 			filePath := filepath.Join(cwd, filename)
@@ -953,7 +1050,7 @@ func initCmd(args Args) error {
 			if fileExists(filePath) {
 				question = fmt.Sprintf("Found %s - inject tusker epic-roster pointer?", filename)
 			}
-			doInject := args.Bool("with-pointers")
+			doInject := args.Bool("with-pointers") || consent.repo()
 			if !doInject {
 				var err error
 				doInject, err = ask(question, false)
@@ -1177,25 +1274,11 @@ func repoAgentGuidanceFlatteningWarning(repoPath, vaultArg string, updates []rep
 }
 
 func upsertTuskerPointer(filePath, readmeLink string) (string, error) {
-	block := renderTuskerPointerBlock(readmeLink)
-	if !fileExists(filePath) {
-		return "created", writeText(filePath, block+"\n")
-	}
-	current, err := readText(filePath)
-	if err != nil {
+	change, err := planManagedBlock(filePath, tuskerPointerBegin, tuskerPointerEnd, renderTuskerPointerBlock(readmeLink))
+	if err != nil || change.Action == "unchanged" {
 		return "", err
 	}
-	begin := strings.Index(current, tuskerPointerBegin)
-	end := strings.Index(current, tuskerPointerEnd)
-	if begin != -1 && end != -1 && end > begin {
-		next := current[:begin] + block + current[end+len(tuskerPointerEnd):]
-		if next == current {
-			return "", nil
-		}
-		return "updated", writeText(filePath, next)
-	}
-	next := strings.TrimRight(current, " \t\r\n") + "\n\n" + block + "\n"
-	return "updated", writeText(filePath, next)
+	return change.Action, writeText(filePath, change.next)
 }
 
 func relativeFromRepo(repoPath, vaultPath string) string {

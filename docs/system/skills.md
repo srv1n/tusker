@@ -3,7 +3,7 @@ title: "Skills"
 subject: skills
 part_of: overview
 status: canonical
-describes: [skills, cmd/tusker/install.go, cmd/tusker/skill_provenance.go, cmd/tusker/skill_install_safety.go, cmd/tusker/skill_compatibility.go]
+describes: [skills, cmd/tusker/install.go, cmd/tusker/skill_provenance.go, cmd/tusker/skill_install_safety.go, cmd/tusker/skill_compatibility.go, cmd/tusker/companion_skills.go]
 read_when: "Choosing the operator skill source, installed provenance, or project canon route."
 skip_when: "You need product behavior, task proof, or runtime storage details."
 ---
@@ -62,6 +62,10 @@ those files.
 `make install-user` installs the binary and the Codex and Claude user skills.
 `tusker install --repo-only --skills-only --repo . --mode symlink --source .` refreshes a repository
 skill link. Use copy mode or a bundle when the target cannot follow a symlink.
+Companion skills (`skills/tusker-docs-consolidate/`) ship embedded in the
+binary too: every `tusker install` destination and `tusker skill bundle` gets
+them beside the tusker skill in the same mode. A destination that is already a
+live symlink to a skill folder is kept as is.
 
 ## Agent reading rule
 
