@@ -50,7 +50,7 @@ name fails with the replacement command in its hint.
 | Proof coverage, progress, lease, route, closeout | `tusker show <TASK-ID> --proof\|--progress\|--lease\|--route [lane]\|--closeout` |
 | A run's attempts, logs, events, traces | `tusker show <TASK-ID> --run\|--logs [--follow]\|--events [--follow]\|--traces` |
 | Whether a wave can start | `tusker show <WAVE-ID> --check` |
-| List or search records | `tusker list [tasks\|epics\|waves\|docs\|runs\|executions\|messages\|approvals\|forks\|flaky\|projects\|queue\|escalations] [--grep <text>]` |
+| List or search records | `tusker list [tasks\|epics\|waves\|runs\|executions\|messages\|approvals\|forks\|flaky\|projects\|queue\|escalations] [--grep <text>]` |
 | Next pickable task | `tusker list --next` |
 | Create a record | `tusker new epic\|task\|gate\|decision\|wave\|batch\|fork\|flaky\|doc ...` |
 | Change a record | `tusker edit <ID> ...` |
@@ -110,6 +110,14 @@ Actors supplied with `--by human:<name>` may be used from an agent session by de
 | Decide one access request | `tusker approvals respond <id> --allow-once\|--block [--by human:<actor>]` |
 | Messages | `tusker message ask [--notify\|--severity P0-P2]`, `tusker message reply`, `tusker message mark <ID> --consumed\|--applied` |
 | Start the local service | `tusker serve` |
+
+`tusker list tasks` prints what can be picked up: ready, review and rework tasks
+by priority, one `ID status prio title` row each with the full title, 20 rows at
+most, ending with `+N ready, N backlog, ...: --status <s> --limit <n>` for what
+it left out. `--status`, `--epic`, `--wave`, `--all`, `--closed` and `--limit`
+widen it; `--json` is unchanged and unbounded. `tusker list` prints the epics as
+`ACR n open/n done title`. `tusker list docs` is gone: browse with `tusker docs
+tree`, lint and staleness with `tusker check --only docs [--stale]`.
 
 `tusker list waves` prints one line per wave with ID, title, status, effective
 authorization, total task count, and done count. `tusker list runs` reads the
@@ -298,8 +306,11 @@ routine routing so unused profiles do not consume context.
 - A domain in `.tusker/docs.yaml` is a slug, or a map with `name` and `covers`
   (one line: what it covers and, after `Not:`, where neighbouring topics live).
 <!-- docs-check: ignore-path .tusker/docs.yaml -->
-- `tusker check --only docs` is the docs lint. It exits nonzero on errors and
-  ends with one line such as `docs: 0 errors, 13 stale, 2 long`. With
+- `tusker check` prints a verdict line first (`check: ok: 0 errors, 54 stale
+  docs, ...`), then errors, then one line per warning code with its count;
+  `--code <CODE>` or `--verbose` list the instances and `--stale` the stale docs
+  (commit ids shortened to 8 hex). A green `--only docs` is one line.
+  `tusker check --only docs` is the docs lint. It exits nonzero on errors. With
   `.tusker/docs.yaml` present, Markdown outside `docs/system` fails unless
   allowed; with domains listed, each document needs the one-shape front matter
   (kind `doc|decision|proposal|evidence`, subject = file name, domain = folder,

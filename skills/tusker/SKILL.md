@@ -25,12 +25,9 @@ task with `rework_of`.
 
 ## Docs
 
-`tusker docs find <terms>` (`--domain`, `--kind`, `--topic`) prints two lines a
-hit, `path:line  kind/status` then `read_when · > best line`; a weak hit ends
-with the domains to try. Expand a domain with
-`tusker docs tree --domain <d> [--topic <t>]`. `tusker show <doc> --outline`
-lists a doc's headings with file lines, then `--section <heading>` or
-`sed -n <first>,<last>p` reads one.
+`tusker docs find <terms>` (`--domain`, `--kind`, `--topic`) prints `path:line`
+hits; a weak hit lists domains. `tusker docs tree --domain <d>` expands one;
+`tusker show <doc> --outline` lists headings, `--section <h>` reads one.
 
 A doc is `docs/system/<domain>/<subject>.md` (domains and scope:
 `.tusker/docs.yaml`). Front matter: `kind`, `subject` (= file name), `domain`
