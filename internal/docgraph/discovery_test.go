@@ -178,7 +178,7 @@ func TestDocsMetadata(t *testing.T) {
 	}{
 		{name: "subject list", body: "subject: [metadata]"},
 		{name: "title number", body: "title: 7"},
-		{name: "keywords mixed list", body: "keywords: [metadata, 7]"},
+		{name: "keywords nested list", body: "keywords: [metadata, [7]]"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			_, err := ParseDocHeaders("docs/system/metadata.md", []byte("---\n"+test.body+"\npart_of: overview\nstatus: canonical\n---\n# Metadata\n"))

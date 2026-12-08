@@ -95,18 +95,9 @@ func checkPlan(args Args) ([]checkStep, error) {
 		}
 		return code, err
 	})
-	add("docs", "docs check", func(a Args) (int, error) {
-		err := docsCmd("check", a)
-		// Doc lint is advisory unless --strict; the report still prints.
-		if failure := (*docsCheckFailure)(nil); errors.As(err, &failure) && !a.Bool("strict") {
-			return 0, nil
-		}
-		return 0, err
-	})
-	add("docs", "docs status --stale", func(a Args) (int, error) {
-		a["stale"] = "true"
-		return 0, docsCmd("status", a)
-	})
+	// Doc lint fails on errors; baselined files, stale and long docs are
+	// counted on its summary line (stale fails only under --strict).
+	add("docs", "docs lint", run0(docsCheckCmd))
 	if since := strings.TrimSpace(args.String("since")); since != "" && since != "true" {
 		add("docs", "docs touch", func(a Args) (int, error) {
 			a["since"] = since
@@ -267,6 +258,7 @@ func captureCheckStdout(fn func()) []byte {
 func printCheckHelp() {
 	fmt.Println(`Usage:
   tusker check [--only setup,validate,skills,docs,acp] [--fix] [--since <ref>] [--strict] [--json]
+  tusker check --only docs [--staged] [--init-baseline|--update-baseline]
 
 Purpose:
   One health check for the repo and machine. Bare, it runs:
@@ -274,7 +266,10 @@ Purpose:
     validate  vault schema and workflow rules (same as tusker check --only validate)
     skills    project skill package (old skill doctor) and stray AGENTS.md/CLAUDE.md
               guidance (old skill audit-agent-guidance)
-    docs      docs front matter and links (old docs check) and stale docs (old docs status --stale)
+    docs      docs lint: front matter per kind, domain and topics, subjects, tombstones,
+              links and code paths, evidence on findings pages, raw folders, and
+              Markdown outside docs/system (rules that need .tusker/docs.yaml run
+              only when it exists); stale and long docs are counted warnings
     acp       ACP adapter bundle (old acp doctor); only when named in --only
 
 Behavior:
@@ -282,14 +277,20 @@ Behavior:
   - --fix first applies deterministic repairs: setup repair, vault mount repair,
     reconcile, reindex, and docs map when stale; then runs the checks
   - --since <ref> adds the docs touch-rule check for code changed since <ref>
-  - fails only on state that breaks the tracker; doc lint, task style, layout,
-    and agent-guidance findings print as warnings
-  - --strict makes those findings, skill warnings, and stale docs fail
+  - fails on state that breaks the tracker and on doc lint errors; task style,
+    layout, and agent-guidance findings print as warnings
+  - docs prints one summary line, for example: docs: 0 errors (412 baselined
+    files with 1585 more), 13 stale, 2 long
+  - --staged lints only staged files (the pre-commit hook; see tusker hooks install)
+  - --init-baseline records every currently violating file in the baseline named
+    by .tusker/docs.yaml; --update-baseline rewrites it and refuses to add a file
+  - --strict makes the warnings, skill warnings, and stale docs fail
   - --json prints one object with a section per part
 
 Examples:
   tusker check
   tusker check --only docs --since origin/main
+  tusker check --only docs --staged
   tusker check --fix
   tusker check --only acp --json`)
 }

@@ -27,6 +27,9 @@ const (
 	KindDoc      Kind = "doc"
 	KindProposal Kind = "proposal"
 	KindDecision Kind = "decision"
+	// KindEvidence records one measurement, experiment, investigation or
+	// incident: the question, the verdict, the date and where the raw data is.
+	KindEvidence Kind = "evidence"
 
 	// KindCanonical and KindSpec are legacy compatibility spellings retained
 	// for documents that predate explicit kinds. New documents must use the
@@ -193,6 +196,8 @@ func normalizeKind(value string) (Kind, bool) {
 		return KindProposal, true
 	case "decision":
 		return KindDecision, true
+	case "evidence":
+		return KindEvidence, true
 	case "spec":
 		return KindProposal, true
 	case "canonical":
@@ -203,7 +208,7 @@ func normalizeKind(value string) (Kind, bool) {
 }
 
 func validateFrontmatterTypes(frontmatter map[string]any) error {
-	for _, key := range []string{"title", "subject", "part_of", "decides_for", "status", "superseded_by", "read_when", "skip_when", "kind", "code_conformance"} {
+	for _, key := range []string{"title", "subject", "part_of", "decides_for", "status", "superseded_by", "read_when", "skip_when", "kind", "code_conformance", "domain", "question", "verdict", "decided_by"} {
 		value, ok := frontmatter[key]
 		if !ok || value == nil {
 			continue
@@ -219,7 +224,7 @@ func validateFrontmatterTypes(frontmatter map[string]any) error {
 			return &ParseError{Code: "DOC_HEADER_TYPE_INVALID", Message: `front matter field "last_verified" must be a date or string`}
 		}
 	}
-	for _, key := range []string{"keywords", "describes", "updates", "sources", "aliases"} {
+	for _, key := range []string{"keywords", "describes", "updates", "sources", "aliases", "topics", "raw"} {
 		value, ok := frontmatter[key]
 		if !ok || value == nil {
 			continue
@@ -239,8 +244,13 @@ func validStringListValue(value any) bool {
 	case []string:
 		return true
 	case []any:
+		// YAML reads bare numbers, booleans and dates in a flow list as
+		// their own types; `keywords: [IVF_RQ, 512]` is still a list of
+		// names. Nested lists and maps are not.
 		for _, item := range current {
-			if _, ok := item.(string); !ok {
+			switch item.(type) {
+			case string, int, int64, uint64, float64, bool, time.Time:
+			default:
 				return false
 			}
 		}
@@ -326,7 +336,7 @@ func pathChanged(path string, changed []string) bool {
 // docs/system, .tusker/specs, and .tusker/specs/decisions. It returns named,
 // header issues and reserves the error return for repository I/O.
 func LoadRepository(repoRoot string) (Corpus, []Issue, error) {
-	documents, issues, err := scanRepository(repoRoot)
+	documents, issues, err := scanRepository(repoRoot, validateHeader)
 	if err != nil {
 		return Corpus{}, nil, err
 	}
@@ -340,57 +350,8 @@ func ValidateRepository(repoRoot string) ([]Issue, error) {
 	if err != nil {
 		return nil, err
 	}
-
-	bySubject := make(map[string][]Document)
-	for _, doc := range corpus.Documents {
-		if strings.TrimSpace(doc.Subject) != "" {
-			bySubject[doc.Subject] = append(bySubject[doc.Subject], doc)
-		}
-	}
-	for subject, matches := range bySubject {
-		if len(matches) < 2 {
-			continue
-		}
-		paths := make([]string, 0, len(matches))
-		for _, doc := range matches {
-			paths = append(paths, doc.Path)
-		}
-		sort.Strings(paths)
-		for _, doc := range matches {
-			issues = append(issues, Issue{
-				Code:    "DOC_DUPLICATE_SUBJECT",
-				Path:    doc.Path,
-				Message: fmt.Sprintf("duplicate subject %q; also declared in %s", subject, strings.Join(pathsWithout(paths, doc.Path), ", ")),
-			})
-		}
-	}
-
-	knownSubjects := make(map[string]struct{}, len(bySubject))
-	for subject := range bySubject {
-		knownSubjects[subject] = struct{}{}
-	}
-	for _, doc := range corpus.Documents {
-		if strings.EqualFold(strings.TrimSpace(doc.Status), "superseded") {
-			if strings.TrimSpace(doc.SupersededBy) == "" {
-				issues = append(issues, Issue{
-					Code:    "DOC_TOMBSTONE_SUCCESSOR_MISSING",
-					Path:    doc.Path,
-					Message: "superseded document must name its successor with superseded_by",
-				})
-				continue
-			}
-			if _, ok := knownSubjects[doc.SupersededBy]; !ok {
-				issues = append(issues, Issue{
-					Code:    "DOC_TOMBSTONE_SUCCESSOR_NOT_FOUND",
-					Path:    doc.Path,
-					Message: fmt.Sprintf("superseded document names successor %q, but that subject does not exist", doc.SupersededBy),
-				})
-			}
-		}
-	}
-	issues = append(issues, brokenLinkIssues(corpus)...)
+	issues = append(issues, crossDocumentIssues(corpus)...)
 	issues = append(issues, deadRefIssues(repoRoot, corpus)...)
-
 	sortIssues(issues)
 	return issues, nil
 }
@@ -405,7 +366,15 @@ func ValidateCorpus(corpus Corpus) []Issue {
 	for _, doc := range corpus.Documents {
 		issues = append(issues, validateHeader(doc)...)
 	}
+	issues = append(issues, crossDocumentIssues(corpus)...)
+	sortIssues(issues)
+	return issues
+}
 
+// crossDocumentIssues reports duplicate subjects, unresolvable tombstone
+// successors and dangling semantic links.
+func crossDocumentIssues(corpus Corpus) []Issue {
+	var issues []Issue
 	bySubject := make(map[string][]Document)
 	for _, doc := range corpus.Documents {
 		if strings.TrimSpace(doc.Subject) != "" {
@@ -429,37 +398,30 @@ func ValidateCorpus(corpus Corpus) []Issue {
 			})
 		}
 	}
-
-	knownSubjects := make(map[string]struct{}, len(bySubject))
-	for subject := range bySubject {
-		knownSubjects[subject] = struct{}{}
-	}
 	for _, doc := range corpus.Documents {
-		if strings.EqualFold(strings.TrimSpace(doc.Status), "superseded") {
-			if strings.TrimSpace(doc.SupersededBy) == "" {
-				issues = append(issues, Issue{
-					Code:    "DOC_TOMBSTONE_SUCCESSOR_MISSING",
-					Path:    doc.Path,
-					Message: "superseded document must name its successor with superseded_by",
-				})
-				continue
-			}
-			if _, ok := knownSubjects[doc.SupersededBy]; !ok {
-				issues = append(issues, Issue{
-					Code:    "DOC_TOMBSTONE_SUCCESSOR_NOT_FOUND",
-					Path:    doc.Path,
-					Message: fmt.Sprintf("superseded document names successor %q, but that subject does not exist", doc.SupersededBy),
-				})
-			}
+		if !strings.EqualFold(strings.TrimSpace(doc.Status), "superseded") {
+			continue
+		}
+		if strings.TrimSpace(doc.SupersededBy) == "" {
+			issues = append(issues, Issue{
+				Code:    "DOC_TOMBSTONE_SUCCESSOR_MISSING",
+				Path:    doc.Path,
+				Message: "superseded document must name its successor with superseded_by",
+			})
+			continue
+		}
+		if _, ok := bySubject[doc.SupersededBy]; !ok {
+			issues = append(issues, Issue{
+				Code:    "DOC_TOMBSTONE_SUCCESSOR_NOT_FOUND",
+				Path:    doc.Path,
+				Message: fmt.Sprintf("superseded document names successor %q, but that subject does not exist", doc.SupersededBy),
+			})
 		}
 	}
-	issues = append(issues, brokenLinkIssues(corpus)...)
-
-	sortIssues(issues)
-	return issues
+	return append(issues, brokenLinkIssues(corpus)...)
 }
 
-func scanRepository(repoRoot string) ([]Document, []Issue, error) {
+func scanRepository(repoRoot string, header func(Document) []Issue) ([]Document, []Issue, error) {
 	root, err := filepath.Abs(repoRoot)
 	if err != nil {
 		return nil, nil, err
@@ -468,7 +430,7 @@ func scanRepository(repoRoot string) ([]Document, []Issue, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	return parseCorpusPaths(root, paths)
+	return parseCorpusPaths(root, paths, header)
 }
 
 // corpusPaths lists the absolute, sorted Markdown paths scanRepository reads.
@@ -494,11 +456,14 @@ func corpusPaths(root string) ([]string, error) {
 			if entry.Type()&fs.ModeSymlink != 0 {
 				return nil
 			}
-			// Only the known generated corpus index is excluded. Authored
-			// indexes (00-index.md files and any authored nested INDEX.md)
-			// remain visible corpus members.
+			// Generated maps (they open with the docs-map marker) and raw
+			// evidence data are not documents. Authored indexes (00-index.md
+			// and any authored nested INDEX.md) remain corpus members.
+			if rel, relErr := filepath.Rel(root, path); relErr == nil && isRawDataPath(filepath.ToSlash(rel)) {
+				return nil
+			}
 			if strings.EqualFold(entry.Name(), "INDEX.md") {
-				if rel, relErr := filepath.Rel(root, path); relErr == nil && filepath.ToSlash(rel) == legacyIndexRelPath {
+				if rel, relErr := filepath.Rel(root, path); relErr == nil && filepath.ToSlash(rel) == legacyIndexRelPath || isGeneratedMap(path) {
 					return nil
 				}
 			}
@@ -515,7 +480,7 @@ func corpusPaths(root string) ([]string, error) {
 	return paths, nil
 }
 
-func parseCorpusPaths(root string, paths []string) ([]Document, []Issue, error) {
+func parseCorpusPaths(root string, paths []string, header func(Document) []Issue) ([]Document, []Issue, error) {
 	var documents []Document
 	var issues []Issue
 	for _, path := range paths {
@@ -545,7 +510,7 @@ func parseCorpusPaths(root string, paths []string) ([]Document, []Issue, error) 
 			continue
 		}
 		documents = append(documents, doc)
-		issues = append(issues, validateHeader(doc)...)
+		issues = append(issues, header(doc)...)
 	}
 	return documents, issues, nil
 }
@@ -574,7 +539,7 @@ func validateHeader(doc Document) []Issue {
 	}
 	if _, declared := doc.Raw["kind"]; declared && strings.TrimSpace(scalar(doc.Raw["kind"])) != "" {
 		if _, ok := normalizeKind(scalar(doc.Raw["kind"])); !ok {
-			issues = append(issues, Issue{Code: "DOC_KIND_INVALID", Path: doc.Path, Message: fmt.Sprintf("unknown document kind %q; declare one of doc, proposal, or decision", strings.TrimSpace(scalar(doc.Raw["kind"])))})
+			issues = append(issues, Issue{Code: "DOC_KIND_INVALID", Path: doc.Path, Message: fmt.Sprintf("unknown document kind %q; declare one of doc, proposal, decision, or evidence", strings.TrimSpace(scalar(doc.Raw["kind"])))})
 		}
 	}
 	if !ValidLifecycle(doc.Kind, doc.KindSource, doc.Status) {
@@ -618,6 +583,8 @@ func LifecycleValues(kind Kind) []string {
 		return []string{"proposed", "accepted", "implemented", "superseded"}
 	case KindDecision:
 		return []string{"proposed", "accepted", "superseded"}
+	case KindEvidence:
+		return []string{"final", "superseded"}
 	default:
 		return []string{"current", "superseded"}
 	}

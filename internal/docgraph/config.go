@@ -1,0 +1,172 @@
+package docgraph
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"gopkg.in/yaml.v3"
+)
+
+// DocsConfigRelPath is the project documentation config. Without it the
+// repository keeps the legacy rules: no outside-home lint, no baseline, and
+// no domain/shape checks.
+const DocsConfigRelPath = ".tusker/docs.yaml"
+
+// DocsConfigEnv points at an alternative docs config file, so a repository's
+// lint can be previewed without writing into it.
+const DocsConfigEnv = "TUSKER_DOCS_CONFIG"
+
+// DefaultTopics is the closed topic list used when a project names none.
+var DefaultTopics = []string{"architecture", "performance", "quality", "cost", "reliability", "storage", "security", "build", "deploy", "agents", "product", "data"}
+
+// DefaultAllowOutsideHome lists Markdown that may live outside the docs home
+// when a project names no list of its own.
+var DefaultAllowOutsideHome = []string{
+	"README.md", "**/README.md", "CHANGELOG.md", "**/CHANGELOG.md", "AGENTS.md", "**/AGENTS.md",
+	"CLAUDE.md", "**/CLAUDE.md", "DOSSIER.md", "**/SKILL.md", ".claude/**", ".agents/**",
+	".tusker/scratch/**", "**/tests/fixtures/**",
+}
+
+// Config is the parsed project docs config with defaults applied.
+type Config struct {
+	// Present is true when a config file was found; outside-home lint and
+	// the baseline apply only then.
+	Present          bool     `json:"present"`
+	Path             string   `json:"path,omitempty"`
+	Home             string   `json:"home"`
+	Domains          []string `json:"domains"`
+	Topics           []string `json:"topics"`
+	AllowOutsideHome []string `json:"allow_outside_home"`
+	RawInlineLimitMB int      `json:"raw_inline_limit_mb"`
+	Baseline         string   `json:"baseline"`
+}
+
+// Shaped reports whether the one-shape rules (domain, topics, the per-kind
+// required fields) apply. They need a domain list.
+func (c Config) Shaped() bool { return len(c.Domains) > 0 }
+
+// LoadConfig reads .tusker/docs.yaml (or $TUSKER_DOCS_CONFIG) and fills
+// defaults. A missing file yields the defaults with Present false.
+func LoadConfig(repoRoot string) (Config, error) {
+	cfg := Config{Home: DocsSystemRoot, Topics: DefaultTopics, AllowOutsideHome: DefaultAllowOutsideHome, RawInlineLimitMB: 5, Baseline: ".tusker/docs-baseline.txt"}
+	path := strings.TrimSpace(os.Getenv(DocsConfigEnv))
+	if path == "" {
+		path = filepath.Join(repoRoot, filepath.FromSlash(DocsConfigRelPath))
+	}
+	data, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return cfg, nil
+	}
+	if err != nil {
+		return cfg, err
+	}
+	var raw struct {
+		Home             string   `yaml:"home"`
+		Domains          []string `yaml:"domains"`
+		Topics           []string `yaml:"topics"`
+		AllowOutsideHome []string `yaml:"allow_outside_home"`
+		RawInlineLimitMB *int     `yaml:"raw_inline_limit_mb"`
+		Baseline         string   `yaml:"baseline"`
+	}
+	if err := yaml.Unmarshal(data, &raw); err != nil {
+		return cfg, fmt.Errorf("%s: %w", path, err)
+	}
+	cfg.Present, cfg.Path = true, path
+	if home := strings.Trim(filepath.ToSlash(strings.TrimSpace(raw.Home)), "/"); home != "" && home != DocsSystemRoot {
+		return cfg, fmt.Errorf("%s: home %q is not supported; the managed home is %s", path, raw.Home, DocsSystemRoot)
+	}
+	cfg.Domains = cleanList(raw.Domains)
+	if topics := cleanList(raw.Topics); len(topics) > 0 {
+		cfg.Topics = topics
+	}
+	if raw.AllowOutsideHome != nil {
+		cfg.AllowOutsideHome = cleanList(raw.AllowOutsideHome)
+	}
+	if raw.RawInlineLimitMB != nil {
+		cfg.RawInlineLimitMB = *raw.RawInlineLimitMB
+	}
+	if baseline := strings.TrimSpace(raw.Baseline); baseline != "" {
+		cfg.Baseline = baseline
+	}
+	return cfg, nil
+}
+
+func cleanList(values []string) []string {
+	out := make([]string, 0, len(values))
+	for _, value := range values {
+		if value = strings.TrimSpace(value); value != "" {
+			out = append(out, value)
+		}
+	}
+	return out
+}
+
+// DocumentDomain returns the domain a managed path sits in: the first folder
+// under the home, or during the transition the folder after home/domains/.
+// Files directly in the home have no domain.
+func DocumentDomain(path string) string {
+	rel, ok := strings.CutPrefix(filepath.ToSlash(path), DocsSystemRoot+"/")
+	if !ok {
+		return ""
+	}
+	parts := strings.Split(rel, "/")
+	if parts[0] == "domains" && len(parts) > 2 {
+		return parts[1]
+	}
+	if len(parts) > 1 {
+		return parts[0]
+	}
+	return ""
+}
+
+// DeclaredDomain is the document's domain field, falling back to its folder.
+func DeclaredDomain(doc Document) string {
+	if domain := scalar(doc.Raw["domain"]); domain != "" {
+		return domain
+	}
+	return DocumentDomain(doc.Path)
+}
+
+// Topics returns the document's declared topics.
+func Topics(doc Document) []string { return list(doc.Raw["topics"]) }
+
+// isRawDataPath reports whether a path sits inside an evidence raw folder:
+// home/<domain>/evidence/<subject>/... (or the domains/ transition form).
+func isRawDataPath(path string) bool {
+	_, ok := rawFolderOf(path)
+	return ok
+}
+
+// rawFolderOf returns the evidence raw folder containing path.
+func rawFolderOf(path string) (string, bool) {
+	rel, ok := strings.CutPrefix(filepath.ToSlash(path), DocsSystemRoot+"/")
+	if !ok {
+		return "", false
+	}
+	parts := strings.Split(rel, "/")
+	offset := 0
+	if parts[0] == "domains" {
+		offset = 1
+	}
+	// <domain>/evidence/<subject>/<file...>
+	if len(parts) < offset+4 || parts[offset+1] != "evidence" {
+		return "", false
+	}
+	return DocsSystemRoot + "/" + strings.Join(parts[:offset+3], "/"), true
+}
+
+// isGeneratedMap reports whether a file is a Tusker-generated docs map: it
+// opens with the docs-map begin marker.
+func isGeneratedMap(path string) bool {
+	file, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer file.Close()
+	head := make([]byte, len(docsMapBeginMarker))
+	n, _ := file.Read(head)
+	return string(head[:n]) == docsMapBeginMarker
+}

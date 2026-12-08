@@ -2,6 +2,8 @@ package main
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 
 	"tusker/internal/docgraph"
@@ -15,12 +17,18 @@ type docsCheckIssue struct {
 }
 
 type docsCheckResult struct {
-	Schema        string           `json:"schema"`
-	Valid         bool             `json:"valid"`
-	Subject       string           `json:"subject,omitempty"`
-	Path          string           `json:"path,omitempty"`
-	DocumentCount int              `json:"document_count"`
-	Issues        []docsCheckIssue `json:"issues"`
+	Schema          string           `json:"schema"`
+	Valid           bool             `json:"valid"`
+	Subject         string           `json:"subject,omitempty"`
+	Path            string           `json:"path,omitempty"`
+	Staged          bool             `json:"staged,omitempty"`
+	DocumentCount   int              `json:"document_count"`
+	Issues          []docsCheckIssue `json:"issues"`
+	Baselined       int              `json:"baselined_files"`
+	BaselinedIssues int              `json:"baselined_issues"`
+	BaselineClean   int              `json:"baseline_clean"`
+	Stale           []string         `json:"stale"`
+	Long            []string         `json:"long"`
 }
 
 // docsCheckFailure carries a normal validation exit without asking main to
@@ -33,80 +41,135 @@ func (e *docsCheckFailure) Error() string {
 	return fmt.Sprintf("documentation check found %d issue%s", e.Count, plural(e.Count))
 }
 
+// docsCheckCmd is the documentation lint behind `tusker check --only docs`.
+// Errors fail; files in the baseline are counted, not reported; stale and
+// long documents are warnings with counts. --staged lints only staged files.
 func docsCheckCmd(args Args) error {
 	vaultPath, err := resolveVaultPath(args, false)
 	if err != nil {
 		return err
 	}
 	repoRoot := v7RepoRoot(vaultPath)
-	corpus, loadIssues, err := docgraph.LoadRepository(repoRoot)
+	cfg, err := docgraph.LoadConfig(repoRoot)
+	if err != nil {
+		return tuskerError(errorConfigInvalid, err.Error())
+	}
+	staged := args.Bool("staged")
+	initBaseline, updateBaseline := args.Bool("init-baseline"), args.Bool("update-baseline")
+	if (initBaseline || updateBaseline) && staged {
+		return tuskerError(errorInvalidArg, "--init-baseline and --update-baseline lint the whole tree; drop --staged")
+	}
+	result := docsCheckResult{Schema: "tusker.docs-check/v2", Staged: staged, Issues: []docsCheckIssue{}, Stale: []string{}, Long: []string{}}
+	var only []string
+	if ref := strings.TrimSpace(positionalPhrase(args)); ref != "" {
+		if result.Path, result.Subject, err = docsCheckTarget(repoRoot, ref); err != nil {
+			return err
+		}
+		only = []string{result.Path}
+	} else if staged {
+		output, gitErr := gitCombined(repoRoot, "diff", "--cached", "--name-only", "-z", "--diff-filter=ACMR")
+		if gitErr != nil {
+			return tuskerError(errorInvalidArg, "--staged needs a git work tree: "+gitErr.Error())
+		}
+		only = append([]string{}, splitGitPaths(output)...)
+	}
+	report, err := docgraph.Lint(repoRoot, cfg, only)
 	if err != nil {
 		return err
 	}
-	result := docsCheckResult{Schema: "tusker.docs-check/v1", DocumentCount: len(corpus.Documents), Issues: []docsCheckIssue{}}
-	ref := strings.TrimSpace(positionalPhrase(args))
-	if ref != "" {
-		pathRef := strings.Contains(ref, "/") || strings.HasSuffix(strings.ToLower(ref), ".md")
-		if pathRef {
-			clean, pathErr := docgraph.NormalizeManagedPath(ref)
-			if pathErr != nil {
-				return docsDiscoveryError(pathErr)
-			}
-			for _, issue := range loadIssues {
-				if issue.Path == clean {
-					result.Path = clean
-					break
-				}
-			}
-			if result.Path == "" {
-				_, resolver, doc, _, _, resolveErr := docsResolveDocument(repoRoot, ref, false)
-				if resolveErr != nil {
-					return docsDiscoveryError(resolveErr)
-				}
-				_ = resolver
-				result.Subject, result.Path = doc.Subject, doc.Path
-			}
-		} else {
-			_, resolver, doc, _, _, resolveErr := docsResolveDocument(repoRoot, ref, false)
-			if resolveErr != nil {
-				return docsDiscoveryError(resolveErr)
-			}
-			_ = resolver
-			result.Subject, result.Path = doc.Subject, doc.Path
+	if initBaseline || updateBaseline {
+		if err := docgraph.WriteBaseline(repoRoot, cfg, report.Violating, initBaseline); err != nil {
+			return tuskerError(errorInvalidTransition, err.Error())
+		}
+		report.BaselinedIssues += len(report.Errors)
+		report.Errors, report.Baselined, report.BaselineClean = nil, len(report.Violating), nil
+		if !args.Bool("json") {
+			fmt.Printf("Baseline %s written: %d files.\n", cfg.Baseline, len(report.Violating))
 		}
 	}
-	issues, err := docgraph.ValidateRepository(repoRoot)
-	if err != nil {
-		return err
+	result.DocumentCount = report.Documents
+	result.Baselined, result.BaselinedIssues, result.BaselineClean = report.Baselined, report.BaselinedIssues, len(report.BaselineClean)
+	result.Long = append(result.Long, report.Long...)
+	for _, issue := range report.Errors {
+		result.Issues = append(result.Issues, docsCheckIssue{Code: issue.Code, Path: issue.Path, Message: issue.Message, Repair: docsRepairHint(issue.Code)})
 	}
-	for _, issue := range issues {
-		if result.Path != "" && issue.Path != result.Path {
-			continue
+	var stale []docgraph.FreshnessRecord
+	if only == nil {
+		records, err := docgraph.DocsFreshness(repoRoot)
+		if err != nil {
+			return err
 		}
-		result.Issues = append(result.Issues, docsCheckIssue{
-			Code: issue.Code, Path: issue.Path, Message: issue.Message, Repair: docsRepairHint(issue.Code),
-		})
+		for _, record := range records {
+			if record.Stale {
+				stale = append(stale, record)
+				result.Stale = append(result.Stale, record.Document.Path)
+			}
+		}
 	}
 	result.Valid = len(result.Issues) == 0
+	failed := !result.Valid || (args.Bool("strict") && len(result.Stale) > 0)
 	if args.Bool("json") {
 		emitJSON(result)
-		if !result.Valid {
-			return &docsCheckFailure{Count: len(result.Issues)}
+	} else {
+		for _, issue := range result.Issues {
+			fmt.Printf("[%s] %s: %s\n  repair: %s\n", issue.Code, issue.Path, issue.Message, issue.Repair)
 		}
-		return nil
-	}
-	if result.Valid {
-		if result.Path == "" {
-			fmt.Printf("Documentation check passed (%d documents).\n", result.DocumentCount)
-		} else {
-			fmt.Printf("Documentation check passed for %s.\n", result.Path)
+		for _, record := range stale {
+			fmt.Printf("stale: %s (%s): %d commits touched its describes since %s\n", record.Document.Path, record.Document.Subject, record.TouchingCommits, record.Document.LastVerified)
 		}
-		return nil
+		for _, path := range result.Long {
+			fmt.Printf("long: %s is over %d lines\n", path, docgraph.LongDocumentLines)
+		}
+		fmt.Println(docsCheckSummary(result))
 	}
-	for _, issue := range result.Issues {
-		fmt.Printf("[%s] %s: %s\n  repair: %s\n", issue.Code, issue.Path, issue.Message, issue.Repair)
+	if failed {
+		count := len(result.Issues)
+		if args.Bool("strict") {
+			count += len(result.Stale)
+		}
+		return &docsCheckFailure{Count: count}
 	}
-	return &docsCheckFailure{Count: len(result.Issues)}
+	return nil
+}
+
+// docsCheckSummary is the one honest line: `docs: 0 errors, 13 stale, 2 long`.
+func docsCheckSummary(result docsCheckResult) string {
+	line := fmt.Sprintf("docs: %d error%s", len(result.Issues), plural(len(result.Issues)))
+	if result.Baselined > 0 {
+		line += fmt.Sprintf(" (%d baselined file%s with %d more)", result.Baselined, plural(result.Baselined), result.BaselinedIssues)
+	}
+	if !result.Staged && result.Path == "" {
+		line += fmt.Sprintf(", %d stale", len(result.Stale))
+	}
+	line += fmt.Sprintf(", %d long", len(result.Long))
+	if result.BaselineClean > 0 {
+		line += fmt.Sprintf("; %d baseline entr%s now clean, run --update-baseline", result.BaselineClean, map[bool]string{true: "y", false: "ies"}[result.BaselineClean == 1])
+	}
+	return line
+}
+
+// docsCheckTarget resolves a subject or path argument to the one file to lint.
+func docsCheckTarget(repoRoot, ref string) (string, string, error) {
+	if strings.Contains(ref, "/") || strings.HasSuffix(strings.ToLower(ref), ".md") {
+		clean, pathErr := docgraph.NormalizeManagedPath(ref)
+		if pathErr != nil {
+			return "", "", docsDiscoveryError(pathErr)
+		}
+		// A regular file with a broken header cannot resolve as a document
+		// but is still lintable; symlinks and escapes fail in the resolver.
+		if info, statErr := os.Lstat(filepath.Join(repoRoot, filepath.FromSlash(clean))); statErr == nil && info.Mode().IsRegular() {
+			_, _, doc, _, _, resolveErr := docsResolveDocument(repoRoot, ref, false)
+			if resolveErr != nil {
+				return clean, "", nil
+			}
+			return doc.Path, doc.Subject, nil
+		}
+	}
+	_, _, doc, _, _, resolveErr := docsResolveDocument(repoRoot, ref, false)
+	if resolveErr != nil {
+		return "", "", docsDiscoveryError(resolveErr)
+	}
+	return doc.Path, doc.Subject, nil
 }
 
 func docsRepairHint(code string) string {
@@ -127,6 +190,22 @@ func docsRepairHint(code string) string {
 		return "update the existing subject in place or create an explicit superseded signpost"
 	case "DOC_HEADER_MISSING", "DOC_HEADER_PARSE_ERROR":
 		return "repair the YAML front matter, then rerun this check"
+	case "DOC_OUTSIDE_HOME":
+		return "move the file under docs/system/<domain>/ with front matter, delete it, or allow it in .tusker/docs.yaml"
+	case "DOC_DOMAIN_INVALID":
+		return "set domain to the folder the file sits in, from the configured list in .tusker/docs.yaml"
+	case "DOC_TOPICS_INVALID":
+		return "use one to three topics from the closed list in .tusker/docs.yaml"
+	case "DOC_SUBJECT_FILENAME":
+		return "rename the file to <subject>.md or fix the subject (a findings page is <domain>-findings)"
+	case "DOC_EVIDENCE_UNLINKED":
+		return "add a row naming this evidence subject to its domain's findings.md in the same commit"
+	case "DOC_RAW_ORPHAN":
+		return "name the folder in an evidence document's raw field, or delete it"
+	case "DOC_RAW_TOO_LARGE":
+		return "move the raw data to object storage and put its key in raw"
+	case "DOC_KIND_INVALID", "DOC_LIFECYCLE_INVALID":
+		return "use kind doc|decision|proposal|evidence with a status valid for that kind"
 	case "DOC_HEADER_TYPE_INVALID":
 		return "use strings or lists of strings for the declared header field, then rerun this check"
 	default:

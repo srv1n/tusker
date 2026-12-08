@@ -54,7 +54,7 @@ func CachedResolver(repoRoot string) (*Resolver, error) {
 	if ok && cached.signature == signature {
 		return cached.resolver, nil
 	}
-	documents, _, err := parseCorpusPaths(root, paths)
+	documents, _, err := parseCorpusPaths(root, paths, validateHeader)
 	if err != nil {
 		return nil, err
 	}
