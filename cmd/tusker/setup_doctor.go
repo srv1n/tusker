@@ -98,6 +98,19 @@ func setupDoctorCheck(args Args, apply bool) (int, error) {
 		emitJSON(report)
 		return code, nil
 	}
+	if c := activeCheckCollector; c != nil {
+		for _, finding := range report.Findings {
+			if finding.Status == "ok" {
+				continue
+			}
+			level := "warning"
+			if finding.Status == "error" && !finding.Changed {
+				level = "error"
+			}
+			c.add(level, issue(strings.ToUpper(finding.Code), finding.Message, finding.Path, finding.Action, nil))
+		}
+		return code, nil
+	}
 	verb := "Setup doctor"
 	if !report.DryRun {
 		verb = "Setup repair"

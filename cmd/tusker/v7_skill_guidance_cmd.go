@@ -66,12 +66,18 @@ func skillV7AuditAgentGuidanceCmd(args Args) (int, error) {
 		}
 		return 0, nil
 	}
-	if len(audit.Warnings) > 0 {
-		fmt.Println("Warnings:")
-		for _, warning := range audit.Warnings {
-			fmt.Printf("- %s\n", formatIssue(warning))
+	if activeCheckCollector != nil {
+		var found []Issue
+		for _, finding := range audit.Findings {
+			found = append(found, issue("AGENT_GUIDANCE_"+strings.ToUpper(finding.Classification), finding.Summary, finding.Path, "", nil))
 		}
+		reportIssues(nil, append(append([]Issue{}, audit.Warnings...), found...))
+		if len(audit.Findings) > 0 {
+			return 1, nil
+		}
+		return 0, nil
 	}
+	reportIssues(nil, audit.Warnings)
 	for _, updated := range audit.PointerUpdates {
 		fmt.Println("Updated bootstrap: " + updated)
 	}

@@ -714,20 +714,11 @@ func validateCmd(args Args) (int, error) {
 		}
 		return 0, nil
 	}
-	if len(warns) > 0 {
-		fmt.Println("Warnings:")
-		for _, warning := range warns {
-			fmt.Printf("- %s\n", formatIssue(warning))
-		}
-	}
+	reportIssues(errs, warns)
 	if len(errs) > 0 {
-		fmt.Println("Errors:")
-		for _, current := range errs {
-			fmt.Printf("- %s\n", formatIssue(current))
-		}
 		return 1, nil
 	}
-	if !args.Bool("quiet") {
+	if !args.Bool("quiet") && activeCheckCollector == nil {
 		fmt.Printf("Validation passed for %d notes and %d events.\n", len(notes), eventCount)
 	}
 	return 0, nil

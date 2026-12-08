@@ -158,26 +158,33 @@ func checkDocsMapIfStale(args Args) error {
 }
 
 // runCheckSteps runs every step even after a failure and returns the worst
-// exit code. --json captures each step's own JSON into one object.
+// exit code. --json captures each step's own JSON into one object. Text mode
+// collects every step's findings and prints one report: the verdict first,
+// then errors, then one line per warning code (see printCheckReport).
 func runCheckSteps(args Args, steps []checkStep) int {
 	jsonMode := args.Bool("json")
 	worst := 0
 	parts := map[string]*checkPartResult{}
+	collector := &checkCollector{seen: map[string]bool{}}
+	verbose := args.Bool("verbose")
+	var failedParts, rawFailures []string
 	for _, step := range steps {
 		stepArgs := checkStepArgs(args)
 		var code int
 		var err error
 		result := checkStepResult{Name: step.Name}
+		var out []byte
 		if jsonMode {
-			out := captureCheckStdout(func() { code, err = step.Run(stepArgs) })
+			out = captureCheckStdout(func() { code, err = step.Run(stepArgs) })
 			if trimmed := bytes.TrimSpace(out); json.Valid(trimmed) && len(trimmed) > 0 {
 				result.Report = json.RawMessage(trimmed)
 			} else {
 				result.Output = string(out)
 			}
 		} else {
-			fmt.Printf("== %s: %s ==\n", step.Part, step.Name)
-			code, err = step.Run(stepArgs)
+			activeCheckCollector = collector
+			out = captureCheckStdout(func() { code, err = step.Run(stepArgs) })
+			activeCheckCollector = nil
 		}
 		if err != nil {
 			var docsFailure *docsCheckFailure
@@ -185,15 +192,21 @@ func runCheckSteps(args Args, steps []checkStep) int {
 				issue := errorToIssue(err)
 				result.Error = &issue
 				if !jsonMode {
-					reportCLIError(err, false)
+					collector.add("error", issue)
 				}
 			}
 			if code == 0 {
 				code = 1
 			}
 		}
+		if text := strings.TrimRight(string(out), "\n"); !jsonMode && text != "" && (code != 0 || verbose || args.Bool("fix")) {
+			rawFailures = append(rawFailures, "-- "+step.Part+": "+step.Name+" --\n"+text)
+		}
 		result.ExitCode, result.OK = code, code == 0
 		worst = max(worst, code)
+		if code != 0 && !containsString(failedParts, step.Part) {
+			failedParts = append(failedParts, step.Part)
+		}
 		part := parts[step.Part]
 		if part == nil {
 			part = &checkPartResult{OK: true}
@@ -206,16 +219,7 @@ func runCheckSteps(args Args, steps []checkStep) int {
 		emitJSON(map[string]any{"schema": "tusker.check/v1", "ok": worst == 0, "exit_code": worst, "fix": args.Bool("fix"), "parts": parts})
 		return worst
 	}
-	fmt.Println("== summary ==")
-	for _, name := range checkPartNames {
-		if part := parts[name]; part != nil {
-			state := "ok"
-			if !part.OK {
-				state = "FAIL"
-			}
-			fmt.Printf("  %-9s %s\n", name, state)
-		}
-	}
+	printCheckReport(collector, args, worst, failedParts, rawFailures)
 	return worst
 }
 
@@ -224,7 +228,7 @@ func runCheckSteps(args Args, steps []checkStep) int {
 func checkStepArgs(args Args) Args {
 	out := Args{}
 	for key, value := range args {
-		if key == "only" || key == "fix" || key == "since" || strings.HasPrefix(key, "_pos") {
+		if key == "only" || key == "fix" || key == "since" || key == "verbose" || key == "code" || key == "stale" || strings.HasPrefix(key, "_pos") {
 			continue
 		}
 		out[key] = value
@@ -256,46 +260,28 @@ func captureCheckStdout(fn func()) []byte {
 }
 
 func printCheckHelp() {
-	fmt.Println(`Usage:
+	fmt.Println(`tusker check: one health check for the repo and machine.
+
+Usage:
   tusker check [--only setup,validate,skills,docs,acp] [--fix] [--since <ref>] [--strict] [--json]
-  tusker check --only docs [--staged] [--init-baseline|--update-baseline]
+  tusker check [--verbose | --code <CODE>] [--stale]
+  tusker check --only docs --staged [--init-baseline|--update-baseline]
 
-Purpose:
-  One health check for the repo and machine. Bare, it runs:
-    setup     setup drift (old setup doctor) and Obsidian mounts (old vault status)
-    validate  vault schema and workflow rules (same as tusker check --only validate)
-    skills    project skill package (old skill doctor) and stray AGENTS.md/CLAUDE.md
-              guidance (old skill audit-agent-guidance)
-    docs      docs lint: front matter per kind, domain and topics, subjects, tombstones,
-              links and code paths, evidence on findings pages, raw folders, and
-              Markdown outside docs/system (rules that need .tusker/docs.yaml run
-              only when it exists); stale and long docs are counted warnings
-    acp       ACP adapter bundle (old acp doctor); only when named in --only
+Output: a verdict line first (errors, warnings by count, stale and long docs), then
+errors, then one line per warning code with its count. --code <CODE> lists that
+code's instances, --verbose all of them, --stale the stale docs. Exit code is the
+worst part's; --strict makes warnings and stale docs fail. --json prints one object.
 
-Behavior:
-  - every part runs even after a failure; exit code is the worst part's
-  - --fix first applies deterministic repairs: setup repair, vault mount repair,
-    reconcile, reindex, and docs map when stale; then runs the checks
-  - --since <ref> adds the docs touch-rule check for code changed since <ref>
-  - fails on state that breaks the tracker and on doc lint errors; task style,
-    layout, and agent-guidance findings print as warnings
-  - docs prints one summary line, for example: docs: 0 errors (412 baselined
-    files with 1585 more), 13 stale, 2 long
-  - --staged lints the staged snapshot as a whole tree and fails only on errors
-    HEAD does not have, on baseline growth or a moved baseline, and, when managed
-    docs change, on a staged docs map that does not match the staged docs (the
-    pre-commit hook; see tusker hooks install)
-  - --init-baseline records every currently violating file in the baseline named
-    by .tusker/docs.yaml; --update-baseline rewrites it and refuses to add a file
-  - --strict makes the warnings, skill warnings, and stale docs fail
-  - --json prints one object with a section per part
+Parts: setup (setup drift, Obsidian mounts), validate (vault schema and workflow
+rules), skills (project skill package, stray AGENTS.md/CLAUDE.md guidance), docs
+(docs lint), acp (ACP adapter bundle, only when named).
 
-Examples:
-  tusker check
-  tusker check --only docs --since origin/main
-  tusker check --only docs --staged
-  tusker check --fix
-  tusker check --only acp --json`)
+--fix applies deterministic repairs first (setup, mounts, reconcile, reindex, docs
+map). --since <ref> adds the docs touch rule. --staged lints the staged snapshot
+and fails only on errors HEAD lacks (the pre-commit hook: tusker hooks install).
+
+Example:
+  tusker check --only docs`)
 }
 
 // workspaceModeCheck warns when .tusker config overrides the workspace mode
@@ -332,6 +318,12 @@ func workspaceModeCheck(args Args) (int, error) {
 	}
 	if args.Bool("json") {
 		return 0, json.NewEncoder(os.Stdout).Encode(map[string]string{"message": message})
+	}
+	if c := activeCheckCollector; c != nil {
+		if strings.HasPrefix(message, "Warning:") {
+			c.add("warning", issue("WORKSPACE_MODE_OVERRIDE", strings.TrimPrefix(message, "Warning: "), "", "", nil))
+		}
+		return 0, nil
 	}
 	fmt.Println(message)
 	return 0, nil

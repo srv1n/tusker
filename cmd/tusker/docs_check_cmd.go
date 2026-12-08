@@ -112,17 +112,34 @@ func docsCheckCmd(args Args) error {
 	failed := !result.Valid || (args.Bool("strict") && len(result.Stale) > 0)
 	if args.Bool("json") {
 		emitJSON(result)
+	} else if c := activeCheckCollector; c != nil {
+		for _, issue := range result.Issues {
+			c.add("error", Issue{Code: issue.Code, Message: issue.Message, Path: issue.Path, Hint: issue.Repair})
+		}
+		c.docsLinted, c.staged = true, staged
+		c.baselined, c.baselinedMore, c.baselineClean = result.Baselined, result.BaselinedIssues, result.BaselineClean
+		for _, record := range stale {
+			c.stale = append(c.stale, docsStaleLine(record))
+		}
+		for _, path := range result.Long {
+			c.long = append(c.long, fmt.Sprintf("%s is over %d lines", path, docgraph.LongDocumentLines))
+		}
 	} else {
 		for _, issue := range result.Issues {
 			fmt.Printf("[%s] %s: %s\n  repair: %s\n", issue.Code, issue.Path, issue.Message, issue.Repair)
 		}
-		for _, record := range stale {
-			fmt.Printf("stale: %s (%s): %d commits touched its describes since %s\n", record.Document.Path, record.Document.Subject, record.TouchingCommits, record.Document.LastVerified)
+		if args.Bool("stale") || args.Bool("strict") {
+			for _, record := range stale {
+				fmt.Println("stale: " + docsStaleLine(record))
+			}
 		}
 		for _, path := range result.Long {
 			fmt.Printf("long: %s is over %d lines\n", path, docgraph.LongDocumentLines)
 		}
 		fmt.Println(docsCheckSummary(result))
+		if len(stale) > 0 && !args.Bool("stale") && !args.Bool("strict") {
+			fmt.Println("more: tusker check --only docs --stale lists the stale docs")
+		}
 	}
 	if failed {
 		count := len(result.Issues)
@@ -132,6 +149,12 @@ func docsCheckCmd(args Args) error {
 		return &docsCheckFailure{Count: count}
 	}
 	return nil
+}
+
+// docsStaleLine is one stale document: its path and subject, how many commits
+// touched what it describes, and the verified stamp with an 8-hex commit.
+func docsStaleLine(record docgraph.FreshnessRecord) string {
+	return shortSHAs(fmt.Sprintf("%s (%s): %d commits touched its describes since %s", record.Document.Path, record.Document.Subject, record.TouchingCommits, record.Document.LastVerified))
 }
 
 // docsCheckSummary is the one honest line: `docs: 0 errors, 13 stale, 2 long`.

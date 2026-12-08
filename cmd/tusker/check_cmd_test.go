@@ -105,3 +105,39 @@ func TestWorkflowWorktreeModeDefaultsWorkspaceRoot(t *testing.T) {
 		t.Fatalf("workspace = %+v, want worktree under workspaces", wf.Data.Workspace)
 	}
 }
+
+func TestCheckTextReportLeadsWithVerdictAndGroupsWarnings(t *testing.T) {
+	steps := []checkStep{
+		{Part: "validate", Name: "validate", Run: func(Args) (int, error) {
+			reportIssues(
+				[]Issue{issue("ID_COLLISION", "id declared twice", "a.md", "rename one", nil)},
+				[]Issue{issue("DOC_X", "one", "a.md", "fix it", nil), issue("DOC_X", "two", "b.md", "fix it", nil), issue("DOC_Y", "solo", "c.md", "", nil)})
+			return 1, nil
+		}},
+		{Part: "skills", Name: "skill doctor", Run: func(Args) (int, error) {
+			reportIssues(nil, []Issue{issue("DOC_X", "one", "a.md", "fix it", nil)})
+			return 0, nil
+		}},
+	}
+	out := captureStdout(t, func() { runCheckSteps(Args{}, steps) })
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	if lines[0] != "check: FAIL (validate): 1 error, 3 warnings in 2 codes" {
+		t.Fatalf("verdict line = %q\n%s", lines[0], out)
+	}
+	if !strings.HasPrefix(lines[1], "[ID_COLLISION] a.md: id declared twice") {
+		t.Fatalf("errors come right after the verdict:\n%s", out)
+	}
+	if !strings.Contains(out, "DOC_X ×2  fix it") || strings.Count(out, "DOC_X") != 1 {
+		t.Fatalf("one line per warning code, duplicates dropped:\n%s", out)
+	}
+	if strings.Contains(out, "== ") {
+		t.Fatalf("no per-step banners:\n%s", out)
+	}
+	verbose := captureStdout(t, func() { runCheckSteps(Args{"code": "DOC_X"}, steps) })
+	if !strings.Contains(verbose, "a.md: one") || strings.Contains(verbose, "DOC_Y") {
+		t.Fatalf("--code lists only that code's instances:\n%s", verbose)
+	}
+	if activeCheckCollector != nil {
+		t.Fatal("collector must be released after the run")
+	}
+}
