@@ -7,6 +7,7 @@ import (
 )
 
 func TestVerificationReceiptPreservesAuthoredContract(t *testing.T) {
+	slowTest(t)
 	for _, notesColumn := range []bool{true, false} {
 		name := "with notes"
 		if !notesColumn {

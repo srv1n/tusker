@@ -71,6 +71,7 @@ func TestNilStoreCannotAuthenticateCompletionAuthority(t *testing.T) {
 }
 
 func TestReviewProposalDaemonLifecycleBoundary(t *testing.T) {
+	slowTest(t)
 	t.Run("daemon claim preserves execute parent across review retries", func(t *testing.T) {
 		project, daemon, wfFile, run := reviewProposalDaemonFixture(t)
 		defer daemon.Close()

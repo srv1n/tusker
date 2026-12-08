@@ -93,6 +93,7 @@ func TestWriteNotifyDaemonDownIsBoundedAndIgnored(t *testing.T) {
 }
 
 func TestWriteNotifyDebouncesPerProjectWithoutConcurrentPolling(t *testing.T) {
+	slowTest(t)
 	d := &Daemon{notifyWake: make(chan string, 8)}
 	defer d.stopNotifyTimers()
 	for range 5 {

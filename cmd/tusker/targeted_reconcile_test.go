@@ -13,6 +13,7 @@ import (
 )
 
 func TestV7TargetedReconcileRepairsOnlySelectedTask(t *testing.T) {
+	slowTest(t)
 	vault := targetedReconcileFixture(t)
 	firstPath := filepath.Join(vault, "work", "tasks", "APP-T-0001.md")
 	secondPath := filepath.Join(vault, "work", "tasks", "APP-T-0002.md")
@@ -240,6 +241,7 @@ func TestV7TargetedReconcileRefusesInvalidAndMissingIDs(t *testing.T) {
 }
 
 func TestV7ReconcileDryRunEnumeratesInvalidStateRevsWithoutWrites(t *testing.T) {
+	slowTest(t)
 	vault := targetedReconcileFixture(t)
 	epicPath := filepath.Join(vault, "work", "epics", "APP.md")
 	terminalTaskPath := filepath.Join(vault, "work", "tasks", "APP-T-0001.md")

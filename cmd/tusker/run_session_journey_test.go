@@ -14,6 +14,7 @@ import (
 // RuntimeStore, then closes and reopens the store at each recovery boundary.
 // Installed-app and live-provider qualification remain separate report rows.
 func TestRunSessionJourney(t *testing.T) {
+	slowTest(t)
 	t.Run("A1/messages_survive_reopen_without_private_content", func(t *testing.T) {
 		store, req := setupACPRunnerRuntime(t, "activity")
 		started, err := runnerWrapperStartChild(context.Background(), req)

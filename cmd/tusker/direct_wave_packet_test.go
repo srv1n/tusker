@@ -339,6 +339,7 @@ func TestDirectWavePacketHelpAndCapabilitiesMatchDispatch(t *testing.T) {
 // here (rather than relying on a broad package run) so an accidental rename or
 // deletion cannot make the exact -run gate silently match zero tests.
 func TestSoftwareFactoryPacket(t *testing.T) {
+	slowTest(t)
 	cases := []struct {
 		name string
 		fn   func(*testing.T)

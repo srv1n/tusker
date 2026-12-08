@@ -86,6 +86,7 @@ func TestServeRunInterruptUsesRunsInterruptSemanticsAndCanonicalReadback(t *test
 }
 
 func TestServeRunInterruptStopsProcessGroupDescendantsAfterLeaderExits(t *testing.T) {
+	slowTest(t)
 	server := newServeEmptyNeedsFixture(t)
 	childPIDPath := filepath.Join(t.TempDir(), "child.pid")
 	script := `
@@ -196,6 +197,7 @@ exit 0
 }
 
 func TestDaemonInterruptSignalsOrphanedGroupWithMatchingLiveHandle(t *testing.T) {
+	slowTest(t)
 	server := newServeEmptyNeedsFixture(t)
 	childPIDPath := filepath.Join(t.TempDir(), "child.pid")
 	script := `

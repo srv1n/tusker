@@ -12,6 +12,7 @@ import (
 // done reruns nothing, a pending manual proof sends the task to review, and
 // changes_requested reopens the task with a next action check accepts.
 func TestThinLifecycle(t *testing.T) {
+	slowTest(t)
 	// The state root does not exist and must stay that way: the interactive
 	// path needs no machine-global runtime state.
 	state := filepath.Join(t.TempDir(), "state")

@@ -204,6 +204,7 @@ func TestWorkerDeliveryLegacyCheckMigratesOnFastPath(t *testing.T) {
 }
 
 func TestDaemonWorkerAttentionOperatorFlow(t *testing.T) {
+	slowTest(t)
 	vault := automationTestVault(t)
 	mustRunPickupTest(t, Args{"vault": vault, "quiet": "true", "epic": "APP", "title": "Worker watch", "risk": "low", "priority": "p0", "owned-paths": "src", "v7": "true"}, newV7Task)
 	workflowFile := workflowPath(vault)

@@ -8,6 +8,7 @@ import (
 // F2: a changes_requested result reviewed against an older task revision is
 // not applied again; the task waits in review for its new review.
 func TestReviewReactorIgnoresStaleResult(t *testing.T) {
+	slowTest(t)
 	env := newReviewPassEnv(t, map[string]string{"reviewed.txt": "reviewed\n"}, []string{"reviewed.txt"})
 	env.submitProposal(t, "changes_requested")
 	// A contract change after the review (as an owned_paths widening makes).
@@ -23,6 +24,7 @@ func TestReviewReactorIgnoresStaleResult(t *testing.T) {
 // wave as the governor; a wave already stale for another reason is left for
 // a human.
 func TestWideningKeepsWaveAuthorized(t *testing.T) {
+	slowTest(t)
 	arm := func(t *testing.T, vault string, stale bool) {
 		t.Helper()
 		setAutomationV7TaskFields(t, vault, "APP-T-0001", map[string]any{"wave": "W-0001"})

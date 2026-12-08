@@ -45,6 +45,7 @@ func submittedWorkspace(t *testing.T, files map[string]string, scope, generated 
 }
 
 func TestProofMaterialUsesGitCommitAndCleanScope(t *testing.T) {
+	slowTest(t)
 	vault, store, project := authorityFixture(t)
 	scope := []string{"submitted.txt"}
 	ws, sha, material := submittedWorkspace(t, map[string]string{"submitted.txt": "v1\n"}, scope, nil)
@@ -128,6 +129,7 @@ func TestProofMaterialUsesGitCommitAndCleanScope(t *testing.T) {
 }
 
 func TestReviewWorkspaceHashesAtMostOnce(t *testing.T) {
+	slowTest(t)
 	vault, store, project := authorityFixture(t)
 	scope := []string{"submitted.txt"}
 	ws, sha, material := submittedWorkspace(t, map[string]string{"submitted.txt": "v1\n"}, scope, nil)

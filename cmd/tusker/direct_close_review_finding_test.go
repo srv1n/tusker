@@ -142,6 +142,7 @@ func TestServeCloseRefusesDurableBlockingFinding(t *testing.T) {
 }
 
 func TestDirectCloseAcceptsIndependentExactMaterialFindingClosure(t *testing.T) {
+	slowTest(t)
 	server, note, oldMaterial, prior := prepareDirectCloseReviewFixture(t)
 	if err := writeText(filepath.Join(server.repoRoot, ".tusker-test-fixtures", "app-t-0001.txt"), "repair complete\n"); err != nil {
 		t.Fatal(err)

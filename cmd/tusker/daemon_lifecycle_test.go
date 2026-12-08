@@ -101,6 +101,7 @@ func TestDaemonPollDispatchesReleasedReviewHandoff(t *testing.T) {
 }
 
 func TestDaemonPollDispatchesReleasedReviewHandoffInsideArmedWave(t *testing.T) {
+	slowTest(t)
 	repo, vault := newLandTestRepo(t, 2, "true")
 	if err := writeDefaultWorkflow(vault); err != nil {
 		t.Fatal(err)
@@ -545,6 +546,7 @@ func TestDispatchConsultsPlanBeforeExecuteContinuation(t *testing.T) {
 }
 
 func TestStaleLeaseReleaseForNonDispatchableTaskStates(t *testing.T) {
+	slowTest(t)
 	cases := []struct {
 		name      string
 		status    string
@@ -906,6 +908,7 @@ func TestWorkspaceRootHonoredForWorktreeStrategy(t *testing.T) {
 }
 
 func TestDispatchRecordsProcessIdentity(t *testing.T) {
+	slowTest(t)
 	if _, ok := processStartTime(os.Getpid()); !ok {
 		t.Skip("platform does not expose process start times")
 	}
@@ -1073,6 +1076,7 @@ echo ready > "$WRAPPER_READY_PATH"
 }
 
 func TestDaemonACPInterruptEscalatesIgnoredWrapperCancel(t *testing.T) {
+	slowTest(t)
 	stateRoot := filepath.Join(t.TempDir(), "state")
 	t.Setenv("TUSKER_STATE_ROOT", stateRoot)
 	store, err := OpenRuntimeStore(stateRoot)
@@ -1510,6 +1514,7 @@ func TestReviewSourceIsNewestResubmission(t *testing.T) {
 }
 
 func TestDispatchDeclinedOutcomeReleasesWithoutContinuation(t *testing.T) {
+	slowTest(t)
 	for _, tc := range []struct {
 		name          string
 		fields        map[string]any
@@ -1671,6 +1676,7 @@ func writeAutomationPlanDeclineRawLog(t *testing.T, rawLogPath, taskID string, b
 }
 
 func TestContinuationCapParksAllLanes(t *testing.T) {
+	slowTest(t)
 	for _, runner := range []RunnerName{RunnerCodexAppServer, RunnerCodexExec, RunnerClaude} {
 		t.Run(string(runner), func(t *testing.T) {
 			vault := automationTestVault(t)

@@ -105,6 +105,7 @@ func setupSharedCheckout(t *testing.T) sharedCheckoutFixture {
 }
 
 func TestAdvanceSharedCheckoutInPlace(t *testing.T) {
+	slowTest(t)
 	type fixture = sharedCheckoutFixture
 	run, write, setup := sharedCheckoutGit, sharedCheckoutWrite, setupSharedCheckout
 	type snapshot struct {
@@ -213,6 +214,7 @@ func TestAdvanceSharedCheckoutInPlace(t *testing.T) {
 }
 
 func TestAdvanceSharedCheckoutRepairAfterFailedIndexInstall(t *testing.T) {
+	slowTest(t)
 	f := setupSharedCheckout(t)
 	lock := filepath.Join(f.dir, ".git", "index.lock")
 	sharedCheckoutRename = func(string, string) error { return os.ErrPermission }

@@ -172,6 +172,7 @@ func waveAuthorizationState(t *testing.T, vault, waveID string) map[string]any {
 }
 
 func TestDirectWaveRetryRedrivesFailedMembers(t *testing.T) {
+	slowTest(t)
 	vault, store, project := authorityFixture(t)
 	writeDirectTask(t, vault, "APP-T-0001", "W-0001", nil)
 	writeDirectWave(t, vault, "W-0001", []string{"APP-T-0001"}, nil)
@@ -199,6 +200,7 @@ func TestDirectWaveRetryRedrivesFailedMembers(t *testing.T) {
 }
 
 func TestDirectWaveAuthorityReviewUsesOnlyDurableMaterial(t *testing.T) {
+	slowTest(t)
 	vault, store, project := authorityFixture(t)
 	writeDirectTask(t, vault, "APP-T-0001", "W-0001", nil)
 	writeDirectTask(t, vault, "APP-T-0002", "W-0001", map[string]any{"dependencies": []any{"APP-T-0001:hard"}})
@@ -231,6 +233,7 @@ func TestDirectWaveAuthorityReviewUsesOnlyDurableMaterial(t *testing.T) {
 }
 
 func TestDirectWaveStartRefusesInvalidMemberContractBeforeArm(t *testing.T) {
+	slowTest(t)
 	vault, store, _ := authorityFixture(t)
 	writeDirectTask(t, vault, "APP-T-0001", "W-0001", nil)
 	writeDirectWave(t, vault, "W-0001", []string{"APP-T-0001"}, nil)
@@ -248,6 +251,7 @@ func TestDirectWaveStartRefusesInvalidMemberContractBeforeArm(t *testing.T) {
 }
 
 func TestDirectWaveArmAcceptsLifecycleOwners(t *testing.T) {
+	slowTest(t)
 	for _, tc := range []struct {
 		name, status, readiness, owner string
 	}{
@@ -430,6 +434,7 @@ func TestDirectWaveReviewProjectsLegacyDeliveryUnknown(t *testing.T) {
 }
 
 func TestDirectWaveReviewExternalDependencies(t *testing.T) {
+	slowTest(t)
 	newFixture := func(t *testing.T) (string, *RuntimeStore, RegisteredProject) {
 		vault, store, project := authorityFixture(t)
 		writeDirectTask(t, vault, "ALP-T-0001", "W-0002", map[string]any{"title": "Alpha report", "status": "done", "readiness": "done"})
@@ -606,6 +611,7 @@ func TestDirectWaveReviewExternalDependencies(t *testing.T) {
 }
 
 func TestDirectWaveAuthorityWaveStartQueuesEligibleRoots(t *testing.T) {
+	slowTest(t)
 	vault, store, project := authorityFixture(t)
 	writeDirectTask(t, vault, "APP-T-0001", "W-0001", nil)
 	writeDirectTask(t, vault, "APP-T-0002", "W-0001", map[string]any{"dependencies": []any{"APP-T-0001:hard"}})
@@ -646,6 +652,7 @@ func TestDirectWaveAuthorityWaveStartQueuesEligibleRoots(t *testing.T) {
 }
 
 func TestDirectStartAuthorizesPendingProofButCompletionStillRequiresIt(t *testing.T) {
+	slowTest(t)
 	vault, store, project := authorityFixture(t)
 	if err := writeText(filepath.Join(v7RepoRoot(vault), "go.mod"), "module fixture\n\ngo 1.22\n"); err != nil {
 		t.Fatal(err)
@@ -801,6 +808,7 @@ func TestDirectWaveAuthorityMaterialEditStalesAuthorization(t *testing.T) {
 }
 
 func TestDirectWaveAuthorityGateWaitingSemantics(t *testing.T) {
+	slowTest(t)
 	vault, store, project := authorityFixture(t)
 	writeDirectTask(t, vault, "APP-T-0001", "W-0001", nil)
 	writeDirectTask(t, vault, "APP-T-0002", "W-0001", map[string]any{"dependencies": []any{"APP-T-0001:hard"}})
@@ -844,6 +852,7 @@ func TestDirectWaveAuthorityGateWaitingSemantics(t *testing.T) {
 }
 
 func TestHumanApprovalContinuationReusesAuthorizedWave(t *testing.T) {
+	slowTest(t)
 	vault, store, project := authorityFixture(t)
 	writeDirectTask(t, vault, "APP-T-0001", "W-0001", nil)
 	writeHumanGate(t, vault, "APP-G-0001", "APP-T-0001")
@@ -871,6 +880,7 @@ func TestHumanApprovalContinuationReusesAuthorizedWave(t *testing.T) {
 }
 
 func TestHumanApprovalContinuationPreservesPauseAndInertScope(t *testing.T) {
+	slowTest(t)
 	for _, tc := range []struct {
 		name, wantAuthorization string
 		start, pause            bool
@@ -909,6 +919,7 @@ func TestHumanApprovalContinuationPreservesPauseAndInertScope(t *testing.T) {
 }
 
 func TestDirectWaveAuthorityCrashBeforeQueueStaysWaiting(t *testing.T) {
+	slowTest(t)
 	vault, store, project := authorityFixture(t)
 	writeDirectTask(t, vault, "APP-T-0001", "W-0001", nil)
 	writeDirectWave(t, vault, "W-0001", []string{"APP-T-0001"}, nil)
@@ -939,6 +950,7 @@ func TestDirectWaveAuthorityCrashBeforeQueueStaysWaiting(t *testing.T) {
 }
 
 func TestDirectStartAuthorityBackgroundScopeAndBlockers(t *testing.T) {
+	slowTest(t)
 	vault, store, project := authorityFixture(t)
 	writeDirectTask(t, vault, "APP-T-0001", "", nil)
 	writeDirectTask(t, vault, "APP-T-0002", "", map[string]any{"dependencies": []any{"APP-T-0003:hard"}})
@@ -1071,6 +1083,7 @@ func TestDirectWaveAuthorityInstructionsCarryFullBody(t *testing.T) {
 }
 
 func TestDirectWaveAuthorityCrossWaveDependencyContracts(t *testing.T) {
+	slowTest(t)
 	vault, store, project := authorityFixture(t)
 	writeDirectTask(t, vault, "APP-T-0001", "W-0001", map[string]any{"dependencies": []any{"EXT-T-0001:hard"}})
 	writeDirectTask(t, vault, "EXT-T-0001", "", nil)
@@ -1140,6 +1153,7 @@ func TestDirectWaveAuthorityRevalidatesUnderLock(t *testing.T) {
 }
 
 func TestDirectWaveAuthorityOwnershipSemantics(t *testing.T) {
+	slowTest(t)
 	vault, store, project := authorityFixture(t)
 	writeDirectTask(t, vault, "APP-T-0001", "W-0001", nil)
 	writeDirectTask(t, vault, "APP-T-0002", "W-0001", nil)
@@ -1508,6 +1522,7 @@ func TestDirectWaveStaleDoneMemberDoesNotCompleteWave(t *testing.T) {
 }
 
 func TestDirectWaveStartRefusesHumanApprovalProfile(t *testing.T) {
+	slowTest(t)
 	vault, store, _ := authorityFixture(t)
 	writeDirectTask(t, vault, "APP-T-0001", "W-0001", nil)
 	writeDirectWave(t, vault, "W-0001", []string{"APP-T-0001"}, nil)

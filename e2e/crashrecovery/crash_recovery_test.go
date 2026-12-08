@@ -961,6 +961,9 @@ func shortTempParent() string {
 
 func e2eBinaries(t *testing.T) (string, string) {
 	t.Helper()
+	if testing.Short() {
+		t.Skip("builds and runs the real tusker daemon; run by make test-full")
+	}
 	builtE2EBinaries.once.Do(func() {
 		root := repoRoot(t)
 		dir, err := os.MkdirTemp("", "tusker-crash-e2e-bin-")

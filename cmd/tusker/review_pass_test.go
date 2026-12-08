@@ -218,6 +218,7 @@ func (env *reviewPassEnv) latestRun(t *testing.T) RunStatus {
 // proposal validation and command verification, lands exactly the reviewed
 // commit, and closes the task.
 func TestReviewPassLandsAndClosesForAnyHarness(t *testing.T) {
+	slowTest(t)
 	env := newReviewPassEnv(t, map[string]string{"reviewed.txt": "reviewed\n"}, []string{"reviewed.txt"})
 	env.submitProposal(t, "pass")
 	rows := parseV7VerificationRows(env.task(t).Body)
@@ -237,6 +238,7 @@ func TestReviewPassLandsAndClosesForAnyHarness(t *testing.T) {
 // The resident daemon lands off the poll: the handler returns at once, and a
 // later poll does not start a second landing while the first is running.
 func TestReviewPassLandsOffThePoll(t *testing.T) {
+	slowTest(t)
 	env := newReviewPassEnv(t, map[string]string{"reviewed.txt": "reviewed\n"}, []string{"reviewed.txt"})
 	env.submitProposal(t, "pass")
 	env.daemon.reviewPassAsync = true
@@ -257,6 +259,7 @@ func TestReviewPassLandsOffThePoll(t *testing.T) {
 }
 
 func TestReviewPassDepartureRecoversLandingReceipt(t *testing.T) {
+	slowTest(t)
 	env := newReviewPassEnv(t, map[string]string{"reviewed.txt": "reviewed\n"}, []string{"reviewed.txt"})
 	env.submitProposal(t, "pass")
 	// Departures exist only where scheduled promotion stages waves.
@@ -306,6 +309,7 @@ func assertReviewPassDepartureRecovery(t *testing.T, env *reviewPassEnv) {
 }
 
 func TestReviewPassLandsDaemonSubmissionButCLIRefusesIt(t *testing.T) {
+	slowTest(t)
 	env := newReviewPassEnv(t, map[string]string{"reviewed.txt": "original\n"}, []string{"reviewed.txt"})
 	runGitDir(t, env.worktree, "switch", "--detach")
 	runGitDir(t, env.repo, "branch", "-D", v7TaskBranchName("APP-T-0001"))
@@ -358,6 +362,7 @@ func TestReviewPassLandsDaemonSubmissionButCLIRefusesIt(t *testing.T) {
 // Only an explicit authoritative mode turns the handler on; an existing
 // project with no mode keeps landing by hand.
 func TestReviewPassHandlerNeedsExplicitAuthoritativeMode(t *testing.T) {
+	slowTest(t)
 	if reviewPassHandlerEnabled(Workflow{CompletionReactor: defaultCompletionReactorMode()}) {
 		t.Fatal("the fresh default must not auto-land")
 	}
@@ -377,6 +382,7 @@ func TestReviewPassHandlerNeedsExplicitAuthoritativeMode(t *testing.T) {
 // A crash after verification (result stored, nothing landed) and a crash after
 // the ref update (landed, not closed) both finish on the next poll.
 func TestReviewPassResumesAfterStops(t *testing.T) {
+	slowTest(t)
 	env := newReviewPassEnv(t, map[string]string{"reviewed.txt": "reviewed\n"}, []string{"reviewed.txt"})
 	env.submitProposal(t, "pass") // stop after verification: the handler has not run
 	crash := errors.New("injected stop after land")
@@ -395,6 +401,7 @@ func TestReviewPassResumesAfterStops(t *testing.T) {
 
 // The branch moved after review: only the reviewed commit may land.
 func TestReviewPassLandsOnlyTheReviewedCommit(t *testing.T) {
+	slowTest(t)
 	env := newReviewPassEnv(t, map[string]string{"reviewed.txt": "reviewed\n"}, []string{"reviewed.txt"})
 	env.submitProposal(t, "pass")
 	later := filepath.Join(t.TempDir(), "later")
@@ -421,6 +428,7 @@ func TestReviewPassLandsOnlyTheReviewedCommit(t *testing.T) {
 
 // A newer review attempt with no result makes the older pass stale.
 func TestReviewPassIgnoresPassFromOlderAttempt(t *testing.T) {
+	slowTest(t)
 	env := newReviewPassEnv(t, map[string]string{"reviewed.txt": "reviewed\n"}, []string{"reviewed.txt"})
 	env.submitProposal(t, "pass")
 	env.startReview(t, "review-2", time.Now().UTC())
@@ -437,6 +445,7 @@ func TestReviewPassIgnoresPassFromOlderAttempt(t *testing.T) {
 
 // The execute worktree changed after review: the pass is stale.
 func TestReviewPassRefusesMaterialChangedAfterReview(t *testing.T) {
+	slowTest(t)
 	env := newReviewPassEnv(t, map[string]string{"reviewed.txt": "reviewed\n"}, []string{"reviewed.txt"})
 	env.submitProposal(t, "pass")
 	if err := writeText(filepath.Join(env.worktree, "reviewed.txt"), "edited after review\n"); err != nil {
@@ -453,6 +462,7 @@ func TestReviewPassRefusesMaterialChangedAfterReview(t *testing.T) {
 }
 
 func TestReviewPassSendsStrayFilesBackToWorker(t *testing.T) {
+	slowTest(t)
 	env := newReviewPassEnv(t, map[string]string{"reviewed.txt": "reviewed\n", "elsewhere.txt": "stray\n"}, []string{"reviewed.txt"})
 	env.submitProposal(t, "pass")
 	env.passHandler(t)
@@ -464,6 +474,7 @@ func TestReviewPassSendsStrayFilesBackToWorker(t *testing.T) {
 
 // A rename from outside owned_paths into it is a delete outside the scope.
 func TestReviewPassChecksBothSidesOfARename(t *testing.T) {
+	slowTest(t)
 	stray, undeclared, err := func() ([]string, bool, error) {
 		env := newReviewPassEnv(t, map[string]string{"reviewed.txt": "reviewed\n"}, []string{"reviewed.txt"})
 		runGitDir(t, env.worktree, "mv", "README.md", "reviewed-readme.txt")
@@ -489,6 +500,7 @@ func setTaskOwned(t *testing.T, env *reviewPassEnv, owned []string) Note {
 
 // A task with no owned_paths never auto-lands repository changes.
 func TestReviewPassHoldsTaskWithoutOwnedPaths(t *testing.T) {
+	slowTest(t)
 	env := newReviewPassEnv(t, map[string]string{"reviewed.txt": "reviewed\n"}, []string{"reviewed.txt"})
 	wave, _ := reviewPassWave(env.vault, env.task(t))
 	_, undeclared, err := reviewPassStrayPaths(env.project, setTaskOwned(t, env, nil), wave, env.source)
@@ -499,6 +511,7 @@ func TestReviewPassHoldsTaskWithoutOwnedPaths(t *testing.T) {
 
 // The task points at a wave that no longer lists it.
 func TestReviewPassRequiresTwoWayWaveMembership(t *testing.T) {
+	slowTest(t)
 	env := newReviewPassEnv(t, map[string]string{"reviewed.txt": "reviewed\n"}, []string{"reviewed.txt"})
 	env.submitProposal(t, "pass")
 	wave, ok := reviewPassWave(env.vault, env.task(t))
@@ -522,6 +535,7 @@ func TestReviewPassRequiresTwoWayWaveMembership(t *testing.T) {
 // M4: a real conflict with current main goes back to the worker as rework
 // with the conflicting file named; main does not move.
 func TestReviewPassMergeConflictReturnsTaskToWorker(t *testing.T) {
+	slowTest(t)
 	env := newReviewPassEnv(t, map[string]string{"reviewed.txt": "reviewed\n"}, []string{"reviewed.txt"})
 	env.submitProposal(t, "pass")
 	if err := writeText(filepath.Join(env.repo, "reviewed.txt"), "conflicting\n"); err != nil {
@@ -541,6 +555,7 @@ func TestReviewPassMergeConflictReturnsTaskToWorker(t *testing.T) {
 // A landing gate whose tests fail sends the task back to the worker with the
 // failing test names; only conflicts and host failures hold it for the owner.
 func TestReviewPassGateTestFailureReturnsTaskToWorker(t *testing.T) {
+	slowTest(t)
 	env := newReviewPassEnv(t, map[string]string{"reviewed.txt": "reviewed\n"}, []string{"reviewed.txt"})
 	env.submitProposal(t, "pass")
 	configPath := managedTuskerConfigPath(env.vault)
@@ -563,6 +578,7 @@ func TestReviewPassGateTestFailureReturnsTaskToWorker(t *testing.T) {
 }
 
 func TestReviewChangesRequestedReturnsTaskToWorker(t *testing.T) {
+	slowTest(t)
 	env := newReviewPassEnv(t, map[string]string{"reviewed.txt": "reviewed\n"}, []string{"reviewed.txt"})
 	env.submitProposal(t, "changes_requested")
 	env.passHandler(t)
@@ -575,6 +591,7 @@ func TestReviewChangesRequestedReturnsTaskToWorker(t *testing.T) {
 // A pass whose verification command fails goes back to the worker with the
 // failure, instead of parking the review.
 func TestReviewPassWithFailingCommandReturnsTaskToWorker(t *testing.T) {
+	slowTest(t)
 	env := newReviewPassEnv(t, map[string]string{"other.txt": "no reviewed file\n"}, []string{"other.txt"})
 	env.submitProposal(t, "pass")
 	rows, err := env.daemon.store.ListReviewResults(env.project.ProjectID)
@@ -625,6 +642,7 @@ func (env *reviewPassEnv) waveLandingRows(t *testing.T) []map[string]any {
 // The ref moved but the wave's landing audit was never written: the resume
 // recovers the audit row from this task's landing receipt, then closes.
 func TestReviewPassRecoversMissingLandingAuditAfterStop(t *testing.T) {
+	slowTest(t)
 	env := newReviewPassEnv(t, map[string]string{"reviewed.txt": "reviewed\n"}, []string{"reviewed.txt"})
 	t.Cleanup(func() { injectReviewPassCrash = nil })
 	env.stopAfterLand(t)
@@ -655,6 +673,7 @@ func TestReviewPassRecoversMissingLandingAuditAfterStop(t *testing.T) {
 // Without this task's landing receipt, a commit already on the integration
 // branch is not proof of this review's landing: hold for the owner.
 func TestReviewPassHoldsWithoutLandingReceiptAfterStop(t *testing.T) {
+	slowTest(t)
 	env := newReviewPassEnv(t, map[string]string{"reviewed.txt": "reviewed\n"}, []string{"reviewed.txt"})
 	t.Cleanup(func() { injectReviewPassCrash = nil })
 	env.stopAfterLand(t)
@@ -672,6 +691,7 @@ func TestReviewPassHoldsWithoutLandingReceiptAfterStop(t *testing.T) {
 
 // The pass went stale while the handler was stopped: the resume must not close.
 func TestReviewPassRevalidatesStaleStateAfterStop(t *testing.T) {
+	slowTest(t)
 	env := newReviewPassEnv(t, map[string]string{"reviewed.txt": "reviewed\n"}, []string{"reviewed.txt"})
 	t.Cleanup(func() { injectReviewPassCrash = nil })
 	env.stopAfterLand(t)
@@ -690,6 +710,7 @@ func TestReviewPassRevalidatesStaleStateAfterStop(t *testing.T) {
 // A shared checkout lands on HEAD and never advances the wave's integration
 // branch, so commits already on HEAD are not the task's changes.
 func TestReviewPassStrayCheckIgnoresCommitsAlreadyOnHead(t *testing.T) {
+	slowTest(t)
 	env := newReviewPassEnv(t, map[string]string{"reviewed.txt": "reviewed\n"}, []string{"reviewed.txt"})
 	if err := writeText(filepath.Join(env.repo, "authored.txt"), "wave authoring\n"); err != nil {
 		t.Fatal(err)
@@ -717,6 +738,7 @@ func TestReviewPassStrayCheckIgnoresCommitsAlreadyOnHead(t *testing.T) {
 // A rework resubmission keeps the work revision; the previous review's verdict
 // must not be applied again before the new commit is reviewed.
 func TestReviewPassIgnoresVerdictOlderThanResubmission(t *testing.T) {
+	slowTest(t)
 	env := newReviewPassEnv(t, map[string]string{"reviewed.txt": "reviewed\n"}, []string{"reviewed.txt"})
 	env.submitProposal(t, "changes_requested")
 	env.passHandler(t)

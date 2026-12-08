@@ -29,6 +29,7 @@ func waveDataForTest(t *testing.T, vault, waveID string) map[string]any {
 }
 
 func TestWaveAutoCompletesWhenMembersLand(t *testing.T) {
+	slowTest(t)
 	repo, vault := wmlLandRepo(t, 2, "test -f README.md", string(WorkspaceStrategyWorktree))
 	wavePath := filepath.Join(vault, "work", "waves", "W-0001.md")
 	data, body, err := parseFrontmatterMustRead(wavePath)
@@ -72,6 +73,7 @@ func TestWaveAutoCompletesWhenMembersLand(t *testing.T) {
 }
 
 func TestLandingDeletesTaskAndReviewBranches(t *testing.T) {
+	slowTest(t)
 	repo, vault := wmlLandRepo(t, 1, "test -f README.md", string(WorkspaceStrategyWorktree))
 	source := commitLandBranch(t, repo, "task/APP-T-0001", "main", map[string]string{"src/a.txt": "a\n"})
 	reviewed := v7ReviewBranchName("APP-T-0001", source)
@@ -125,6 +127,7 @@ func TestLandingDeletesTaskAndReviewBranches(t *testing.T) {
 }
 
 func TestLandingKeepsUnmergedIntegrationBranch(t *testing.T) {
+	slowTest(t)
 	for _, tc := range []struct {
 		name   string
 		merged bool

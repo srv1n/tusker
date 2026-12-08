@@ -15,6 +15,7 @@ func dogfoodClaimStart(t *testing.T, vault, id string) error {
 }
 
 func TestDogfoodClaimSharedCheckout(t *testing.T) {
+	slowTest(t)
 	for _, tc := range []struct{ name, first, second, code string }{
 		{"disjoint", "owned/first", "owned/second", ""},
 		{"candidate unscoped", "owned/first", "", "WORK_SESSION_CHECKOUT_BUSY"},
@@ -86,6 +87,7 @@ func TestDogfoodClaimHardDependencyReview(t *testing.T) {
 }
 
 func TestDogfoodClaimOtherWorkspace(t *testing.T) {
+	slowTest(t)
 	vault, project := workSessionFixture(t, 2)
 	if err := startWorkSessionTest(t, vault, "APP-T-0001", "agent:other"); err != nil {
 		t.Fatal(err)

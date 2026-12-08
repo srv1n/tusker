@@ -13,6 +13,7 @@ import (
 )
 
 func TestProjectsRebindPreservesProjectRuntimeHistoryAndSupportsReverseRetry(t *testing.T) {
+	slowTest(t)
 	stateRoot := filepath.Join(t.TempDir(), "state")
 	t.Setenv("TUSKER_STATE_ROOT", stateRoot)
 	oldRepo, oldVault := projectRebindFixtureRepo(t, "old")
@@ -205,6 +206,7 @@ func TestProjectsRebindRequiresExplicitAllowDirty(t *testing.T) {
 }
 
 func TestProjectsRebindValidatesRetainedQueueTasksAndReportsCount(t *testing.T) {
+	slowTest(t)
 	stateRoot := filepath.Join(t.TempDir(), "state")
 	t.Setenv("TUSKER_STATE_ROOT", stateRoot)
 	oldRepo, oldVault := projectRebindFixtureRepo(t, "old")

@@ -2054,6 +2054,7 @@ func TestV7PacketIncludesDomainContextAndClosePolicy(t *testing.T) {
 }
 
 func TestV7SkillKnowledgeEndToEnd(t *testing.T) {
+	slowTest(t)
 	previousWD, err := os.Getwd()
 	if err != nil {
 		t.Fatal(err)
@@ -2320,6 +2321,7 @@ func TestV7GateSatisfyRequiresEvidenceForBlockingGate(t *testing.T) {
 }
 
 func TestV7ProposalCreatesInboxRecordAndValidates(t *testing.T) {
+	slowTest(t)
 	vault := filepath.Join(t.TempDir(), "vault")
 	must := func(args Args, fn func(Args) error) {
 		t.Helper()
@@ -2736,6 +2738,7 @@ func TestV7RedactCommandEmitsRedactionEvents(t *testing.T) {
 }
 
 func TestV7ClosePolicyRequiresRiskEvidenceAndAcceptor(t *testing.T) {
+	slowTest(t)
 	vault := filepath.Join(t.TempDir(), "vault")
 	must := func(args Args, fn func(Args) error) {
 		t.Helper()
@@ -2968,6 +2971,7 @@ func TestV7StagedBranchPolicyRejectsProtectedStateMutation(t *testing.T) {
 }
 
 func TestV7BranchPolicyRejectsTaskAndGateDeletion(t *testing.T) {
+	slowTest(t)
 	previousWD, err := os.Getwd()
 	if err != nil {
 		t.Fatal(err)

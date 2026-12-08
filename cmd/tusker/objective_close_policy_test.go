@@ -7,6 +7,7 @@ import (
 )
 
 func TestHumanGateBoundary(t *testing.T) {
+	slowTest(t)
 	valid := []struct{ kind, action, verification, boundary, suggestion string }{
 		{"auth", "Provide OAuth credentials.", "Credential probe succeeds.", "The agent lacks the account owner's OAuth secret.", ""},
 		{"security", "Grant security approval.", "Security authority records approval.", "Only the security authority can approve this release.", ""},

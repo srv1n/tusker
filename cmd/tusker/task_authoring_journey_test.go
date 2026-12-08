@@ -15,6 +15,7 @@ import (
 // standalone task creation, then inspects the same persisted packets a fresh
 // worker receives. It deliberately does not launch a model, daemon, or browser.
 func TestTaskAuthoringJourney(t *testing.T) {
+	slowTest(t)
 	t.Setenv("TUSKER_STATE_ROOT", filepath.Join(t.TempDir(), "state"))
 	vault := v7DirectTestVault(t)
 	repo := v7RepoRoot(vault)

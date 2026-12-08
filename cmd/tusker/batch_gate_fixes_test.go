@@ -90,6 +90,7 @@ func TestBatchGateScheduleUsesFinishedAtForMalformedStartedAt(t *testing.T) {
 }
 
 func TestBatchGateStampsAllFailingCommandsOnActiveWaves(t *testing.T) {
+	slowTest(t)
 	repo := orchestrationGitRepo(t)
 	vault := newWaveTestVault(t, 6)
 	mustWave(t, Args{"vault": vault, "quiet": "true", "_pos0": "Active wave 1", "_pos1": "APP-T-0001", "_pos2": "APP-T-0002"}, waveV7CreateCmd)
@@ -133,6 +134,7 @@ func TestBatchGateStampsAllFailingCommandsOnActiveWaves(t *testing.T) {
 }
 
 func TestBatchGateMultilineMarkerClearsOnNextGreenRun(t *testing.T) {
+	slowTest(t)
 	repo := orchestrationGitRepo(t)
 	vault := newWaveTestVault(t, 2)
 	mustWave(t, Args{"vault": vault, "quiet": "true", "_pos0": "Round trip", "_pos1": "APP-T-0001", "_pos2": "APP-T-0002"}, waveV7CreateCmd)

@@ -9,6 +9,7 @@ import (
 )
 
 func TestTrustEfficiencyGate(t *testing.T) {
+	slowTest(t)
 	repo, err := filepath.Abs(filepath.Join("..", ".."))
 	if err != nil {
 		t.Fatal(err)

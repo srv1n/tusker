@@ -13,6 +13,7 @@ import (
 // durable attempt history, and packet/review/start validate the same canonical
 // task bytes.
 func TestWalkthroughWaveRecovery(t *testing.T) {
+	slowTest(t)
 	vault, store, project := authorityFixture(t)
 	writeDirectTask(t, vault, "APP-T-0001", "W-0001", nil)
 	writeDirectTask(t, vault, "APP-T-0002", "W-0001", nil)
@@ -303,6 +304,7 @@ func rerunChecksCommandTaskBody(id string) string {
 // check succeeds — the member stays at its prior status, and the wave
 // projection follows that status (done is delivered, review awaits review).
 func TestWalkthroughRerunChecksFailedCommand(t *testing.T) {
+	slowTest(t)
 	vault, store, project := authorityFixture(t)
 	writeDirectTaskBody(t, vault, "APP-T-0001", "W-0001", map[string]any{
 		"status": "done", "readiness": "done", "work_revision": 1,

@@ -721,3 +721,13 @@ func shortTempParent() string {
 	}
 	return "/tmp"
 }
+
+// slowTest marks a test that needs real git repositories, subprocesses,
+// daemons or wall-clock waits (over ~0.3s). `make test-fast` (go test -short)
+// skips it; `make test-full` runs it.
+func slowTest(t *testing.T) {
+	t.Helper()
+	if testing.Short() {
+		t.Skip("slow test: runs in make test-full")
+	}
+}

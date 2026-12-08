@@ -12,6 +12,7 @@ import (
 // status, next, daemon dispatch, and direct Start each use their production
 // entry point and read-only refusals must leave their input untouched.
 func TestTrustPreflight(t *testing.T) {
+	slowTest(t)
 	t.Run("status ready next and dispatch reject a placeholder contract", func(t *testing.T) {
 		vault := v7DispatchTestVault(t)
 		mustV7Proof(t, Args{"vault": vault, "quiet": "true", "epic": "APP", "title": "Preflight fixture decision", "decision": "Use the current preflight contract."}, newV7Decision)

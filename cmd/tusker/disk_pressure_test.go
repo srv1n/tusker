@@ -102,6 +102,7 @@ func TestDiskPressureDefaultsEffectiveFloorWarningAndDisable(t *testing.T) {
 }
 
 func TestDispatchDiskPressurePausesBeforeClaimPreservesActiveRunAndRecovers(t *testing.T) {
+	slowTest(t)
 	vault := automationTestVault(t)
 	installCodexSleepShimForTest(t)
 	disableReviewerForTest(t, vault)
@@ -631,6 +632,7 @@ func TestServeDiskPressureLimitsForwardRuntimeSettings(t *testing.T) {
 }
 
 func TestAutomationExplainReportsDiskPressurePause(t *testing.T) {
+	slowTest(t)
 	vault := automationTestVault(t)
 	mustRunPickupTest(t, Args{"vault": vault, "quiet": "true", "epic": "APP", "title": "Disk blocked", "risk": "low", "priority": "p0", "owned-paths": "src", "v7": "true"}, newV7Task)
 	makeV7TaskDispatchableForTest(t, vault, "APP-T-0001")

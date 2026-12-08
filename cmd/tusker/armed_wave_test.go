@@ -12,12 +12,14 @@ import (
 )
 
 func TestArmedWaveFrontier(t *testing.T) {
+	slowTest(t)
 	vault, idx, wave := armedWaveTestFixture(t)
 	snapshot := buildArmedWaveSnapshot(vault, idx, wave, nil, time.Unix(0, 0).UTC())
 	assertEqual(t, []string{"APP-T-0001", "APP-T-0006"}, snapshot.Frontier, "complete initial frontier at cap")
 }
 
 func TestArmedWaveDrain(t *testing.T) {
+	slowTest(t)
 	vault, idx, wave := armedWaveTestFixture(t)
 	root := idx.Tasks["APP-T-0001"]
 	root.Data["status"], root.Data["readiness"], root.Data["proof_status"] = "done", "done", "satisfied"
@@ -45,6 +47,7 @@ func TestArmedWaveDrain(t *testing.T) {
 }
 
 func TestArmedWaveReconcilePersistsNewFrontierStatus(t *testing.T) {
+	slowTest(t)
 	vault, _, _ := armedWaveTestFixture(t)
 	setAutomationV7TaskFields(t, vault, "APP-T-0002", map[string]any{"status": "backlog", "readiness": "blocked_by_dependency", "next_owner": "blocked_dependency"})
 	setAutomationV7TaskFields(t, vault, "APP-T-0001", map[string]any{"status": "done", "readiness": "done", "proof_status": "satisfied"})
@@ -65,6 +68,7 @@ func TestArmedWaveReconcilePersistsNewFrontierStatus(t *testing.T) {
 }
 
 func TestArmedWaveFailureContainment(t *testing.T) {
+	slowTest(t)
 	vault, idx, wave := armedWaveTestFixture(t)
 	for _, id := range []string{"APP-T-0001", "APP-T-0002", "APP-T-0003", "APP-T-0004", "APP-T-0005"} {
 		task := idx.Tasks[id]
@@ -99,6 +103,7 @@ func TestArmedWaveFailureContainment(t *testing.T) {
 }
 
 func TestArmedWaveRestart(t *testing.T) {
+	slowTest(t)
 	vault, idx, wave := armedWaveTestFixture(t)
 	runs := map[string]RunStatus{"APP-T-0001": {ItemID: "APP-T-0001", LeaseState: string(LeaseStateRunning)}}
 	before := buildArmedWaveSnapshot(vault, idx, wave, runs, time.Unix(0, 0).UTC())
@@ -112,6 +117,7 @@ func TestArmedWaveRestart(t *testing.T) {
 }
 
 func TestArmedWaveProjection(t *testing.T) {
+	slowTest(t)
 	vault, idx, wave := armedWaveTestFixture(t)
 	runs := map[string]RunStatus{
 		"APP-T-0001": {ItemID: "APP-T-0001", LeaseState: string(LeaseStateRunning)},
@@ -141,6 +147,7 @@ func TestArmedWaveProjection(t *testing.T) {
 }
 
 func TestArmedWaveIntegrationProjectionDoesNotHideNewerCanonicalRecovery(t *testing.T) {
+	slowTest(t)
 	repo, vault := newLandReadyForMainAdvanceTest(t, "recovered.txt", "landed\n")
 	setScheduledPromotionPolicyForTest(t, vault, scheduledPromotionStage) // the projection reads the staged wave branch
 	armWaveForTest(t, vault)
@@ -166,6 +173,7 @@ func TestArmedWaveIntegrationProjectionDoesNotHideNewerCanonicalRecovery(t *test
 }
 
 func TestArmedWaveIntegrationProjectionUsesCanonicalWhenTaskMissing(t *testing.T) {
+	slowTest(t)
 	repo, vault := newLandReadyForMainAdvanceTest(t, "recovered.txt", "landed\n")
 	setScheduledPromotionPolicyForTest(t, vault, scheduledPromotionStage) // the projection reads the staged wave branch
 	armWaveForTest(t, vault)
@@ -195,6 +203,7 @@ func TestArmedWaveIntegrationProjectionUsesCanonicalWhenTaskMissing(t *testing.T
 // rewrite with no in-process write generation bump. The next pass must see it,
 // even when the rewrite keeps the size and the mtime.
 func TestArmedWaveCacheSeesDependencyClosedElsewhere(t *testing.T) {
+	slowTest(t)
 	for _, sameStat := range []bool{false, true} {
 		t.Run(map[bool]string{false: "rewrite", true: "same-size-and-mtime"}[sameStat], func(t *testing.T) {
 			_, vault := newLandReadyForMainAdvanceTest(t, "recovered.txt", "landed\n")
@@ -262,6 +271,7 @@ func TestArmedWaveCacheSeesDependencyClosedElsewhere(t *testing.T) {
 }
 
 func TestArmedWaveProjectionSurfaces(t *testing.T) {
+	slowTest(t)
 	vault, idx, wave := armedWaveTestFixture(t)
 	if err := writeText(filepath.Join(vault, "WORKFLOW.md"), defaultWorkflowMarkdown()); err != nil {
 		t.Fatal(err)
@@ -512,6 +522,7 @@ func armedWaveDirectTask(t *testing.T, vault, id string, deps []string) {
 }
 
 func TestArmedWaveLandingCache(t *testing.T) {
+	slowTest(t)
 	repo := t.TempDir()
 	gitDirOutput(t, repo, "init")
 	gitDirOutput(t, repo, "config", "user.email", "test@example.com")

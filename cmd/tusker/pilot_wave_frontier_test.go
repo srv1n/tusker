@@ -8,6 +8,7 @@ import (
 )
 
 func TestPilotWaveFrontierDispatchesOnlyQualifiedWork(t *testing.T) {
+	slowTest(t)
 	vault, idx, wave := pilotArmedWaveFixture(t)
 	store := fairDispatchTestStore(t)
 	project := RegisteredProject{

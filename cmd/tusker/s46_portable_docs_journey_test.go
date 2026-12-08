@@ -23,6 +23,7 @@ import (
 // mapping, reopens old references, and proves packet plus CAS saves; injected
 // stale-input and interrupted-apply cases must preserve data.
 func TestS46PortableDocsJourney(t *testing.T) {
+	slowTest(t)
 	t.Run("fresh journey reaches CLI packet and API consumers", func(t *testing.T) {
 		repo := t.TempDir()
 		vault := filepath.Join(repo, ".tusker")

@@ -283,6 +283,7 @@ func prompt(t *testing.T, p *fakeACPProcess) {
 }
 
 func TestACPFakeAgentHappyFlow(t *testing.T) {
+	slowTest(t)
 	p := startFakeACP(t, "happy")
 	handshake(t, p)
 	prompt(t, p)

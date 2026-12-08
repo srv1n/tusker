@@ -67,6 +67,7 @@ for line in sys.stdin:
 }
 
 func TestPlanFileLifecycle(t *testing.T) {
+	slowTest(t)
 	vault := automationTestVault(t)
 	mustRunPickupTest(t, Args{"vault": vault, "quiet": "true", "epic": "APP", "title": "Plan lifecycle", "risk": "low", "priority": "p1", "owned-paths": "src", "v7": "true"}, newV7Task)
 	makeV7TaskDispatchableForTest(t, vault, "APP-T-0001")

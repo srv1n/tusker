@@ -87,6 +87,7 @@ func TestWorkspaceRootRejectsSharedRuntimeEscapes(t *testing.T) {
 }
 
 func TestSharedCheckoutWorkspacePrepareAcceptsOwnedAndSubmittedDirt(t *testing.T) {
+	slowTest(t)
 	vault, project := workSessionFixture(t, 2)
 	manager := NewWorkspaceManager()
 	req := WorkspacePrepareRequest{ProjectID: project.ProjectID, ProjectKey: project.ProjectKey, RecordID: "APP-T-0001", ItemID: "APP-T-0001", RepoRoot: project.RepoRoot, StateRoot: DefaultStateRoot(), Strategy: WorkspaceStrategyShared}

@@ -43,6 +43,7 @@ func TestReviewRequestAllowsPendingCommandRows(t *testing.T) {
 }
 
 func TestCloseExecutesCommandRows(t *testing.T) {
+	slowTest(t)
 	vault, id := acceptTestVaultWithTask(t)
 	acceptPendingCommand(t, vault, id, "python3 -m unittest discover -s .")
 	if err := statusV7Cmd(Args{"vault": vault, "quiet": "true", "id": id, "status": "review", "by": "agent:worker", "local": "true"}); err != nil {
@@ -72,6 +73,7 @@ func TestVerifyAddCannotForgeCommandExecutionResult(t *testing.T) {
 }
 
 func TestFilteredGoTestEvidenceRejectsSpoofAndUnsupportedSelectors(t *testing.T) {
+	slowTest(t)
 	repo := t.TempDir()
 	if err := writeText(filepath.Join(repo, "go.mod"), "module fixture\n\ngo 1.22\n"); err != nil {
 		t.Fatal(err)

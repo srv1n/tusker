@@ -144,6 +144,7 @@ func TestMCPServeAskIdentityAndRetry(t *testing.T) {
 }
 
 func TestMCPServeAnswerAndConcurrentInbox(t *testing.T) {
+	slowTest(t)
 	store := mcpTestStore(t)
 	question, _, err := store.PutAgentMessage(AgentMessage{ProjectID: "app", Sender: "task:T1", IdempotencyKey: "q", Recipient: AgentAddress{Kind: "operator", ID: "operator"}, Kind: "question", Body: "Question?", ReplyRequired: true})
 	if err != nil {

@@ -82,6 +82,7 @@ func TestBuildLaneNestedSkipsLock(t *testing.T) {
 }
 
 func TestBuildLaneSerializes(t *testing.T) {
+	slowTest(t)
 	root := buildLaneFixture(t, "sleep 0.2")
 	t.Setenv("TUSKER_BUILD_LANE_HELD", "")
 	var wg sync.WaitGroup

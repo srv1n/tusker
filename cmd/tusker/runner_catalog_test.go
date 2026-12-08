@@ -16,6 +16,7 @@ import (
 )
 
 func TestRunnerCatalogCommandBoundsOrphanedOutputPipe(t *testing.T) {
+	slowTest(t)
 	started := time.Now()
 	_, err := runnerCatalogCommand("sh", "-c", "sleep 30 & wait")
 	if err == nil {
@@ -360,6 +361,7 @@ func TestRunnerProfileBootstrapFreshInitWritesNoProjectProfiles(t *testing.T) {
 }
 
 func TestRunnerCatalogHarnessIsolationAndBundled(t *testing.T) {
+	slowTest(t)
 	original := runnerCatalogCommand
 	originalAppServer := runnerCatalogAppServerModels
 	originalDevin := runnerCatalogDevinModels

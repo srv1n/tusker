@@ -142,6 +142,7 @@ func TestWaveMaterialFingerprintBindsTaskRouteSelection(t *testing.T) {
 }
 
 func TestWavePause(t *testing.T) {
+	slowTest(t)
 	vault, store, _ := authorityFixture(t)
 	writeDirectTask(t, vault, "APP-T-0001", "W-0001", map[string]any{"status": "ready", "readiness": "ready"})
 	writeDirectTask(t, vault, "APP-T-0002", "W-0001", map[string]any{"status": "ready", "readiness": "ready", "dependencies": []any{"APP-T-0001:hard"}})
@@ -169,6 +170,7 @@ func TestWavePause(t *testing.T) {
 }
 
 func TestWavePauseAndStalePreserveLiveDaemonRuns(t *testing.T) {
+	slowTest(t)
 	tests := []struct {
 		name   string
 		mutate func(t *testing.T, vault string, store *RuntimeStore)
@@ -376,6 +378,7 @@ func assertWaveFingerprintChanged(t *testing.T, vault string, idx v7Index, wave 
 }
 
 func TestWaveAuthorizationProjection(t *testing.T) {
+	slowTest(t)
 	vault := authorizedWaveTestVault(t)
 	idx, _ := loadV7Index(vault)
 	wave := idx.Waves["W-0001"]

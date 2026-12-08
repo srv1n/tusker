@@ -9,6 +9,7 @@ import (
 // An agent recording a member of an unarmed wave gets the next step, not the
 // internal reason the daemon could not queue the review.
 func TestDogfoodReviewQueueUnarmedWaveNamesNextStep(t *testing.T) {
+	slowTest(t)
 	vault, store, project := adoptFixture(t, "APP-T-0001", map[string]any{"wave": "W-0001"})
 	writeDirectWave(t, vault, "W-0001", []string{"APP-T-0001"}, nil)
 	now := time.Now().UTC()

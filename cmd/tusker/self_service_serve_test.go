@@ -14,6 +14,7 @@ import (
 // repair renders as unsupported by server capability, and settled task
 // reads carry the same projection as post-action refreshes.
 func TestSelfServiceServeDiagnosis(t *testing.T) {
+	slowTest(t)
 	t.Run("A1/armed_queued_wave_shows_cause", func(t *testing.T) {
 		store := fairDispatchTestStore(t)
 		now := time.Now().UTC()

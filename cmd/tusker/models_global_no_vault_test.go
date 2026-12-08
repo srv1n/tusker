@@ -7,6 +7,7 @@ import (
 )
 
 func TestModelsGlobalWithoutVault(t *testing.T) {
+	slowTest(t)
 	t.Chdir(t.TempDir())
 	t.Setenv("TUSKER_CONFIG", filepath.Join(t.TempDir(), "config.yaml"))
 	t.Setenv("TUSKER_STATE_ROOT", t.TempDir())

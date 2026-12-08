@@ -182,6 +182,7 @@ func TestCoordinatorPolicyFlakyExpiryLimitsAndQuestions(t *testing.T) {
 	}
 }
 func TestCoordinatorAuditAndReviewedTriage(t *testing.T) {
+	slowTest(t)
 	vault := coordinatorTestVault(t)
 	coordinatorTestProfile(t, "codex")
 	coordinatorTestTask(t, vault, "APP-T-0001", "One", "", "")
@@ -316,6 +317,7 @@ func TestCoordinatorControllerProcess(t *testing.T) {
 	os.Exit(0)
 }
 func TestCoordinatorControllerCrashResumesSurvivingWorker(t *testing.T) {
+	slowTest(t)
 	vault := coordinatorTestVault(t)
 	coordinatorUseTestHelper(t)
 	root := filepath.Dir(v7RepoRoot(vault))
@@ -544,6 +546,7 @@ func TestCoordinatorWorkerResolvesCanonicalVault(t *testing.T) {
 }
 
 func TestCoordinatorBudgetStopsWorkerAndKeepsEvidence(t *testing.T) {
+	slowTest(t)
 	vault := coordinatorTestVault(t)
 	coordinatorUseTestHelper(t)
 	root := filepath.Dir(v7RepoRoot(vault))
@@ -608,6 +611,7 @@ func TestCoordinatorDailyCostsAndTriageAge(t *testing.T) {
 }
 
 func TestCoordinatorChecksHaveIndependentSupervisedDeadlines(t *testing.T) {
+	slowTest(t)
 	vault := coordinatorTestVault(t)
 	coordinatorUseTestHelper(t)
 	task := &coordinatorTask{ID: "APP-T-0001", Workspace: v7RepoRoot(vault), Resources: map[string]int{"cargo:mac": 1}, Attempt: 1}

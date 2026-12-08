@@ -32,6 +32,7 @@ func doctorFindingByCode(report doctorReport, code string) *DiagnosticFinding {
 }
 
 func TestSelfServiceDoctor(t *testing.T) {
+	slowTest(t)
 	t.Run("A1 paused reservation names its owner without blaming capacity", func(t *testing.T) {
 		vault, store, project, _, _ := selfServiceArmedABFixture(t)
 		if _, err := directWavePause(vault, store, "W-0001", "human:sarav"); err != nil {
@@ -326,6 +327,7 @@ func TestDoctorQueuedMemberNamesHostAdmissionWait(t *testing.T) {
 }
 
 func TestDoctorReviewTaskIsNotAContractDefect(t *testing.T) {
+	slowTest(t)
 	vault, store, project, _, _ := selfServiceArmedABFixture(t)
 	// The execute run consumed the member's directive before review.
 	if _, err := store.exec(`UPDATE run_directives SET state='consumed' WHERE project_id=? AND record_id=?`, project.ProjectID, "APP-T-0001"); err != nil {

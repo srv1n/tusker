@@ -88,6 +88,7 @@ func openSharedDispatchDaemon(t *testing.T) *Daemon {
 }
 
 func TestSharedModeDispatchUsesCheckout(t *testing.T) {
+	slowTest(t)
 	vault, project, wfFile, cwdLog := sharedDispatchFixture(t, "owned/APP-T-0001")
 	repo := canonicalPath(project.RepoRoot)
 	refsBefore, _ := gitOutputTrim(repo, "for-each-ref", "--format=%(refname)", "refs/heads")
@@ -128,6 +129,7 @@ func TestSharedModeDispatchUsesCheckout(t *testing.T) {
 }
 
 func TestSharedModeOverlappingTasksDoNotRunTogether(t *testing.T) {
+	slowTest(t)
 	vault, project, wfFile, _ := sharedDispatchFixture(t, "src/api", "src", "docs")
 	daemon := openSharedDispatchDaemon(t)
 	repo := canonicalPath(project.RepoRoot)
@@ -157,6 +159,7 @@ func TestSharedModeOverlappingTasksDoNotRunTogether(t *testing.T) {
 // files nobody owns are reported and stay uncommitted; another task's files
 // are never staged.
 func TestSharedModeCommitsOnlyOwnedFiles(t *testing.T) {
+	slowTest(t)
 	vault, project := workSessionFixture(t, 2)
 	store, err := OpenRuntimeStore(DefaultStateRoot())
 	if err != nil {

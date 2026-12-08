@@ -33,6 +33,7 @@ func evdCountWaveCheckWork(t *testing.T) (loads, fingerprints *int) {
 }
 
 func TestWaveCheckReusesUnchangedMaterial(t *testing.T) {
+	slowTest(t)
 	vault, store, project := evdArmedWave(t)
 	if auth := waveAuthorizationState(t, vault, "W-0001"); stringField(auth, "state") != "armed" {
 		t.Fatalf("fixture wave is not armed: %#v", auth)
@@ -52,6 +53,7 @@ func TestWaveCheckReusesUnchangedMaterial(t *testing.T) {
 }
 
 func TestWaveCheckSeesMaterialChange(t *testing.T) {
+	slowTest(t)
 	rewrite := func(t *testing.T, path, old, replacement string) {
 		t.Helper()
 		raw, err := os.ReadFile(path)

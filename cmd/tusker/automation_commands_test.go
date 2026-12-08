@@ -98,6 +98,7 @@ func TestAutomationQueueJSONSplitsEligibleAndBlockedWithoutMutatingLifecycle(t *
 }
 
 func TestAutomationQueueTextShowsEligibleAndBlocked(t *testing.T) {
+	slowTest(t)
 	vault := automationTestVault(t)
 	mustRunPickupTest(t, Args{"vault": vault, "quiet": "true", "epic": "APP", "title": "Runnable", "risk": "low", "priority": "p0", "owned-paths": "src", "v7": "true"}, newV7Task)
 	mustRunPickupTest(t, Args{"vault": vault, "quiet": "true", "epic": "APP", "title": "Held", "risk": "low", "priority": "p1", "owned-paths": "src", "v7": "true"}, newV7Task)

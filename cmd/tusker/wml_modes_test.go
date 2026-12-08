@@ -36,6 +36,7 @@ func wmlRefs(t *testing.T, repo string) []string {
 // landing commit changes only the task's owned files, and other agents'
 // uncommitted work in the checkout is untouched.
 func TestSharedModeLandsInCheckout(t *testing.T) {
+	slowTest(t)
 	repo, vault := wmlLandRepo(t, 1, "test -f src/a.txt", string(WorkspaceStrategyShared))
 	if shared, err := sharedCheckoutStrategy(vault); err != nil || !shared {
 		t.Fatalf("fixture is not a shared checkout: %v %v", shared, err)
@@ -77,6 +78,7 @@ func TestSharedModeLandsInCheckout(t *testing.T) {
 // main has moved, the task is merged onto current main and the landing check
 // runs on the merged result; a real conflict is refused without moving main.
 func TestWorktreeModeMergesEachTaskToMain(t *testing.T) {
+	slowTest(t)
 	repo, vault := wmlLandRepo(t, 3, "test -f README.md", string(WorkspaceStrategyWorktree))
 	base := strings.TrimSpace(gitDirOutput(t, repo, "rev-parse", "main"))
 	commitLandBranch(t, repo, "task/APP-T-0001", "main", map[string]string{"src/a.txt": "a\n"})
@@ -124,6 +126,7 @@ func TestWorktreeModeMergesEachTaskToMain(t *testing.T) {
 // while that member's attempt runs, the new authorization applying to its
 // next attempt.
 func TestReapprovalOnlyForPromiseChanges(t *testing.T) {
+	slowTest(t)
 	vault, store, project := authorityFixture(t)
 	repoRoot := v7RepoRoot(vault)
 	specPath := filepath.Join(repoRoot, "docs", "specs", "promise.md")

@@ -27,6 +27,7 @@ func TestActorRuleInteractiveHumanAndAgent(t *testing.T) {
 }
 
 func TestWaveStartRecordsInteractiveExecutionRole(t *testing.T) {
+	slowTest(t)
 	clearAgentSessionEnvForTest(t)
 	t.Setenv("CLAUDECODE", "1")
 	vault, store, _ := authorityFixture(t)

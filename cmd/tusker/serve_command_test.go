@@ -902,6 +902,7 @@ func TestServeMutationRejectsNonLoopbackHost(t *testing.T) {
 }
 
 func TestServeMutationEndpointsReturnVisibleRefusals(t *testing.T) {
+	slowTest(t)
 	server := newServeFixture(t)
 	cases := []struct {
 		name       string

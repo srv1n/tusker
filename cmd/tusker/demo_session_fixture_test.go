@@ -11,6 +11,7 @@ import (
 // The fake provider supplies only native events. Session identity comes from
 // the adapter's raw logs and attempt completion comes from its status files.
 func TestDemoSessionFakeCodexNativeLineage(t *testing.T) {
+	slowTest(t)
 	root := t.TempDir()
 	t.Setenv("TUSKER_STATE_ROOT", filepath.Join(root, "state"))
 	binDir := filepath.Join(root, "bin")

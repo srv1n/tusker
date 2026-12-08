@@ -6,6 +6,7 @@ import (
 )
 
 func TestArmedWavePassMemoSharesIndexAndAuthorization(t *testing.T) {
+	slowTest(t)
 	vault, idx, _ := armedWaveTestFixture(t)
 	var loads, auths int
 	previousLoad, previousAuth := loadV7IndexObserver, armedWaveAuthorizationObserver

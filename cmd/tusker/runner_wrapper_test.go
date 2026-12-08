@@ -368,6 +368,7 @@ func TestWrapperFenced(t *testing.T) {
 }
 
 func TestExternalReviewContainment(t *testing.T) {
+	slowTest(t)
 	for _, tc := range []struct {
 		name     string
 		mode     string

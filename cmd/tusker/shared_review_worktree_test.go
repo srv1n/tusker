@@ -13,6 +13,7 @@ import (
 // commit, so another task's uncommitted edits in the checkout neither block
 // the reviewer nor leak into what it builds.
 func TestSharedCheckoutReviewRunsInWorktreeAtSubmission(t *testing.T) {
+	slowTest(t)
 	shared, stateRoot := t.TempDir(), t.TempDir()
 	runGitDir(t, shared, "init", "-q")
 	runGitDir(t, shared, "config", "user.email", "t@example.com")

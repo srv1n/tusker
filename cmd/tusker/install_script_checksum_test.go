@@ -159,6 +159,7 @@ func TestInstallScriptChecksumToolVariantsInstallValidRelease(t *testing.T) {
 }
 
 func TestInstallScriptRejectsMaliciousArchiveMembers(t *testing.T) {
+	slowTest(t)
 	tests := []struct {
 		name, member, link string
 		kind               byte

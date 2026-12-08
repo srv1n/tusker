@@ -182,6 +182,7 @@ func setScheduledPromotionHostGateForTest(t *testing.T, vault string, commands [
 }
 
 func TestScheduledPromotionHostFullGatePromotes(t *testing.T) {
+	slowTest(t)
 	repo, vault := newLandReadyForMainAdvanceTest(t, "host-gate.txt", "candidate\n")
 	setScheduledPromotionPolicyForTest(t, vault, scheduledPromotionPromote)
 	wf := setScheduledPromotionHostGateForTest(t, vault, []string{"test -f host-gate.txt"})
@@ -233,6 +234,7 @@ func newScheduledPromotionRunForTest(t *testing.T, store *RuntimeStore, window s
 }
 
 func TestScheduledPromotionLandingStageNeverMovesMain(t *testing.T) {
+	slowTest(t)
 	repo, vault := newLandReadyForMainAdvanceTest(t, "staged-only.txt", "staged\n")
 	setScheduledPromotionPolicyForTest(t, vault, scheduledPromotionStage)
 	before := strings.TrimSpace(gitDirOutput(t, repo, "rev-parse", "main"))
@@ -246,6 +248,7 @@ func TestScheduledPromotionLandingStageNeverMovesMain(t *testing.T) {
 }
 
 func TestScheduledPromotionLandingUnconfiguredPolicyPreservesLegacyAdvance(t *testing.T) {
+	slowTest(t)
 	_, vault := newLandTestRepo(t, 1, "true")
 	if err := os.Remove(workflowPath(vault)); err != nil { // a legacy repository predates WORKFLOW.md
 		t.Fatal(err)
@@ -257,6 +260,7 @@ func TestScheduledPromotionLandingUnconfiguredPolicyPreservesLegacyAdvance(t *te
 }
 
 func TestScheduledPromotionLandingDisabledPolicyAllowsManualAdvance(t *testing.T) {
+	slowTest(t)
 	_, vault := newLandReadyForMainAdvanceTest(t, "manual-main.txt", "manual\n")
 	setScheduledPromotionPolicyForTest(t, vault, scheduledPromotionDisabled)
 	allowed, err := scheduledPromotionAllowsDefaultAdvance(vault)
@@ -266,6 +270,7 @@ func TestScheduledPromotionLandingDisabledPolicyAllowsManualAdvance(t *testing.T
 }
 
 func TestScheduledPromotionLandingConfiguredPromoteReservesMainForDeparture(t *testing.T) {
+	slowTest(t)
 	repo, vault := newLandReadyForMainAdvanceTest(t, "reserved-main.txt", "reserved\n")
 	setScheduledPromotionPolicyForTest(t, vault, scheduledPromotionPromote)
 	before := strings.TrimSpace(gitDirOutput(t, repo, "rev-parse", "main"))
@@ -283,6 +288,7 @@ func TestScheduledPromotionLandingConfiguredPromoteReservesMainForDeparture(t *t
 }
 
 func TestScheduledPromotionLandingFrozenCandidateCASAndReplay(t *testing.T) {
+	slowTest(t)
 	repo, vault := newLandReadyForMainAdvanceTest(t, "promoted.txt", "promoted\n")
 	setScheduledPromotionPolicyForTest(t, vault, scheduledPromotionPromote)
 	wf := setScheduledPromotionGateForTest(t, vault, []string{"test -f promoted.txt"}, "")
@@ -319,6 +325,7 @@ func TestScheduledPromotionLandingFrozenCandidateCASAndReplay(t *testing.T) {
 }
 
 func TestScheduledPromotionLandingImplicitSingletonNeedsNoWaveArm(t *testing.T) {
+	slowTest(t)
 	skipWithoutIsolatedLandingGate(t)
 	stateRoot := t.TempDir()
 	repo, vault := newLandTestRepo(t, 1, "test -f singleton-promoted.txt")
@@ -412,6 +419,7 @@ func TestScheduledPromotionLandingPreservesDivergentUntrackedControlState(t *tes
 }
 
 func TestScheduledPromotionLandingRunsFrozenFullGateContract(t *testing.T) {
+	slowTest(t)
 	repo, vault := newLandReadyForMainAdvanceTest(t, "full-gate.txt", "candidate\n")
 	setScheduledPromotionPolicyForTest(t, vault, scheduledPromotionPromote)
 	wf := setScheduledPromotionHostGateForTest(t, vault, []string{"echo FULL_GATE_EXECUTED >&2; exit 1"})
@@ -464,6 +472,7 @@ func TestScheduledPromotionLandingRunsFrozenFullGateContract(t *testing.T) {
 }
 
 func TestScheduledPromotionRedFailureIntentResumesWithoutHalfAppliedRoute(t *testing.T) {
+	slowTest(t)
 	_, vault := newLandReadyForMainAdvanceTest(t, "red-resume.txt", "candidate\n")
 	setScheduledPromotionPolicyForTest(t, vault, scheduledPromotionPromote)
 	wf := setScheduledPromotionGateForTest(t, vault, []string{"echo red-resume >&2; exit 1"}, "canonical")
@@ -535,6 +544,7 @@ func TestScheduledPromotionRedFailureIntentResumesWithoutHalfAppliedRoute(t *tes
 }
 
 func TestScheduledPromotionLandingHeartbeatsLongFullGateLease(t *testing.T) {
+	slowTest(t)
 	repo, vault := newLandReadyForMainAdvanceTest(t, "long-gate.txt", "candidate\n")
 	setScheduledPromotionPolicyForTest(t, vault, scheduledPromotionPromote)
 	wf := setScheduledPromotionGateForTest(t, vault, []string{"sleep 1.5; test -f long-gate.txt"}, "")
@@ -562,6 +572,7 @@ func TestScheduledPromotionLandingHeartbeatsLongFullGateLease(t *testing.T) {
 }
 
 func TestScheduledPromotionLandingCrashBeforeRefUpdateResumesExactIntent(t *testing.T) {
+	slowTest(t)
 	repo, vault := newLandReadyForMainAdvanceTest(t, "pre-ref-crash.txt", "candidate\n")
 	setScheduledPromotionPolicyForTest(t, vault, scheduledPromotionPromote)
 	wf := setScheduledPromotionHostGateForTest(t, vault, []string{"test -f pre-ref-crash.txt"})
@@ -612,6 +623,7 @@ func TestScheduledPromotionLandingCrashBeforeRefUpdateResumesExactIntent(t *test
 }
 
 func TestScheduledPromotionPreRefRecoveryReusesHostLedger(t *testing.T) {
+	slowTest(t)
 	repo, vault := newLandReadyForMainAdvanceTest(t, "pre-ref-recovery.txt", "candidate\n")
 	setScheduledPromotionPolicyForTest(t, vault, scheduledPromotionPromote)
 	marker := filepath.Join(t.TempDir(), "gate-runs")
@@ -654,6 +666,7 @@ func TestScheduledPromotionPreRefRecoveryReusesHostLedger(t *testing.T) {
 }
 
 func TestV7ScheduledPromotionNewDepartureLedgerHitCrashAfterIntentReplaysExactProof(t *testing.T) {
+	slowTest(t)
 	repo, vault := newLandReadyForMainAdvanceTest(t, "new-departure-ledger.txt", "candidate\n")
 	setScheduledPromotionPolicyForTest(t, vault, scheduledPromotionPromote)
 	marker := filepath.Join(t.TempDir(), "gate-runs")
@@ -729,6 +742,7 @@ func TestV7ScheduledPromotionNewDepartureLedgerHitCrashAfterIntentReplaysExactPr
 }
 
 func TestScheduledPromotionPreRefRecoveryRevalidatesPolicyInsideMaterialEpoch(t *testing.T) {
+	slowTest(t)
 	repo, vault := newLandReadyForMainAdvanceTest(t, "pre-ref-epoch-policy.txt", "candidate\n")
 	setScheduledPromotionPolicyForTest(t, vault, scheduledPromotionPromote)
 	wf := setScheduledPromotionGateForTest(t, vault, []string{"test -f pre-ref-epoch-policy.txt"}, "")
@@ -808,6 +822,7 @@ func TestPromotionGateTranscriptAggregateIsBounded(t *testing.T) {
 }
 
 func TestScheduledPromotionPreRefReplayRejectsDisarmedWave(t *testing.T) {
+	slowTest(t)
 	repo, vault := newLandReadyForMainAdvanceTest(t, "pre-ref-disarm.txt", "candidate\n")
 	setScheduledPromotionPolicyForTest(t, vault, scheduledPromotionPromote)
 	wf := setScheduledPromotionGateForTest(t, vault, []string{"test -f pre-ref-disarm.txt"}, "")
@@ -864,6 +879,7 @@ func TestScheduledPromotionPreRefReplayRejectsDisarmedWave(t *testing.T) {
 }
 
 func TestScheduledPromotionFinalAuthorityEpochLinearizesManagedDisarm(t *testing.T) {
+	slowTest(t)
 	repo, vault := newLandReadyForMainAdvanceTest(t, "epoch-linearization.txt", "candidate\n")
 	setScheduledPromotionPolicyForTest(t, vault, scheduledPromotionPromote)
 	wf := setScheduledPromotionGateForTest(t, vault, []string{"test -f epoch-linearization.txt"}, "")
@@ -946,6 +962,7 @@ func TestScheduledPromotionFinalAuthorityEpochLinearizesManagedDisarm(t *testing
 }
 
 func TestScheduledPromotionLandingCrashAfterRefUpdateRecoversCommittedIntent(t *testing.T) {
+	slowTest(t)
 	repo, vault := newLandReadyForMainAdvanceTest(t, "crash-window.txt", "candidate\n")
 	setScheduledPromotionPolicyForTest(t, vault, scheduledPromotionPromote)
 	wf := setScheduledPromotionGateForTest(t, vault, []string{"test -f crash-window.txt"}, "")
@@ -994,6 +1011,7 @@ func TestScheduledPromotionLandingCrashAfterRefUpdateRecoversCommittedIntent(t *
 }
 
 func TestScheduledPromotionLandingIntentRecoveryBlocksDriftAndLegacyRows(t *testing.T) {
+	slowTest(t)
 	t.Run("third ref value blocks", func(t *testing.T) {
 		repo, vault := newLandReadyForMainAdvanceTest(t, "intent-drift.txt", "candidate\n")
 		setScheduledPromotionPolicyForTest(t, vault, scheduledPromotionPromote)
@@ -1059,6 +1077,7 @@ func TestScheduledPromotionLandingIntentRecoveryBlocksDriftAndLegacyRows(t *test
 }
 
 func TestScheduledPromotionLandingRefusesCandidateDrift(t *testing.T) {
+	slowTest(t)
 	repo, vault := newLandReadyForMainAdvanceTest(t, "drift.txt", "one\n")
 	wf := setScheduledPromotionPolicyForTest(t, vault, scheduledPromotionPromote)
 	armScheduledPromotionWaveForTest(t, vault, "W-0001")
@@ -1175,6 +1194,7 @@ func TestV7FullGateHostCommandsUseExactOrderedEvidenceRefs(t *testing.T) {
 }
 
 func TestV7FullGateHostLedgerHitNeedsNoReceipt(t *testing.T) {
+	slowTest(t)
 	repo, vault := newLandTestRepo(t, 1, "true")
 	store, err := OpenRuntimeStore(t.TempDir())
 	if err != nil {

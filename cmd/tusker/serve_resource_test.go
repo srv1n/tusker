@@ -264,6 +264,7 @@ func TestServeRuntimeEventDoesNotDiscardMetadataRefresh(t *testing.T) {
 }
 
 func TestServeFactoryAndReviewShareSnapshotMaterialReads(t *testing.T) {
+	slowTest(t)
 	server := newServeEmptyNeedsFixture(t)
 	writeServeTask(t, server.vaultPath, serveTaskSeed{ID: "APP-T-0001", Epic: "APP", Title: "First review", Status: "review", Risk: "medium", Priority: "p2"})
 	writeServeTask(t, server.vaultPath, serveTaskSeed{ID: "APP-T-0002", Epic: "APP", Title: "Second review", Status: "review", Risk: "medium", Priority: "p2"})

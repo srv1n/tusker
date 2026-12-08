@@ -380,6 +380,7 @@ func TestRunnerACPWrapperPublishesFailureForReapedChildWithoutStatus(t *testing.
 }
 
 func TestRunnerWrapperWaitsForACPTerminalStatusAfterChildExit(t *testing.T) {
+	slowTest(t)
 	_, req := setupRunnerWrapperRuntime(t)
 	req.Runner = string(RunnerACP)
 	req.ContainmentPGID = 0

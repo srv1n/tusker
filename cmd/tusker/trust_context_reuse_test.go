@@ -7,6 +7,7 @@ import (
 )
 
 func TestTrustContextReuse(t *testing.T) {
+	slowTest(t)
 	vault := v7DispatchTestVault(t)
 	mustV7Proof(t, Args{"vault": vault, "quiet": "true", "epic": "APP", "title": "Stable context", "domains": "project", "owned-paths": "src", "v7": "true"}, newV7Task)
 	task := mustV7Task(t, vault, "APP-T-0001")

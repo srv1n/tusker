@@ -15,6 +15,7 @@ func TestRunnerPolicyIgnoresTaskDurationLimit(t *testing.T) {
 }
 
 func TestCodexExecAttemptRecordsJSONLTurnsAndSession(t *testing.T) {
+	slowTest(t)
 	tempRoot := t.TempDir()
 	t.Setenv("TUSKER_STATE_ROOT", filepath.Join(tempRoot, "state"))
 	installFakeCodexExec(t, tempRoot)
