@@ -192,7 +192,7 @@ func (s *serveServer) handleDocgraph(w http.ResponseWriter, r *http.Request) {
 		Graph:  serveDocgraphGraph{Nodes: []serveDocgraphNode{}, GraphGenerated: true, Edges: []serveDocgraphEdge{}},
 		Issues: make([]serveDocgraphIssue, 0, len(issues)),
 		Generated: serveDocgraphGenerated{
-			Index: docgraph.GeneratedIndexRelPath,
+			Index: docgraph.IndexRelPath,
 			Graph: docgraph.GeneratedGraphRelPath,
 		},
 	}

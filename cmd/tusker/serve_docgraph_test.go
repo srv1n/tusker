@@ -620,7 +620,7 @@ func TestS46ServeDocgraph(t *testing.T) {
 	for _, doc := range list.Docs {
 		bySubject[doc.Subject] = doc
 	}
-	if list.Generated.Index != ".tusker/_generated/docs/INDEX.md" || list.Generated.Graph != ".tusker/_generated/docs/graph.json" {
+	if list.Generated.Index != "docs/system/INDEX.md" || list.Generated.Graph != ".tusker/_generated/docs/graph.json" {
 		t.Fatalf("list must expose the portable generated artifact location: %#v", list.Generated)
 	}
 	proposal, ok := bySubject["checkout"]

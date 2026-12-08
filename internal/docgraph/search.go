@@ -67,19 +67,10 @@ const (
 // falls back to any term. Ties break by kind (doc, proposal, decision,
 // evidence), then hub documents, then path. skip_when is guidance only and
 // never a positive match.
-func Find(corpus Corpus, query string) FindResult {
-	return FindWith(corpus, query, FindOptions{})
-}
-
-// FindWithLimit is the explicit bounded form used by callers that need a
-// smaller or larger shortlist. A non-positive limit uses DefaultFindLimit so
-// no caller accidentally turns a worker-facing query into a full tree dump.
-func FindWithLimit(corpus Corpus, query string, limit int) FindResult {
-	return FindWith(corpus, query, FindOptions{Limit: limit})
-}
-
-// FindWith is Find with filters.
-func FindWith(corpus Corpus, query string, options FindOptions) FindResult {
+//
+// Options filter by domain, topic, kind and status; a non-positive limit uses
+// DefaultFindLimit so no caller turns a worker-facing query into a tree dump.
+func Find(corpus Corpus, query string, options FindOptions) FindResult {
 	limit := options.Limit
 	if limit <= 0 {
 		limit = DefaultFindLimit

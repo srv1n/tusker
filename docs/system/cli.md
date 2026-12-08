@@ -286,8 +286,9 @@ routine routing so unused profiles do not consume context.
   1-3 topics from the closed list, keywords) and final evidence must be named on
   its domain's `findings.md`. Files in the baseline are counted, not failed;
   `--init-baseline` creates it and `--update-baseline` only shrinks it.
-  `--staged` lints staged files only; `tusker hooks install` adds it as a
-  pre-commit hook that also regenerates the map.
+  `--staged` lints the staged snapshot and fails only on errors HEAD does not
+  have, on baseline growth, and on a staged map that does not match the staged
+  docs; `tusker hooks install` adds it as a pre-commit hook that stages nothing.
 - `tusker new doc <subject> --read-when <line> --skip-when <line> --kind
   doc|proposal|decision` creates a document in the portable tree. Both triage
   lines are required: a `doc` without `--domain` defaults to the system

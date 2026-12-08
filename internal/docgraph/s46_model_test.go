@@ -125,7 +125,7 @@ func TestS46GeneratedFreshness(t *testing.T) {
 	if err := WriteDocsMap(root); err != nil {
 		t.Fatalf("WriteDocsMap() error = %v", err)
 	}
-	for _, rel := range []string{GeneratedIndexRelPath, GeneratedGraphRelPath} {
+	for _, rel := range []string{IndexRelPath, GeneratedGraphRelPath} {
 		if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(rel))); err != nil {
 			t.Fatalf("generated output missing at %s: %v", rel, err)
 		}
@@ -138,7 +138,7 @@ func TestS46GeneratedFreshness(t *testing.T) {
 		t.Fatalf("fresh map should validate clean, got %#v", issues)
 	}
 
-	for _, rel := range []string{GeneratedIndexRelPath, GeneratedGraphRelPath} {
+	for _, rel := range []string{GeneratedGraphRelPath} {
 		if err := os.Remove(filepath.Join(root, filepath.FromSlash(rel))); err != nil {
 			t.Fatal(err)
 		}
@@ -156,7 +156,7 @@ func TestS46GeneratedFreshness(t *testing.T) {
 			t.Fatalf("legacy-only tree misreported as stale: %#v", issue)
 		}
 	}
-	if legacy != 2 {
-		t.Fatalf("expected two legacy-location diagnostics, got %#v", issues)
+	if legacy != 1 {
+		t.Fatalf("expected one legacy-location diagnostic, got %#v", issues)
 	}
 }

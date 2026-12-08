@@ -19,7 +19,7 @@ const (
 
 	// DefaultFindLimit keeps the first answer small enough to fit in a worker
 	// capsule. A caller can ask for a different bounded limit with
-	// FindWithLimit, but an unbounded search is never the default.
+	// FindOptions.Limit, but an unbounded search is never the default.
 	DefaultFindLimit = 8
 )
 

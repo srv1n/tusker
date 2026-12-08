@@ -281,7 +281,10 @@ Behavior:
     layout, and agent-guidance findings print as warnings
   - docs prints one summary line, for example: docs: 0 errors (412 baselined
     files with 1585 more), 13 stale, 2 long
-  - --staged lints only staged files (the pre-commit hook; see tusker hooks install)
+  - --staged lints the staged snapshot as a whole tree and fails only on errors
+    HEAD does not have, on baseline growth or a moved baseline, and, when managed
+    docs change, on a staged docs map that does not match the staged docs (the
+    pre-commit hook; see tusker hooks install)
   - --init-baseline records every currently violating file in the baseline named
     by .tusker/docs.yaml; --update-baseline rewrites it and refuses to add a file
   - --strict makes the warnings, skill warnings, and stale docs fail

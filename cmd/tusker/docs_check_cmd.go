@@ -43,7 +43,8 @@ func (e *docsCheckFailure) Error() string {
 
 // docsCheckCmd is the documentation lint behind `tusker check --only docs`.
 // Errors fail; files in the baseline are counted, not reported; stale and
-// long documents are warnings with counts. --staged lints only staged files.
+// long documents are warnings with counts. --staged lints the staged snapshot
+// and fails only on errors HEAD does not have.
 func docsCheckCmd(args Args) error {
 	vaultPath, err := resolveVaultPath(args, false)
 	if err != nil {
@@ -56,8 +57,9 @@ func docsCheckCmd(args Args) error {
 	}
 	staged := args.Bool("staged")
 	initBaseline, updateBaseline := args.Bool("init-baseline"), args.Bool("update-baseline")
-	if (initBaseline || updateBaseline) && staged {
-		return tuskerError(errorInvalidArg, "--init-baseline and --update-baseline lint the whole tree; drop --staged")
+	wholeTree, hasPath := initBaseline || updateBaseline || staged, strings.TrimSpace(positionalPhrase(args)) != ""
+	if wholeTree && (hasPath || (staged && (initBaseline || updateBaseline))) {
+		return tuskerError(errorInvalidArg, "--staged, --init-baseline and --update-baseline lint the whole tree; drop the path or --staged")
 	}
 	result := docsCheckResult{Schema: "tusker.docs-check/v2", Staged: staged, Issues: []docsCheckIssue{}, Stale: []string{}, Long: []string{}}
 	var only []string
@@ -66,14 +68,13 @@ func docsCheckCmd(args Args) error {
 			return err
 		}
 		only = []string{result.Path}
-	} else if staged {
-		output, gitErr := gitCombined(repoRoot, "diff", "--cached", "--name-only", "-z", "--diff-filter=ACMR")
-		if gitErr != nil {
-			return tuskerError(errorInvalidArg, "--staged needs a git work tree: "+gitErr.Error())
-		}
-		only = append([]string{}, splitGitPaths(output)...)
 	}
-	report, err := docgraph.Lint(repoRoot, cfg, only)
+	var report docgraph.LintReport
+	if staged {
+		report, err = docgraph.LintStaged(repoRoot)
+	} else {
+		report, err = docgraph.Lint(repoRoot, cfg, only)
+	}
 	if err != nil {
 		return err
 	}
@@ -81,10 +82,11 @@ func docsCheckCmd(args Args) error {
 		if err := docgraph.WriteBaseline(repoRoot, cfg, report.Violating, initBaseline); err != nil {
 			return tuskerError(errorInvalidTransition, err.Error())
 		}
-		report.BaselinedIssues += len(report.Errors)
-		report.Errors, report.Baselined, report.BaselineClean = nil, len(report.Violating), nil
+		if report, err = docgraph.Lint(repoRoot, cfg, only); err != nil {
+			return err
+		}
 		if !args.Bool("json") {
-			fmt.Printf("Baseline %s written: %d files.\n", cfg.Baseline, len(report.Violating))
+			fmt.Printf("Baseline %s written: %d files.\n", cfg.Baseline, report.Baselined)
 		}
 	}
 	result.DocumentCount = report.Documents
@@ -94,7 +96,7 @@ func docsCheckCmd(args Args) error {
 		result.Issues = append(result.Issues, docsCheckIssue{Code: issue.Code, Path: issue.Path, Message: issue.Message, Repair: docsRepairHint(issue.Code)})
 	}
 	var stale []docgraph.FreshnessRecord
-	if only == nil {
+	if only == nil && !staged {
 		records, err := docgraph.DocsFreshness(repoRoot)
 		if err != nil {
 			return err
@@ -192,6 +194,10 @@ func docsRepairHint(code string) string {
 		return "repair the YAML front matter, then rerun this check"
 	case "DOC_SCRATCH_LINK":
 		return "scratch is disposable; move the artifact into an evidence doc's raw folder or object storage and link that"
+	case "DOC_BASELINE_GROWN", "DOC_BASELINE_MOVED":
+		return "keep the baseline where HEAD has it and only remove entries; fix the file instead of exempting it"
+	case "DOCS_MAP_STALE":
+		return "run `tusker docs map`, then stage the map files"
 	case "DOC_OUTSIDE_HOME":
 		return "move the file under docs/system/<domain>/ with front matter, delete it, or allow it in .tusker/docs.yaml"
 	case "DOC_DOMAIN_INVALID":

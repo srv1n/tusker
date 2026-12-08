@@ -19,9 +19,9 @@ var (
 )
 
 // deadRefIssues reports describes entries and inline backtick paths in
-// current documents that no longer exist under repoRoot. Proposals and
-// superseded documents are exempt: they name planned or historical paths.
-func deadRefIssues(repoRoot string, corpus Corpus) []Issue {
+// current documents for which exists is false. Proposals and superseded
+// documents are exempt: they name planned or historical paths.
+func deadRefIssues(corpus Corpus, exists func(rel string) bool) []Issue {
 	var issues []Issue
 	for _, doc := range corpus.Documents {
 		if !deadRefApplies(doc) {
@@ -33,7 +33,7 @@ func deadRefIssues(repoRoot string, corpus Corpus) []Issue {
 		}
 		for _, described := range doc.Describes {
 			described = strings.TrimSpace(described)
-			if described == "" || ignored[described] || pathExists(repoRoot, described) {
+			if described == "" || ignored[described] || exists(described) {
 				continue
 			}
 			issues = append(issues, Issue{Code: "DOC_DESCRIBES_DEAD", Path: doc.Path,
@@ -45,7 +45,7 @@ func deadRefIssues(repoRoot string, corpus Corpus) []Issue {
 				continue
 			}
 			seen[ref] = true
-			if !pathExists(repoRoot, ref) {
+			if !exists(ref) {
 				issues = append(issues, Issue{Code: "DOC_CODE_PATH_DEAD", Path: doc.Path,
 					Message: fmt.Sprintf("inline code path `%s` does not exist in the repository", ref)})
 			}
@@ -124,15 +124,47 @@ func codePathCandidate(span string) (string, bool) {
 	return s, true
 }
 
+// cleanRepoRef cleans a repo-relative reference; absolute paths and paths
+// escaping the repository are not references.
+func cleanRepoRef(rel string) (string, bool) {
+	rel = filepath.ToSlash(strings.TrimSpace(rel))
+	if strings.HasPrefix(rel, "/") || filepath.IsAbs(rel) {
+		return "", false
+	}
+	rel = path.Clean(rel)
+	return rel, rel != ".." && !strings.HasPrefix(rel, "../")
+}
+
+// fileSetExists answers pathExists from a file list instead of the disk.
+func fileSetExists(files []string) func(string) bool {
+	known := map[string]bool{".": true}
+	for _, file := range files {
+		for current := file; current != "." && !known[current]; current = path.Dir(current) {
+			known[current] = true
+		}
+	}
+	return func(rel string) bool {
+		rel, ok := cleanRepoRef(rel)
+		if !ok {
+			return false
+		}
+		if !hasGlobMeta(rel) {
+			return known[rel]
+		}
+		for _, file := range files {
+			if globCovers(rel, file) {
+				return true
+			}
+		}
+		return false
+	}
+}
+
 // pathExists reports whether a repo-relative path exists, or a glob matches
 // at least one file. Absolute paths and paths escaping repoRoot never exist.
 func pathExists(repoRoot, rel string) bool {
-	rel = filepath.ToSlash(strings.TrimSpace(rel))
-	if strings.HasPrefix(rel, "/") || filepath.IsAbs(rel) {
-		return false
-	}
-	rel = path.Clean(rel)
-	if rel == ".." || strings.HasPrefix(rel, "../") {
+	rel, ok := cleanRepoRef(rel)
+	if !ok {
 		return false
 	}
 	if !hasGlobMeta(rel) {

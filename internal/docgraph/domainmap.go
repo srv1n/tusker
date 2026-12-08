@@ -109,7 +109,7 @@ func renderDomainMaps(docs []Document, cfg Config) map[string]string {
 		fmt.Fprintf(&top, "\n## Unfiled\n\n%d documents have no domain from the configured list; `tusker check --only docs` names them.\n", unfiled)
 	}
 	top.WriteString(docsMapEndMarker + "\n")
-	out[legacyIndexRelPath] = top.String()
+	out[IndexRelPath] = top.String()
 	return out
 }
 

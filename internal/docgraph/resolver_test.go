@@ -150,7 +150,7 @@ func TestRepositorySpecsAreDiscoverableFromCanonicalRoot(t *testing.T) {
 		{query: "spec-to-proof", path: ".tusker/specs/spec-to-proof.md"},
 		{query: "tusker-trust-and-efficiency", path: ".tusker/specs/tusker-trust-and-efficiency.md"},
 	} {
-		result := Find(corpus, test.query)
+		result := Find(corpus, test.query, FindOptions{})
 		// Full text also finds documents that mention the subject; the
 		// exact subject still ranks first.
 		if len(result.Matches) == 0 || result.Matches[0].Path != test.path || result.Matches[0].Subject != test.query {
@@ -195,7 +195,7 @@ func TestFindIsBoundedAndReportsTotal(t *testing.T) {
 	for i := 0; i < 100; i++ {
 		writeDoc(t, root, fmt.Sprintf(".tusker/specs/spec-%03d.md", i), fmt.Sprintf("---\nsubject: spec-%03d\nkeywords: [routing]\npart_of: overview\n---\n# Spec %03d\n", i, i))
 	}
-	result := Find(loadCorpus(t, root), "routing")
+	result := Find(loadCorpus(t, root), "routing", FindOptions{})
 	if len(result.Matches) != DefaultFindLimit || result.TotalMatches != 100 || !result.Truncated {
 		t.Fatalf("bounded find = matches %d total %d truncated %v limit %d", len(result.Matches), result.TotalMatches, result.Truncated, result.Limit)
 	}

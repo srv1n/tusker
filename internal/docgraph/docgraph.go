@@ -351,7 +351,7 @@ func ValidateRepository(repoRoot string) ([]Issue, error) {
 		return nil, err
 	}
 	issues = append(issues, crossDocumentIssues(corpus)...)
-	issues = append(issues, deadRefIssues(repoRoot, corpus)...)
+	issues = append(issues, deadRefIssues(corpus, func(rel string) bool { return pathExists(repoRoot, rel) })...)
 	sortIssues(issues)
 	return issues, nil
 }
@@ -463,7 +463,7 @@ func corpusPaths(root string) ([]string, error) {
 				return nil
 			}
 			if strings.EqualFold(entry.Name(), "INDEX.md") {
-				if rel, relErr := filepath.Rel(root, path); relErr == nil && filepath.ToSlash(rel) == legacyIndexRelPath || isGeneratedMap(path) {
+				if rel, relErr := filepath.Rel(root, path); relErr == nil && filepath.ToSlash(rel) == IndexRelPath || isGeneratedMap(path) {
 					return nil
 				}
 			}

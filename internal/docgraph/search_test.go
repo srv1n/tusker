@@ -21,7 +21,7 @@ func TestFindRanksCanonicalFirst(t *testing.T) {
 	writeDoc(t, root, ".tusker/specs/resume-plan.md", "---\nsubject: resume-plan\nkeywords: [worktree]\npart_of: overview\n---\n# Resume plan\n")
 	writeDoc(t, root, ".tusker/specs/decisions/resume-choice.md", "---\nsubject: resume-choice\nkeywords: [worktree]\npart_of: resume-plan\ndecides_for: .tusker/specs/resume-plan.md\n---\n# Resume choice\n")
 
-	result := Find(loadCorpus(t, root), "worktree")
+	result := Find(loadCorpus(t, root), "worktree", FindOptions{})
 	if len(result.Matches) == 0 {
 		t.Fatalf("expected matches for worktree, got none; suggestions=%v", result.Suggestions)
 	}
@@ -45,7 +45,7 @@ func TestFindRanksTopicHubBeforeEqualLeafMatches(t *testing.T) {
 	writeDoc(t, root, "docs/system/knowledge/00-index.md", "---\nsubject: knowledge-indexing\nkeywords: [knowledge indexing]\npart_of: overview\n---\n# Knowledge indexing\n")
 	writeDoc(t, root, "docs/system/knowledge/leaf.md", "---\nsubject: extraction-cards\nkeywords: [knowledge indexing]\npart_of: knowledge-indexing\n---\n# Extraction cards\n")
 
-	result := Find(loadCorpus(t, root), "knowledge indexing")
+	result := Find(loadCorpus(t, root), "knowledge indexing", FindOptions{})
 	if len(result.Matches) < 2 {
 		t.Fatalf("expected hub and leaf matches, got %#v", result.Matches)
 	}
@@ -59,7 +59,7 @@ func TestFindMatchesReadWhenMetadataAndIgnoresSkipWhen(t *testing.T) {
 	writeDoc(t, root, "docs/system/00-overview.md", "---\nsubject: overview\nkeywords: [system]\n---\n# Overview\n")
 	writeDoc(t, root, "docs/system/storage.md", "---\nsubject: storage\npart_of: overview\nread_when: latency cost tradeoff\nskip_when: only when changing the login UI\n---\n# Storage\nCurrent storage behavior.\n")
 
-	result := Find(loadCorpus(t, root), "latency cost")
+	result := Find(loadCorpus(t, root), "latency cost", FindOptions{})
 	if len(result.Matches) != 1 || result.Matches[0].Subject != "storage" {
 		t.Fatalf("metadata-only query matches = %#v, want storage", result.Matches)
 	}
@@ -71,7 +71,7 @@ func TestFindMatchesReadWhenMetadataAndIgnoresSkipWhen(t *testing.T) {
 		t.Fatalf("skip_when = %q, want metadata value", match.SkipWhen)
 	}
 
-	if result := Find(loadCorpus(t, root), "login UI"); len(result.Matches) != 0 {
+	if result := Find(loadCorpus(t, root), "login UI", FindOptions{}); len(result.Matches) != 0 {
 		t.Fatalf("skip_when was treated as a positive match: %#v", result.Matches)
 	}
 }
@@ -82,7 +82,7 @@ func TestFindResolvesTombstoneToSuccessor(t *testing.T) {
 	writeDoc(t, root, "docs/system/old-runner.md", "---\nsubject: old-runner\nkeywords: [runner, dispatch]\npart_of: overview\nstatus: superseded\nsuperseded_by: new-runner\n---\n# Old runner\n")
 	writeDoc(t, root, "docs/system/new-runner.md", "---\nsubject: new-runner\nkeywords: [runner, dispatch]\npart_of: overview\n---\n# New runner\n")
 
-	result := Find(loadCorpus(t, root), "old-runner")
+	result := Find(loadCorpus(t, root), "old-runner", FindOptions{})
 	if len(result.Matches) == 0 {
 		t.Fatalf("expected a match, got none; suggestions=%v", result.Suggestions)
 	}
@@ -101,7 +101,7 @@ func TestFindNoMatchSuggestsClosest(t *testing.T) {
 	writeDoc(t, root, "docs/system/orchestration.md", "---\nsubject: orchestration\nkeywords: [worktree, daemon]\npart_of: overview\n---\n# Orchestration\n")
 	writeDoc(t, root, ".tusker/specs/validation.md", "---\nsubject: validation\nkeywords: [lint, headers]\npart_of: overview\n---\n# Validation\n")
 
-	result := Find(loadCorpus(t, root), "orchestraton")
+	result := Find(loadCorpus(t, root), "orchestraton", FindOptions{})
 	if len(result.Matches) != 0 {
 		t.Fatalf("expected no matches for a misspelled query, got %#v", result.Matches)
 	}

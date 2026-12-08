@@ -52,7 +52,7 @@ func TestMapRendersAllThreeArtifacts(t *testing.T) {
 		}
 	}
 
-	index, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(GeneratedIndexRelPath)))
+	index, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(IndexRelPath)))
 	if err != nil {
 		t.Fatalf("read index: %v", err)
 	}
@@ -97,24 +97,13 @@ func TestMapRendersAllThreeArtifacts(t *testing.T) {
 		t.Fatalf("graph.json missing expected edge kinds: %#v", graph.Edges)
 	}
 
-	// The legacy docs/system mirror carries identical bytes until the
-	// adoption story removes it; readers must prefer the generated location.
-	for _, legacy := range []string{legacyIndexRelPath, legacyGraphRelPath} {
-		got, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(legacy)))
-		if err != nil {
-			t.Fatalf("read legacy mirror %s: %v", legacy, err)
-		}
-		want := index
-		if legacy == legacyGraphRelPath {
-			want = graphBytes
-		}
-		if string(got) != string(want) {
-			t.Fatalf("legacy mirror %s diverged from the generated location", legacy)
-		}
+	// The docs/system graph mirror carries the generated graph's bytes.
+	if got, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(legacyGraphRelPath))); err != nil || string(got) != string(graphBytes) {
+		t.Fatalf("graph mirror %s diverged from the generated location: %v", legacyGraphRelPath, err)
 	}
 
 	// Re-running must be a no-op (deterministic output).
-	before := map[string][]byte{overviewRelPath: overview, GeneratedIndexRelPath: index, GeneratedGraphRelPath: graphBytes}
+	before := map[string][]byte{overviewRelPath: overview, IndexRelPath: index, GeneratedGraphRelPath: graphBytes}
 	if err := WriteDocsMap(root); err != nil {
 		t.Fatalf("second WriteDocsMap() error = %v", err)
 	}
@@ -213,7 +202,7 @@ func TestMapRefusesMalformedGraph(t *testing.T) {
 					t.Fatalf("%s written despite refusal", rel)
 				}
 			}
-			if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(legacyIndexRelPath))); err != nil {
+			if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(IndexRelPath))); err != nil {
 				t.Fatalf("domain map not written alongside a malformed graph: %v", err)
 			}
 		})
@@ -249,7 +238,7 @@ func TestWriteDocsMapRejectsSymlinkedRootAndArtifactsBeforeWriting(t *testing.T)
 	if err := WriteDocsMap(root); err == nil || !strings.Contains(err.Error(), "symlinked") {
 		t.Fatalf("symlinked graph target accepted: %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(GeneratedIndexRelPath))); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(IndexRelPath))); !os.IsNotExist(err) {
 		t.Fatalf("map wrote INDEX before rejecting symlink target: %v", err)
 	}
 	if overviewAfter, err := os.ReadFile(overviewPath); err != nil || string(overviewAfter) != string(overviewBefore) {

@@ -34,14 +34,52 @@ type LintReport struct {
 	Long          []string `json:"long"`
 }
 
-// Lint runs every documentation rule. With only set it reports issues for
-// those repository paths alone (the pre-commit form) and skips whole-tree
-// scans such as dead references on other documents.
+// Lint runs every documentation rule over the working tree. With only set it
+// reports issues for those repository paths alone.
 func Lint(repoRoot string, cfg Config, only []string) (LintReport, error) {
 	root, err := filepath.Abs(repoRoot)
 	if err != nil {
 		return LintReport{}, err
 	}
+	files, err := worktreeFiles(root)
+	if err != nil {
+		return LintReport{}, err
+	}
+	baseline, _, err := ReadBaseline(root, cfg)
+	if err != nil {
+		return LintReport{}, err
+	}
+	return lintTree(root, cfg, files, func(rel string) bool { return pathExists(root, rel) }, baseline, only)
+}
+
+// worktreeFiles lists tracked and untracked, not ignored, files. Outside a
+// git work tree it returns nil and the outside-home rule is skipped.
+func worktreeFiles(root string) ([]string, error) {
+	if !isGitRepo(root) {
+		return nil, nil
+	}
+	out, err := exec.Command("git", "-C", root, "ls-files", "-z", "--cached", "--others", "--exclude-standard").Output()
+	if err != nil {
+		return nil, fmt.Errorf("list repository files: %w", err)
+	}
+	return splitNUL(string(out)), nil
+}
+
+func splitNUL(out string) []string {
+	files := []string{}
+	for _, path := range strings.Split(out, "\x00") {
+		if path != "" {
+			files = append(files, path)
+		}
+	}
+	return files
+}
+
+// lintTree lints the documents under root. files lists the repository's files
+// for the outside-home rule (nil skips it); exists answers whether a path
+// named by a document exists; a baseline path exempts its issues only when its
+// value is true (the path exists).
+func lintTree(root string, cfg Config, files []string, exists func(string) bool, baseline map[string]bool, only []string) (LintReport, error) {
 	header := validateHeader
 	if cfg.Shaped() {
 		header = func(doc Document) []Issue { return validateShapedHeader(doc, cfg) }
@@ -69,16 +107,7 @@ func Lint(repoRoot string, cfg Config, only []string) (LintReport, error) {
 	}
 
 	issues = append(issues, crossDocumentIssues(corpus)...)
-	deadRefDocs := corpus
-	if only != nil {
-		deadRefDocs = Corpus{}
-		for _, doc := range documents {
-			if selected[doc.Path] {
-				deadRefDocs.Documents = append(deadRefDocs.Documents, doc)
-			}
-		}
-	}
-	issues = append(issues, deadRefIssues(root, deadRefDocs)...)
+	issues = append(issues, deadRefIssues(corpus, exists)...)
 	if cfg.Shaped() {
 		issues = append(issues, evidenceLinkIssues(corpus)...)
 		rawIssues, err := rawFolderIssues(root, corpus, cfg)
@@ -89,17 +118,9 @@ func Lint(repoRoot string, cfg Config, only []string) (LintReport, error) {
 	}
 	if cfg.Present {
 		issues = append(issues, scratchLinkIssues(root, documents)...)
-		outside, err := outsideHomeIssues(root, cfg, only)
-		if err != nil {
-			return LintReport{}, err
-		}
-		issues = append(issues, outside...)
+		issues = append(issues, outsideHomeIssues(root, cfg, files)...)
 	}
 
-	baseline, _, err := ReadBaseline(root, cfg)
-	if err != nil {
-		return LintReport{}, err
-	}
 	violating := map[string]bool{}
 	baselined := map[string]bool{}
 	for _, issue := range issues {
@@ -326,24 +347,12 @@ func scratchLinkIssues(root string, documents []Document) []Issue {
 
 // outsideHomeIssues reports Markdown files outside the docs home that the
 // allow list does not cover. Tracker files under .tusker/ are exempt except
-// the legacy specs and knowledge roots. Outside a git work tree the rule is
-// skipped.
-func outsideHomeIssues(root string, cfg Config, only []string) ([]Issue, error) {
-	candidates := only
-	if candidates == nil {
-		out, err := exec.Command("git", "-C", root, "ls-files", "-z", "--cached", "--others", "--exclude-standard").Output()
-		if err != nil {
-			return nil, nil
-		}
-		for _, path := range strings.Split(string(out), "\x00") {
-			if path != "" {
-				candidates = append(candidates, path)
-			}
-		}
-	}
+// the legacy specs and knowledge roots. Without a file list (not a git work
+// tree) the rule is skipped.
+func outsideHomeIssues(root string, cfg Config, files []string) []Issue {
 	seen := map[string]bool{}
 	var issues []Issue
-	for _, path := range candidates {
+	for _, path := range files {
 		path = filepath.ToSlash(filepath.Clean(path))
 		if seen[path] || !strings.EqualFold(filepath.Ext(path), ".md") || !outsideHome(path, cfg) {
 			continue
@@ -355,7 +364,7 @@ func outsideHomeIssues(root string, cfg Config, only []string) ([]Issue, error) 
 		issues = append(issues, Issue{Code: "DOC_OUTSIDE_HOME", Path: path,
 			Message: fmt.Sprintf("Markdown outside %s; move it to %s/<domain>/ with front matter, or add it to allow_outside_home in %s", cfg.Home, cfg.Home, DocsConfigRelPath)})
 	}
-	return issues, nil
+	return issues
 }
 
 func outsideHome(path string, cfg Config) bool {
@@ -375,14 +384,13 @@ func outsideHome(path string, cfg Config) bool {
 
 // BaselinePath returns the absolute baseline file path.
 func BaselinePath(root string, cfg Config) string {
-	if filepath.IsAbs(cfg.Baseline) {
-		return cfg.Baseline
-	}
 	return filepath.Join(root, filepath.FromSlash(cfg.Baseline))
 }
 
-// ReadBaseline returns the baselined paths. Without a config file there is
-// no baseline.
+// ReadBaseline returns the baselined paths, each mapped to whether it still
+// exists under root. Only existing paths are exempt, so a new file created at
+// a deleted path's location does not inherit its exemption. Without a config
+// file there is no baseline.
 func ReadBaseline(root string, cfg Config) (map[string]bool, bool, error) {
 	set := map[string]bool{}
 	if !cfg.Present {
@@ -400,7 +408,9 @@ func ReadBaseline(root string, cfg Config) (map[string]bool, bool, error) {
 	for scanner.Scan() {
 		line := strings.TrimSpace(scanner.Text())
 		if line != "" && !strings.HasPrefix(line, "#") {
-			set[filepath.ToSlash(filepath.Clean(line))] = true
+			path := filepath.ToSlash(filepath.Clean(line))
+			_, statErr := os.Lstat(filepath.Join(root, filepath.FromSlash(path)))
+			set[path] = statErr == nil
 		}
 	}
 	return set, true, scanner.Err()
@@ -408,6 +418,7 @@ func ReadBaseline(root string, cfg Config) (map[string]bool, bool, error) {
 
 // WriteBaseline writes the sorted baseline. create refuses an existing file;
 // otherwise the file must exist and the new set may not add a path to it.
+// Paths are the violating files, so entries for deleted paths drop out.
 func WriteBaseline(root string, cfg Config, paths []string, create bool) error {
 	if !cfg.Present {
 		return fmt.Errorf("no %s: a baseline needs a project docs config", DocsConfigRelPath)
@@ -425,7 +436,7 @@ func WriteBaseline(root string, cfg Config, paths []string, create bool) error {
 	if !create {
 		var added []string
 		for _, path := range paths {
-			if !current[path] {
+			if _, listed := current[path]; !listed {
 				added = append(added, path)
 			}
 		}

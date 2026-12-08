@@ -161,7 +161,7 @@ func Browse(repoRoot, relative string, limit int) (BrowseResult, error) {
 		// Only the known generated corpus index stays hidden. Authored
 		// indexes (00-index.md files and any authored nested INDEX.md)
 		// are visible corpus members.
-		if strings.EqualFold(entry.Name(), "INDEX.md") && child == legacyIndexRelPath {
+		if strings.EqualFold(entry.Name(), "INDEX.md") && child == IndexRelPath {
 			continue
 		}
 		if !strings.HasSuffix(strings.ToLower(entry.Name()), ".md") {

@@ -72,7 +72,7 @@ func TestTrustDocumentRouting(t *testing.T) {
 				t.Fatal(err)
 			}
 			started := time.Now()
-			result := docgraph.Find(corpus, "routing")
+			result := docgraph.Find(corpus, "routing", docgraph.FindOptions{})
 			elapsed := time.Since(started)
 			encoded, err := json.Marshal(result)
 			if err != nil {

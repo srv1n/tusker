@@ -396,10 +396,11 @@ hit prints subject, kind, status, path, read_when and the best matching line.
 docs map writes docs/system/INDEX.md: per domain, tables of decisions, docs and
 proposals with read_when, and a link to the domain's findings page (evidence is
 reached through findings). With a domain list configured it also writes
-docs/system/<domain>/INDEX.md listing every document grouped by topic. The
+docs/system/<domain>/INDEX.md listing every document grouped by topic, and
+deletes generated domain indexes it no longer writes. The
 overview diagram and graph.json regenerate only when the graph is well formed.
 
-.tusker/docs.yaml (optional; TUSKER_DOCS_CONFIG points at another file):
+.tusker/docs.yaml (optional):
   home: docs/system
   domains: [<domain>, ...]       # enables the one-shape rules below
   topics: [architecture, ...]    # closed list; defaults ship

@@ -17,15 +17,14 @@ const (
 
 	overviewRelPath = "docs/system/00-overview.md"
 
-	// Portable generated locations (S46). The generated corpus index and
-	// graph live under .tusker with the other generated caches; authored
-	// domain indexes stay in docs/system. A plain overview remains useful
-	// with these outputs absent.
+	// Portable generated locations (S46). The generated graph lives under
+	// .tusker with the other generated caches; the docs map lives in
+	// docs/system. A plain overview remains useful with these outputs absent.
 	GeneratedDocsRoot     = ".tusker/_generated/docs"
-	GeneratedIndexRelPath = ".tusker/_generated/docs/INDEX.md"
 	GeneratedGraphRelPath = ".tusker/_generated/docs/graph.json"
-	legacyIndexRelPath    = "docs/system/INDEX.md"
-	legacyGraphRelPath    = "docs/system/graph.json"
+	// IndexRelPath is the top-level docs map.
+	IndexRelPath       = "docs/system/INDEX.md"
+	legacyGraphRelPath = "docs/system/graph.json"
 )
 
 // MapDefect names one structural reason the doc graph cannot be turned into a
@@ -74,7 +73,6 @@ type mapGraph struct {
 
 type mapArtifacts struct {
 	overview string
-	index    string
 	graph    []byte
 	// maps holds the top-level map (docs/system/INDEX.md) and the per-domain
 	// indexes, keyed by repository path.
@@ -85,11 +83,9 @@ type mapArtifacts struct {
 // front-matter corpus. It refuses malformed graphs and writes nothing in that
 // case. Output is deterministic (sorted by subject) so re-running is a no-op.
 //
-// The generated index and graph are written to their portable generated
-// location (.tusker/_generated/docs) and mirrored to the legacy docs/system
-// paths until the adoption story removes that mirror. Readers must prefer
-// the generated location; CheckDocsMapFresh reports a legacy-only tree as a
-// migration diagnostic.
+// The graph is written to its portable generated location
+// (.tusker/_generated/docs) and mirrored to docs/system/graph.json. Generated
+// domain indexes the map no longer writes are deleted.
 func WriteDocsMap(repoRoot string) error {
 	artifacts, buildErr := buildDocsMap(repoRoot)
 	mapErr, malformed := buildErr.(*MapError)
@@ -109,7 +105,6 @@ func WriteDocsMap(repoRoot string) error {
 	for _, rel := range sortedKeys(artifacts.maps) {
 		writes = append(writes, write{rel, []byte(artifacts.maps[rel])})
 	}
-	writes = append(writes, write{GeneratedIndexRelPath, []byte(artifacts.index)})
 	if !malformed {
 		writes = append(writes, write{GeneratedGraphRelPath, artifacts.graph}, write{legacyGraphRelPath, artifacts.graph})
 		if artifacts.overview != "" {
@@ -126,6 +121,15 @@ func WriteDocsMap(repoRoot string) error {
 			return err
 		}
 		if err := writeDocsMapArtifact(root, current.rel, current.data); err != nil {
+			return err
+		}
+	}
+	stale, err := staleDomainMaps(repoRoot, artifacts.maps)
+	if err != nil {
+		return err
+	}
+	for _, rel := range stale {
+		if err := root.Remove(filepath.FromSlash(rel)); err != nil {
 			return err
 		}
 	}
@@ -288,15 +292,11 @@ func CheckDocsMapFresh(repoRoot string) ([]Issue, error) {
 			issues = append(issues, Issue{Code: defect.Code, Path: defect.Path, Message: defect.Message})
 		}
 	}
-	for _, rel := range sortedKeys(artifacts.maps) {
-		committed, err := os.ReadFile(filepath.Join(repoRoot, filepath.FromSlash(rel)))
-		if err != nil && !os.IsNotExist(err) {
-			return nil, err
-		}
-		if err != nil || !bytes.Equal(committed, []byte(artifacts.maps[rel])) {
-			issues = append(issues, Issue{Code: "DOCS_MAP_STALE", Path: rel, Message: "generated docs map is stale or missing; run `tusker docs map`"})
-		}
+	mapStale, err := MapIssues(repoRoot, artifacts.maps)
+	if err != nil {
+		return nil, err
 	}
+	issues = append(issues, mapStale...)
 	if malformed {
 		sortIssues(issues)
 		return issues, nil
@@ -312,42 +312,19 @@ func CheckDocsMapFresh(repoRoot string) ([]Issue, error) {
 			Message: "generated doc map is stale; run `tusker check --fix`",
 		})
 	}
-	checks := []struct {
-		rel       string
-		legacyRel string
-		want      []byte
-	}{
-		{GeneratedIndexRelPath, legacyIndexRelPath, []byte(artifacts.index)},
-		{GeneratedGraphRelPath, legacyGraphRelPath, artifacts.graph},
-	}
-	for _, check := range checks {
-		committed, err := os.ReadFile(filepath.Join(repoRoot, filepath.FromSlash(check.rel)))
-		if err != nil {
-			if !os.IsNotExist(err) {
-				return nil, err
-			}
-			if legacy, legacyErr := os.ReadFile(filepath.Join(repoRoot, filepath.FromSlash(check.legacyRel))); legacyErr == nil && bytes.Equal(legacy, check.want) {
-				issues = append(issues, Issue{
-					Code:    "DOCS_MAP_LEGACY_LOCATION",
-					Path:    check.rel,
-					Message: "generated doc map lives only at the legacy " + check.legacyRel + " path; run `tusker check --fix` to move it to " + check.rel,
-				})
-				continue
-			}
-			issues = append(issues, Issue{
-				Code:    "DOCS_MAP_STALE",
-				Path:    check.rel,
-				Message: "generated doc map is missing; run `tusker check --fix`",
-			})
-			continue
+	graph, err := os.ReadFile(filepath.Join(repoRoot, filepath.FromSlash(GeneratedGraphRelPath)))
+	switch {
+	case err != nil && !os.IsNotExist(err):
+		return nil, err
+	case err != nil:
+		if legacy, legacyErr := os.ReadFile(filepath.Join(repoRoot, filepath.FromSlash(legacyGraphRelPath))); legacyErr == nil && bytes.Equal(legacy, artifacts.graph) {
+			issues = append(issues, Issue{Code: "DOCS_MAP_LEGACY_LOCATION", Path: GeneratedGraphRelPath,
+				Message: "generated doc map lives only at the legacy " + legacyGraphRelPath + " path; run `tusker check --fix` to move it to " + GeneratedGraphRelPath})
+		} else {
+			issues = append(issues, Issue{Code: "DOCS_MAP_STALE", Path: GeneratedGraphRelPath, Message: "generated doc map is missing; run `tusker check --fix`"})
 		}
-		if !bytes.Equal(committed, check.want) {
-			issues = append(issues, Issue{
-				Code:    "DOCS_MAP_STALE",
-				Path:    check.rel,
-				Message: "generated doc map is stale; run `tusker check --fix`",
-			})
-		}
+	case !bytes.Equal(graph, artifacts.graph):
+		issues = append(issues, Issue{Code: "DOCS_MAP_STALE", Path: GeneratedGraphRelPath, Message: "generated doc map is stale; run `tusker check --fix`"})
 	}
 	sortIssues(issues)
 	return issues, nil
@@ -370,7 +347,6 @@ func buildDocsMap(repoRoot string) (mapArtifacts, error) {
 	sort.Slice(docs, func(i, j int) bool { return docs[i].Subject < docs[j].Subject })
 
 	artifacts := mapArtifacts{maps: renderDomainMaps(docs, cfg)}
-	artifacts.index = artifacts.maps[legacyIndexRelPath]
 	if defects := findMapDefects(repoRoot, docs, cfg); len(defects) > 0 {
 		sort.Slice(defects, func(i, j int) bool {
 			if defects[i].Path != defects[j].Path {
@@ -405,6 +381,48 @@ func MapFiles(repoRoot string) (map[string]string, error) {
 		return nil, err
 	}
 	return artifacts.maps, nil
+}
+
+// MapIssues compares the rendered docs map files with the files under root:
+// a missing or different map, or a generated domain index the map no longer
+// writes, is DOCS_MAP_STALE.
+func MapIssues(root string, maps map[string]string) ([]Issue, error) {
+	var issues []Issue
+	for _, rel := range sortedKeys(maps) {
+		current, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))
+		if err != nil && !os.IsNotExist(err) {
+			return nil, err
+		}
+		if err != nil || !bytes.Equal(current, []byte(maps[rel])) {
+			issues = append(issues, Issue{Code: "DOCS_MAP_STALE", Path: rel, Message: "generated docs map is stale or missing; run `tusker docs map`"})
+		}
+	}
+	stale, err := staleDomainMaps(root, maps)
+	if err != nil {
+		return nil, err
+	}
+	for _, rel := range stale {
+		issues = append(issues, Issue{Code: "DOCS_MAP_STALE", Path: rel, Message: "generated index for a domain the map no longer lists; run `tusker docs map` to delete it"})
+	}
+	return issues, nil
+}
+
+// staleDomainMaps lists generated docs/system/<folder>/INDEX.md files that
+// are not part of the rendered map.
+func staleDomainMaps(root string, maps map[string]string) ([]string, error) {
+	matches, err := filepath.Glob(filepath.Join(root, filepath.FromSlash(DocsSystemRoot), "*", "INDEX.md"))
+	if err != nil {
+		return nil, err
+	}
+	var stale []string
+	for _, match := range matches {
+		rel := DocsSystemRoot + "/" + filepath.Base(filepath.Dir(match)) + "/INDEX.md"
+		if _, written := maps[rel]; !written && isGeneratedMap(match) {
+			stale = append(stale, rel)
+		}
+	}
+	sort.Strings(stale)
+	return stale, nil
 }
 
 func findMapDefects(repoRoot string, docs []Document, cfg Config) []MapDefect {

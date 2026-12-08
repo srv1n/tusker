@@ -616,7 +616,7 @@ func TestDocsAdoptMixedTablePreflightAndApply(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	find := docgraph.Find(corpus, "new-managed")
+	find := docgraph.Find(corpus, "new-managed", docgraph.FindOptions{})
 	if len(find.Matches) != 1 || find.Matches[0].Subject != "new-managed" {
 		t.Fatalf("tombstone successor did not resolve uniquely: %#v", find)
 	}

@@ -148,7 +148,7 @@ func TestFindFullTextFiltersAndBestLine(t *testing.T) {
 	writeDoc(t, root, "docs/system/indexing/old-width.md", shapedHeader("evidence", "old-width", "indexing", "superseded", "superseded_by: gemma-width-20261127\nquestion: q\nverdict: v\ndate: 2026-10-01\nraw: [x]\n")+"Old nDCG run.\n")
 	corpus := loadCorpus(t, root)
 
-	result := FindWith(corpus, "ndcg", FindOptions{})
+	result := Find(corpus, "ndcg", FindOptions{})
 	if len(result.Matches) != 1 || result.Matches[0].Subject != "gemma-width-20261127" {
 		t.Fatalf("body search = %#v", result.Matches)
 	}
@@ -156,16 +156,16 @@ func TestFindFullTextFiltersAndBestLine(t *testing.T) {
 	if match.Kind != KindEvidence || match.Status != "final" || !strings.Contains(match.Line, "nDCG@10") {
 		t.Fatalf("hit lacks kind/status/best line: %#v", match)
 	}
-	if all := FindWith(corpus, "ndcg", FindOptions{Status: "all"}); len(all.Matches) != 2 {
+	if all := Find(corpus, "ndcg", FindOptions{Status: "all"}); len(all.Matches) != 2 {
 		t.Fatalf("--status all should include superseded: %#v", all.Matches)
 	}
-	if none := FindWith(corpus, "ndcg", FindOptions{Domain: "ops"}); len(none.Matches) != 0 {
+	if none := Find(corpus, "ndcg", FindOptions{Domain: "ops"}); len(none.Matches) != 0 {
 		t.Fatalf("domain filter ignored: %#v", none.Matches)
 	}
-	if kinds := FindWith(corpus, "ndcg", FindOptions{Kind: "decision"}); len(kinds.Matches) != 0 {
+	if kinds := Find(corpus, "ndcg", FindOptions{Kind: "decision"}); len(kinds.Matches) != 0 {
 		t.Fatalf("kind filter ignored: %#v", kinds.Matches)
 	}
-	ranked := FindWith(corpus, "gemma", FindOptions{Topic: "quality"})
+	ranked := Find(corpus, "gemma", FindOptions{Topic: "quality"})
 	if len(ranked.Matches) < 2 || ranked.Matches[0].Subject != "gemma-width-20261127" {
 		t.Fatalf("subject hit should outrank body/keyword hits: %#v", ranked.Matches)
 	}

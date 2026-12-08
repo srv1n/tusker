@@ -56,8 +56,8 @@ func TestS46DocumentRouting(t *testing.T) {
 		if GeneratedDocsRoot != ".tusker/_generated/docs" {
 			t.Fatalf("GeneratedDocsRoot = %q, want .tusker/_generated/docs", GeneratedDocsRoot)
 		}
-		if GeneratedIndexRelPath != ".tusker/_generated/docs/INDEX.md" || GeneratedGraphRelPath != ".tusker/_generated/docs/graph.json" {
-			t.Fatalf("generated index/graph paths point outside .tusker/_generated/docs: %q %q", GeneratedIndexRelPath, GeneratedGraphRelPath)
+		if GeneratedGraphRelPath != ".tusker/_generated/docs/graph.json" {
+			t.Fatalf("generated graph path points outside .tusker/_generated/docs: %q", GeneratedGraphRelPath)
 		}
 	})
 

@@ -344,7 +344,7 @@ func docsFindCmd(args Args) error {
 	if err != nil {
 		return err
 	}
-	result := docgraph.FindWith(corpus, query, options)
+	result := docgraph.Find(corpus, query, options)
 	if args.Bool("json") {
 		emitJSON(result)
 		return nil
@@ -449,6 +449,20 @@ func docsMapDryRun(repoRoot string, asJSON bool) error {
 			rows = append(rows, map[string]any{"path": path, "lines": lines, "state": state, "content": files[path]})
 		} else {
 			fmt.Printf("%s  %d lines  %s\n", path, lines, state)
+		}
+	}
+	issues, err := docgraph.MapIssues(repoRoot, files)
+	if err != nil {
+		return err
+	}
+	for _, issue := range issues {
+		if _, written := files[issue.Path]; written {
+			continue
+		}
+		if asJSON {
+			rows = append(rows, map[string]any{"path": issue.Path, "state": "deleted"})
+		} else {
+			fmt.Printf("%s  deleted\n", issue.Path)
 		}
 	}
 	if asJSON {

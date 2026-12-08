@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -15,9 +16,8 @@ import (
 // no domain/shape checks.
 const DocsConfigRelPath = ".tusker/docs.yaml"
 
-// DocsConfigEnv points at an alternative docs config file, so a repository's
-// lint can be previewed without writing into it.
-const DocsConfigEnv = "TUSKER_DOCS_CONFIG"
+// domainSlug is the shape of a configured domain: it names a folder.
+var domainSlug = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
 
 // DefaultTopics is the closed topic list used when a project names none.
 var DefaultTopics = []string{"architecture", "performance", "quality", "cost", "reliability", "storage", "security", "build", "deploy", "agents", "product", "data"}
@@ -48,14 +48,11 @@ type Config struct {
 // required fields) apply. They need a domain list.
 func (c Config) Shaped() bool { return len(c.Domains) > 0 }
 
-// LoadConfig reads .tusker/docs.yaml (or $TUSKER_DOCS_CONFIG) and fills
-// defaults. A missing file yields the defaults with Present false.
+// LoadConfig reads .tusker/docs.yaml and fills defaults. A missing file
+// yields the defaults with Present false.
 func LoadConfig(repoRoot string) (Config, error) {
 	cfg := Config{Home: DocsSystemRoot, Topics: DefaultTopics, AllowOutsideHome: DefaultAllowOutsideHome, RawInlineLimitMB: 5, Baseline: ".tusker/docs-baseline.txt"}
-	path := strings.TrimSpace(os.Getenv(DocsConfigEnv))
-	if path == "" {
-		path = filepath.Join(repoRoot, filepath.FromSlash(DocsConfigRelPath))
-	}
+	path := filepath.Join(repoRoot, filepath.FromSlash(DocsConfigRelPath))
 	data, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return cfg, nil
@@ -79,6 +76,11 @@ func LoadConfig(repoRoot string) (Config, error) {
 		return cfg, fmt.Errorf("%s: home %q is not supported; the managed home is %s", path, raw.Home, DocsSystemRoot)
 	}
 	cfg.Domains = cleanList(raw.Domains)
+	for _, domain := range cfg.Domains {
+		if !domainSlug.MatchString(domain) {
+			return cfg, fmt.Errorf("%s: domain %q must be a lowercase slug (it names a folder)", path, domain)
+		}
+	}
 	if topics := cleanList(raw.Topics); len(topics) > 0 {
 		cfg.Topics = topics
 	}
@@ -89,7 +91,11 @@ func LoadConfig(repoRoot string) (Config, error) {
 		cfg.RawInlineLimitMB = *raw.RawInlineLimitMB
 	}
 	if baseline := strings.TrimSpace(raw.Baseline); baseline != "" {
-		cfg.Baseline = baseline
+		clean := filepath.ToSlash(filepath.Clean(baseline))
+		if filepath.IsAbs(baseline) || clean == ".." || strings.HasPrefix(clean, "../") {
+			return cfg, fmt.Errorf("%s: baseline %q must be a path inside the repository", path, raw.Baseline)
+		}
+		cfg.Baseline = clean
 	}
 	return cfg, nil
 }

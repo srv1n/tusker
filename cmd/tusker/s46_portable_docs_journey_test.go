@@ -154,7 +154,7 @@ func TestS46PortableDocsJourney(t *testing.T) {
 		if !strings.Contains(mapped, `"ok":true`) {
 			t.Fatalf("docs map did not report ok:\n%s", mapped)
 		}
-		for _, rel := range []string{".tusker/_generated/docs/INDEX.md", ".tusker/_generated/docs/graph.json"} {
+		for _, rel := range []string{"docs/system/INDEX.md", ".tusker/_generated/docs/graph.json"} {
 			if !fileExists(filepath.Join(repo, filepath.FromSlash(rel))) {
 				t.Fatalf("map regeneration missed %s", rel)
 			}
