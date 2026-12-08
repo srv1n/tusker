@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -594,23 +595,31 @@ func docsPortableKind(raw string) (docgraph.Kind, bool) {
 		return docgraph.KindProposal, true
 	case "decision":
 		return docgraph.KindDecision, true
+	case "evidence":
+		return docgraph.KindEvidence, true
 	default:
 		return "", false
 	}
 }
 
+// docsNewPlan is where a new document goes and what it starts as. The
+// shaped plan (a docs.yaml domain list) and the legacy plan differ only here.
+type docsNewPlan struct {
+	subject  string
+	relative string
+	scaffold string
+	index    bool
+	validate func(docgraph.Corpus, docgraph.Document) []docgraph.Issue
+}
+
 func docsNewCmd(args Args) error {
-	subject := positionalPhrase(args)
-	if subject == "" {
-		return tuskerError(errorMissingArg, "docs new needs a subject, for example: tusker new doc worktree-lifecycle")
+	phrase := positionalPhrase(args)
+	if phrase == "" {
+		return tuskerError(errorMissingArg, "docs new needs a subject, for example: tusker new doc worktree-lifecycle --domain engineering --topics build")
 	}
 	kind, ok := docsPortableKind(args.String("kind"))
 	if !ok {
-		return tuskerError(errorInvalidArg, `docs new --kind must be "doc", "proposal", "decision" or "spec", got: `+strings.TrimSpace(args.String("kind")))
-	}
-	domain := strings.TrimSpace(args.String("domain"))
-	if domain != "" && !docsDomainPattern.MatchString(domain) {
-		return tuskerError(errorInvalidArg, `docs new --domain must be a lowercase slug like "billing", got: `+domain)
+		return tuskerError(errorInvalidArg, `docs new --kind must be "doc", "decision", "proposal" or "evidence" ("spec" means proposal), got: `+strings.TrimSpace(args.String("kind")))
 	}
 	// Every managed document carries one-line triage that docs find and
 	// browse show agents before they open it, so creation requires both.
@@ -619,75 +628,43 @@ func docsNewCmd(args Args) error {
 	if readWhen == "" || skipWhen == "" {
 		return tuskerError(errorMissingArg, `docs new needs --read-when and --skip-when, one line each, for example: --read-when "Changing worktree creation or cleanup." --skip-when "You need task lifecycle rather than worktree mechanics."`)
 	}
-	wantIndex := args.Bool("index")
-	if wantIndex && (kind != docgraph.KindDoc || domain == "") {
-		return tuskerError(errorInvalidArg, "docs new --index scaffolds a domain reading index: use it with --kind doc (or no --kind) and --domain <name>")
-	}
-	if domain != "" && kind != docgraph.KindDoc {
-		return tuskerError(errorInvalidArg, "docs new --domain applies to docs only; proposals live in docs/system/proposals and decisions in docs/system/decisions")
-	}
 
 	vaultPath, err := resolveVaultPath(args, false)
 	if err != nil {
 		return err
 	}
 	repoRoot := v7RepoRoot(vaultPath)
+	cfg, err := docgraph.LoadConfig(repoRoot)
+	if err != nil {
+		return tuskerError(errorConfigInvalid, err.Error())
+	}
 	corpus, _, err := docgraph.LoadRepository(repoRoot)
 	if err != nil {
 		return err
 	}
-	for _, doc := range corpus.Documents {
-		if strings.EqualFold(strings.TrimSpace(doc.Subject), subject) {
-			return tuskerError(errorAlreadyExists, fmt.Sprintf("a document about %q already exists at %s; update it in place instead of starting a second copy", subject, doc.Path))
-		}
+	var plan docsNewPlan
+	if cfg.Shaped() {
+		plan, err = docsPlanShaped(args, cfg, phrase, kind, readWhen, skipWhen)
+	} else {
+		plan, err = docsPlanLegacy(args, corpus, phrase, kind, readWhen, skipWhen)
 	}
-
-	var relative, parent, decidesFor string
-	switch {
-	case kind == docgraph.KindDoc && wantIndex:
-		relative = filepath.ToSlash(filepath.Join("docs/system/domains", domain, "00-index.md"))
-		parent, err = docsScaffoldParent(corpus)
-		if err != nil {
-			return err
-		}
-	case kind == docgraph.KindDoc && domain != "":
-		indexSubject, indexErr := docsDomainIndexSubject(corpus, domain)
-		if indexErr != nil {
-			return indexErr
-		}
-		relative = filepath.ToSlash(filepath.Join("docs/system/domains", domain, docsSubjectSlug(subject)+".md"))
-		parent = indexSubject
-	case kind == docgraph.KindDoc:
-		relative = filepath.ToSlash(filepath.Join("docs/system", docsSubjectSlug(subject)+".md"))
-		parent, err = docsScaffoldParent(corpus)
-		if err != nil {
-			return err
-		}
-	case kind == docgraph.KindProposal:
-		relative = filepath.ToSlash(filepath.Join("docs/system/proposals", docsSubjectSlug(subject)+".md"))
-		parent, err = docsScaffoldParent(corpus)
-		if err != nil {
-			return err
-		}
-	default: // docgraph.KindDecision
-		relative = filepath.ToSlash(filepath.Join("docs/system/decisions", docsSubjectSlug(subject)+".md"))
-		parent, err = docsScaffoldParent(corpus)
-		if err != nil {
-			return err
-		}
-		decidesFor = strings.TrimSpace(args.String("decides-for"))
-		if decidesFor == "" {
-			decidesFor = parent
+	if err != nil {
+		return err
+	}
+	subject, relative, scaffold := plan.subject, plan.relative, plan.scaffold
+	for _, doc := range corpus.Documents {
+		existing := strings.TrimSpace(doc.Subject)
+		if strings.EqualFold(existing, subject) || strings.EqualFold(existing, phrase) {
+			return tuskerError(errorAlreadyExists, fmt.Sprintf("a document about %q already exists at %s; update it in place instead of starting a second copy", existing, doc.Path))
 		}
 	}
 	absolute := filepath.Join(repoRoot, filepath.FromSlash(relative))
 	if fileExists(absolute) {
-		if wantIndex {
+		if plan.index {
 			return tuskerError(errorAlreadyExists, "domain index already exists at "+relative+"; update it in place instead of recreating it")
 		}
 		return tuskerError(errorAlreadyExists, "a file already exists at "+relative+"; pick a different subject or update that file")
 	}
-	scaffold := docsScaffoldPortable(subject, kind, parent, decidesFor, readWhen, skipWhen)
 	var predecessor *docsSupersession
 	if old := strings.TrimSpace(args.String("supersedes")); old != "" {
 		if predecessor, err = docsPrepareSupersession(repoRoot, corpus, old, kind, subject, relative); err != nil {
@@ -708,16 +685,7 @@ func docsNewCmd(args Args) error {
 	if parseErr != nil {
 		return tuskerError(errorInvalidField, "generated document scaffold is invalid: "+parseErr.Error(), withPath(relative))
 	}
-	// Validate the candidate inside the real corpus so parent, decides_for
-	// and index chains resolve, but only fail on issues attached to the new
-	// file: unrelated corpus debt must not block creation.
-	var candidateIssues []docgraph.Issue
-	for _, issue := range docgraph.ValidateCorpus(docgraph.Corpus{Documents: append(append([]docgraph.Document{}, corpus.Documents...), candidate)}) {
-		if issue.Path == relative {
-			candidateIssues = append(candidateIssues, issue)
-		}
-	}
-	if len(candidateIssues) > 0 {
+	if candidateIssues := plan.validate(corpus, candidate); len(candidateIssues) > 0 {
 		return tuskerError(errorInvalidField, "generated document scaffold failed documentation validation", withPath(relative), withContext(candidateIssues))
 	}
 	if args.Bool("print") {
@@ -759,10 +727,17 @@ func docsNewCmd(args Args) error {
 			return err
 		}
 	}
+	reminder := ""
+	if kind == docgraph.KindEvidence && cfg.Shaped() {
+		reminder = docsEvidenceReminder(repoRoot, candidate)
+	}
 	if args.Bool("json") {
 		result := map[string]any{"ok": true, "path": relative, "subject": subject, "kind": string(kind)}
 		if predecessor != nil {
 			result["superseded"] = predecessor.doc.Path
+		}
+		if reminder != "" {
+			result["reminder"] = reminder
 		}
 		emitJSON(result)
 		return nil
@@ -771,7 +746,215 @@ func docsNewCmd(args Args) error {
 	if predecessor != nil {
 		fmt.Printf("Superseded %s\n", predecessor.doc.Path)
 	}
+	if reminder != "" {
+		fmt.Println(reminder)
+	}
 	return nil
+}
+
+// docsEvidenceReminder names the findings row a new final evidence document
+// still needs: the docs lint fails final evidence its domain's findings.md
+// does not name.
+func docsEvidenceReminder(repoRoot string, doc docgraph.Document) string {
+	domain := docgraph.DeclaredDomain(doc)
+	findings := path.Join(docgraph.DocsSystemRoot, domain, "findings.md")
+	if !fileExists(filepath.Join(repoRoot, filepath.FromSlash(findings))) {
+		return fmt.Sprintf("Next: create %s with `tusker new doc findings --domain %s ...` and add a row linking [[%s]]; tusker check --only docs fails final evidence its domain's findings page does not name.", findings, domain, doc.Subject)
+	}
+	return fmt.Sprintf("Next: add a row linking [[%s]] to %s (question, current answer, evidence); tusker check --only docs fails final evidence its domain's findings page does not name.", doc.Subject, findings)
+}
+
+// docsPlanLegacy places a document in the layout used without a docs.yaml
+// domain list: chapters in docs/system or docs/system/domains/<domain>,
+// proposals and decisions in their own folders, each parented in the graph.
+func docsPlanLegacy(args Args, corpus docgraph.Corpus, subject string, kind docgraph.Kind, readWhen, skipWhen string) (docsNewPlan, error) {
+	plan := docsNewPlan{subject: subject, index: args.Bool("index")}
+	if kind == docgraph.KindEvidence || strings.TrimSpace(args.String("topics")) != "" {
+		return plan, tuskerError(errorInvalidArg, "docs new --kind evidence and --topics need a shaped docs config: list the domains (and topics) in "+docgraph.DocsConfigRelPath)
+	}
+	domain := strings.TrimSpace(args.String("domain"))
+	if domain != "" && !docsDomainPattern.MatchString(domain) {
+		return plan, tuskerError(errorInvalidArg, `docs new --domain must be a lowercase slug like "billing", got: `+domain)
+	}
+	if plan.index && (kind != docgraph.KindDoc || domain == "") {
+		return plan, tuskerError(errorInvalidArg, "docs new --index scaffolds a domain reading index: use it with --kind doc (or no --kind) and --domain <name>")
+	}
+	if domain != "" && kind != docgraph.KindDoc {
+		return plan, tuskerError(errorInvalidArg, "docs new --domain applies to docs only; proposals live in docs/system/proposals and decisions in docs/system/decisions")
+	}
+	var parent, decidesFor string
+	var err error
+	switch {
+	case kind == docgraph.KindDoc && plan.index:
+		plan.relative = filepath.ToSlash(filepath.Join("docs/system/domains", domain, "00-index.md"))
+		parent, err = docsScaffoldParent(corpus)
+	case kind == docgraph.KindDoc && domain != "":
+		parent, err = docsDomainIndexSubject(corpus, domain)
+		plan.relative = filepath.ToSlash(filepath.Join("docs/system/domains", domain, docsSubjectSlug(subject)+".md"))
+	case kind == docgraph.KindDoc:
+		plan.relative = filepath.ToSlash(filepath.Join("docs/system", docsSubjectSlug(subject)+".md"))
+		parent, err = docsScaffoldParent(corpus)
+	case kind == docgraph.KindProposal:
+		plan.relative = filepath.ToSlash(filepath.Join("docs/system/proposals", docsSubjectSlug(subject)+".md"))
+		parent, err = docsScaffoldParent(corpus)
+	default: // docgraph.KindDecision
+		plan.relative = filepath.ToSlash(filepath.Join("docs/system/decisions", docsSubjectSlug(subject)+".md"))
+		parent, err = docsScaffoldParent(corpus)
+		decidesFor = strings.TrimSpace(args.String("decides-for"))
+		if decidesFor == "" {
+			decidesFor = parent
+		}
+	}
+	if err != nil {
+		return plan, err
+	}
+	plan.scaffold = docsScaffoldPortable(subject, kind, parent, decidesFor, readWhen, skipWhen)
+	// Validate the candidate inside the real corpus so parent, decides_for
+	// and index chains resolve, but only fail on issues attached to the new
+	// file: unrelated corpus debt must not block creation.
+	plan.validate = func(corpus docgraph.Corpus, candidate docgraph.Document) []docgraph.Issue {
+		var issues []docgraph.Issue
+		for _, issue := range docgraph.ValidateCorpus(docgraph.Corpus{Documents: append(append([]docgraph.Document{}, corpus.Documents...), candidate)}) {
+			if issue.Path == candidate.Path {
+				issues = append(issues, issue)
+			}
+		}
+		return issues
+	}
+	return plan, nil
+}
+
+// docsShapedStatus is the status a new document starts in: a doc is current,
+// a proposal proposed, a decision (it records a ruling) accepted, and
+// evidence final.
+var docsShapedStatus = map[docgraph.Kind]string{
+	docgraph.KindDoc:      "current",
+	docgraph.KindProposal: "proposed",
+	docgraph.KindDecision: "accepted",
+	docgraph.KindEvidence: "final",
+}
+
+// docsPlanShaped places a document under a docs.yaml domain list:
+// docs/system/<domain>/<subject>.md, subject equal to the file name slug,
+// and every field the shaped lint requires for its kind.
+func docsPlanShaped(args Args, cfg docgraph.Config, phrase string, kind docgraph.Kind, readWhen, skipWhen string) (docsNewPlan, error) {
+	plan := docsNewPlan{subject: docsSubjectSlug(phrase)}
+	if args.Bool("index") {
+		return plan, tuskerError(errorInvalidArg, "docs new --index is for the legacy layout; with domains in "+docgraph.DocsConfigRelPath+" a domain needs no index file (tusker docs tree lists it)")
+	}
+	required := func(flag, example string) (string, error) {
+		value := strings.Join(strings.Fields(args.String(flag)), " ")
+		if value == "" {
+			return "", tuskerError(errorMissingArg, fmt.Sprintf("docs new --kind %s needs --%s, for example: --%s %s", kind, flag, flag, example))
+		}
+		return value, nil
+	}
+	domain := docsConfigured(cfg.Domains, args.String("domain"))
+	if raw := strings.TrimSpace(args.String("domain")); domain == "" && raw != "" {
+		return plan, tuskerError(errorInvalidArg, fmt.Sprintf("docs new --domain %q is not in %s; use one of: %s", raw, docgraph.DocsConfigRelPath, strings.Join(cfg.Domains, ", ")))
+	}
+	if domain == "" {
+		return plan, tuskerError(errorMissingArg, fmt.Sprintf("docs new needs --domain, one of: %s (from %s)", strings.Join(cfg.Domains, ", "), docgraph.DocsConfigRelPath))
+	}
+	if plan.subject == "findings" {
+		plan.subject = domain + "-findings"
+	}
+	var topics []string
+	for _, raw := range splitCSV(args.String("topics")) {
+		topic := docsConfigured(cfg.Topics, raw)
+		if topic == "" {
+			return plan, tuskerError(errorInvalidArg, fmt.Sprintf("docs new --topics: %q is not in the closed list (%s)", raw, strings.Join(cfg.Topics, ", ")))
+		}
+		if !containsString(topics, topic) {
+			topics = append(topics, topic)
+		}
+	}
+	if len(topics) == 0 || len(topics) > 3 {
+		return plan, tuskerError(errorMissingArg, fmt.Sprintf("docs new needs --topics, one to three (got %d) of: %s", len(topics), strings.Join(cfg.Topics, ", ")))
+	}
+	status := strings.ToLower(strings.TrimSpace(args.String("status")))
+	if status == "" {
+		status = docsShapedStatus[kind]
+	}
+	if status == "superseded" || !containsString(docgraph.LifecycleValues(kind), status) {
+		return plan, tuskerError(errorInvalidArg, fmt.Sprintf("docs new --status %q is not a starting status for %s; use one of %s except superseded (supersede with --supersedes)", status, kind, strings.Join(docgraph.LifecycleValues(kind), ", ")))
+	}
+	today := time.Now().Local().Format("2006-01-02")
+	quoted := func(values []string) string {
+		out := make([]string, len(values))
+		for i, value := range values {
+			out[i] = strconv.Quote(value)
+		}
+		return "[" + strings.Join(out, ", ") + "]"
+	}
+	var b strings.Builder
+	b.WriteString("---\n")
+	fmt.Fprintf(&b, "kind: %s\nsubject: %s\ndomain: %s\ntopics: [%s]\nstatus: %s\n", kind, plan.subject, domain, strings.Join(topics, ", "), status)
+	fmt.Fprintf(&b, "keywords: %s\n", quoted(splitCSV(args.String("keywords"))))
+	fmt.Fprintf(&b, "read_when: %s\nskip_when: %s\ncreated: %s\n", strconv.Quote(readWhen), strconv.Quote(skipWhen), today)
+	body := ""
+	switch kind {
+	case docgraph.KindDecision:
+		decidedBy, err := required("decided-by", `"Sarav"`)
+		if err != nil {
+			return plan, err
+		}
+		fmt.Fprintf(&b, "decided_by: %s\n", strconv.Quote(decidedBy))
+		if decidesFor := strings.TrimSpace(args.String("decides-for")); decidesFor != "" {
+			fmt.Fprintf(&b, "decides_for: %s\n", decidesFor)
+		}
+	case docgraph.KindEvidence:
+		question, err := required("question", `"Does X beat Y on Z?"`)
+		if err != nil {
+			return plan, err
+		}
+		verdict, err := required("verdict", `"Yes: X is 30% faster on the cx43 run of 8 Dec."`)
+		if err != nil {
+			return plan, err
+		}
+		date := strings.TrimSpace(args.String("date"))
+		if date == "" {
+			date = today
+		} else if _, err := time.Parse("2006-01-02", date); err != nil {
+			return plan, tuskerError(errorInvalidArg, "docs new --date must be YYYY-MM-DD (the day the result was measured), got: "+date)
+		}
+		fmt.Fprintf(&b, "question: %s\nverdict: %s\ndate: %s\nraw: %s\n", strconv.Quote(question), strconv.Quote(verdict), date, quoted(splitCSV(args.String("raw"))))
+		body = "\n**Answer.** " + verdict + "\n"
+	}
+	b.WriteString("---\n\n")
+	fmt.Fprintf(&b, "# %s\n%s", docsTitle(phrase, plan.subject), body)
+	plan.scaffold = b.String()
+	plan.relative = path.Join(docgraph.DocsSystemRoot, domain, plan.subject+".md")
+	if kind == docgraph.KindDoc && plan.subject == domain+"-findings" {
+		// A domain's findings page is findings.md; its subject keeps the
+		// domain prefix so subjects stay unique across domains.
+		plan.relative = path.Join(docgraph.DocsSystemRoot, domain, "findings.md")
+	}
+	plan.validate = func(corpus docgraph.Corpus, candidate docgraph.Document) []docgraph.Issue {
+		return docgraph.ValidateShapedCandidate(corpus, cfg, candidate)
+	}
+	return plan, nil
+}
+
+// docsConfigured returns the configured spelling of value, or "" when the
+// closed list does not hold it.
+func docsConfigured(allowed []string, value string) string {
+	value = strings.TrimSpace(value)
+	for _, candidate := range allowed {
+		if value != "" && strings.EqualFold(candidate, value) {
+			return candidate
+		}
+	}
+	return ""
+}
+
+// docsTitle is the H1: the subject as typed, or a readable form of a slug.
+func docsTitle(phrase, slug string) string {
+	if docsSubjectSlug(phrase) != phrase {
+		return phrase
+	}
+	title := strings.ReplaceAll(slug, "-", " ")
+	return strings.ToUpper(title[:1]) + title[1:]
 }
 
 // docsSupersession is the prepared predecessor side of docs new --supersedes:

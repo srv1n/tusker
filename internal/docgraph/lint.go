@@ -157,6 +157,26 @@ func lintTree(root string, cfg Config, files []string, exists func(string) bool,
 	return report, nil
 }
 
+// ValidateShapedCandidate checks one new document the way the shaped lint
+// will once it is written: its own header against cfg, plus duplicate
+// subjects and dangling links against the corpus it joins. Only issues on
+// the candidate are returned, so unrelated corpus debt never blocks it.
+func ValidateShapedCandidate(corpus Corpus, cfg Config, candidate Document) []Issue {
+	issues := validateShapedHeader(candidate, cfg)
+	if versionedFilename.MatchString(strings.TrimSuffix(filepath.Base(candidate.Path), filepath.Ext(candidate.Path))) {
+		issues = append(issues, Issue{Code: "DOC_VERSIONED_FILENAME", Path: candidate.Path,
+			Message: "version-suffixed document filename is forbidden; update the existing subject in place or supersede it under a new name"})
+	}
+	joined := Corpus{Documents: append(append([]Document{}, corpus.Documents...), candidate)}
+	for _, issue := range crossDocumentIssues(joined) {
+		if issue.Path == candidate.Path {
+			issues = append(issues, issue)
+		}
+	}
+	sortIssues(issues)
+	return issues
+}
+
 var subjectToken = `(^|[^a-z0-9-])%s($|[^a-z0-9-])`
 
 // validateShapedHeader applies the one-shape front matter contract: common

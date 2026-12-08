@@ -23,7 +23,7 @@
       "prompt": "Answer this repository question from its durable canon.",
       "route": "Answer from or write repo knowledge",
       "guide": "references/KNOWLEDGE.md",
-      "loaded_words": 878,
+      "loaded_words": 884,
       "max_loaded_words": 924,
       "required": [
         "tusker docs find",
@@ -35,7 +35,7 @@
       "prompt": "Read or update a documentation or spec contract without loading unrelated tracker guidance.",
       "route": "Read or update documentation/spec contracts",
       "guide": "references/SPECS.md",
-      "loaded_words": 845,
+      "loaded_words": 820,
       "max_loaded_words": 849,
       "required": [
         "tusker docs find",
@@ -71,7 +71,7 @@
       "prompt": "Wire this existing repository into Tusker without losing project knowledge.",
       "route": "Existing-repo onboarding",
       "guide": "references/REPO_ONBOARDING.md",
-      "loaded_words": 682,
+      "loaded_words": 690,
       "max_loaded_words": 895,
       "required": [
         "Existing Repository Onboarding",

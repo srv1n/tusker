@@ -26,7 +26,8 @@ Before quoting a doc about code, check its `code_conformance` and `tusker list d
 --stale`; label a stale, drift, or unverified doc as such.
 
 When the user rules, update the decision doc in the same session, or run
-`tusker new doc <subject> --kind decision [--supersedes <old>]`.
+`tusker new doc <subject> --kind decision --domain <d> --topics <t>
+--decided-by <who> [--supersedes <old>]`.
 
 ## Truth labels
 

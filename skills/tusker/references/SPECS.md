@@ -2,12 +2,9 @@
 
 Use a supplied canonical document directly, or `tusker docs find <query>` to
 locate its owner. Update the existing subject in place.
-The corpus serves humans and agents under one placement rule: current
-chapters in `docs/system/` (per domain under `docs/system/domains/<domain>/`),
-change specifications in `docs/system/proposals/`, and product decisions in
-`docs/system/decisions/`. `.tusker/` holds tracker state and thin pointers
-only. Legacy `.tusker/specs/` paths still resolve during
-transition; all new knowledge writes use `docs/system/`.
+One corpus serves humans and agents: every doc, decision, proposal and
+evidence record lives at `docs/system/<domain>/<subject>.md`, in the shape
+the router gives. `.tusker/` holds tracker state and thin pointers only.
 Tusker accepts specifications produced by any planning method.
 
 For unresolved product choices, use an available external design method such
@@ -22,33 +19,32 @@ When task conversion is requested, use `TRACK.md` and its handoff guidance.
 Settle shared interfaces, ownership and proof scenarios before handing off.
 A documentation edit alone needs no task or design interview.
 
-Create through `tusker new doc <subject> --kind doc|proposal|decision`
-(`--kind spec` stays accepted as the spelling for proposal). Its template is
-front-matter authority; fill subject, discovery keywords, parent (`part_of`),
-read/skip conditions, described paths, `updates` targets for proposals, and
-`decides_for` for decisions. New documents declare
-`kind: doc | proposal | decision`; kind is independent of location. A `doc`
-without `--domain` defaults to the system root; `--domain <name>` targets
-`docs/system/domains/<name>/`. New domain indexes use `00-index.md`.
-Declare kind-specific lifecycle (`current|superseded` for docs,
-`proposed|accepted|implemented|superseded` for proposals,
-`proposed|accepted|superseded` for decisions) separately from
-`code_conformance` (`unverified|matches|partial|drift|not_applicable`);
-`matches` needs a `last_verified` date, commit, and stated scope
-(`tusker docs verify` stamps it). A `partial` or `drift` decision names the gap
-in prose and must be owned by an open task whose `spec_refs` names it, or
-`tusker check` fails. Mark verification dates only after
-checking behavior. Keep metadata out of the reading prose. Use a domain
-`00-index.md` for purpose, reading order and links to children; preserve
-normal file/folder navigation. Migration follows `MIGRATION.md`: preview
-`tusker docs adopt --migration`, edit the table, apply it; originals stay until
-you retire them.
+Create through `tusker new doc <subject> --kind doc|decision|proposal|evidence
+--domain <d> --topics <t1,t2> --read-when <line> --skip-when <line>
+[--keywords <csv>]`. It slugs the subject into the file name, checks domain
+and topics against `.tusker/docs.yaml`, and starts docs current, proposals
+proposed, decisions accepted, evidence final (`--status` overrides). A
+decision needs `--decided-by`; evidence needs `--question` and `--verdict`
+(`--date`, `--raw` optional). `tusker new doc findings --domain <d>` writes
+that domain's `findings.md`; a new evidence record prints the findings row it
+still needs. Without a docs.yaml domain list the command keeps the legacy
+layout (`domains/<d>/`, `proposals/`, `decisions/`).
 
-Keep executable details near their owning subject. Specs identify `updates:`
-targets; changed behavior lands with its documentation or an explicit follow-up
-task. Preserve decision links instead of copying their contents.
+`code_conformance` (`unverified|matches|partial|drift|not_applicable`) is
+independent of status; `matches` needs a `last_verified` date, commit, and
+`describes` scope (`tusker docs verify` stamps it). A `partial` or `drift`
+decision names the gap in prose and must be owned by an open task whose
+`spec_refs` names it, or `tusker check` fails. Mark verification dates only
+after checking behavior. Keep metadata out of the reading prose. Migration:
+preview `tusker docs adopt --migration`, edit the table, apply it; originals
+stay until you retire them.
+
+Keep executable details near their owning subject. Proposals name `updates:`
+targets; changed behavior lands with its documentation or an explicit
+follow-up task. Preserve decision links instead of copying their contents.
 
 Check changed docs with `tusker check --only docs`. Refresh
 `tusker check --fix` when graph metadata, paths, or links change; generated maps
 are outputs. Run `tusker check --only validate` for project-canon or task-contract changes.
-Supersede explicitly so old links resolve forward. Raw logs belong in scratch under configured retention.
+Supersede with `--supersedes <old>` so old links resolve forward. Raw logs
+belong in scratch under configured retention.

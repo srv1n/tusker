@@ -28,22 +28,22 @@ builds take longer, set `verification: timeout:` in WORKFLOW.md.
 
 ## Canon
 
-Current behavior goes in `docs/system/` (per domain under
-`docs/system/domains/<domain>/`), change specifications in
-`docs/system/proposals/`, and product decisions in `docs/system/decisions/`:
+Every doc, proposal, decision and evidence record goes in
+`docs/system/<domain>/<subject>.md`. List the domains (each with a one-line
+`covers`) and the closed topic list in `.tusker/docs.yaml`; without that
+list Tusker keeps the legacy layout (`docs/system/domains/<domain>/`,
+`docs/system/proposals/`, `docs/system/decisions/`).
 
 ```sh
-tusker new doc auth --kind proposal
-tusker new doc auth-scope --kind decision --decides-for auth
+tusker new doc auth --kind proposal --domain platform --topics security \
+  --read-when "Changing sign-in." --skip-when "You need billing."
+tusker new doc auth-scope --kind decision --domain platform --topics security \
+  --decided-by "<owner>" --read-when "..." --skip-when "..."
 tusker docs find auth
 ```
 
-Cold-reader answers: document current behavior in `docs/system/` (new domain
-chapter via `tusker new doc <subject> --kind doc --domain <name>`); propose
-a change in `docs/system/proposals/`; record a settled product decision in
-`docs/system/decisions/`; migrate old knowledge with
-`tusker docs adopt --migration` (preview first). Knowledge outside
-`docs/system/` is not referenceable until migrated; follow
+Migrate old knowledge with `tusker docs adopt --migration` (preview first).
+Knowledge outside `docs/system/` is not referenceable until migrated; follow
 `references/MIGRATION.md`, never add pointer documents.
 `.tusker/` holds tracker state and thin pointers only. Product decisions move
 to documentation; work decisions stay with the tracker.

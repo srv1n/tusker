@@ -364,8 +364,9 @@ func printDocsHelp() {
   tusker check --only docs [--staged] [--init-baseline|--update-baseline] [--strict] [--json]
   tusker check --only docs --since <ref> [--waive <subject>]... [--json]
   tusker hooks install [--force]
-  tusker new doc <subject> --read-when <line> --skip-when <line> [--kind doc|proposal|decision|spec] [--domain <name>] [--index] [--decides-for <subject>] [--supersedes <subject>]
-  tusker new doc <subject> --read-when <line> --skip-when <line> [--kind doc|proposal|decision|spec] --print [--json]
+  tusker new doc <subject> --domain <d> --topics <t1,t2> --read-when <line> --skip-when <line> [--kind doc|decision|proposal|evidence] [--keywords <csv>] [--status <s>] [--supersedes <subject>] [--print] [--json]
+      decision: --decided-by <who> [--decides-for <subject>]; evidence: --question <q> --verdict <v> [--date YYYY-MM-DD] [--raw <csv>]
+  tusker new doc <subject> --read-when <line> --skip-when <line> [--kind doc|proposal|decision] [--domain <name>] [--index] [--decides-for <subject>]   (no docs.yaml domains: legacy layout)
   tusker check --fix
   tusker list docs --stale [--stale [--strict]] [--json]
   tusker docs verify <subject>
@@ -437,10 +438,15 @@ folders docs/system/<domain>/evidence/<subject>/ must be named by an evidence
 raw field and stay under the inline limit. Files in the baseline are counted,
 not failed; --update-baseline only shrinks it.
 
-Placement: current chapters live in docs/system (per domain under
-docs/system/domains/<domain>), change specifications in docs/system/proposals,
-and product decisions in docs/system/decisions. --kind spec stays accepted as
-the spelling for proposal. Lifecycle and code conformance are independent:
+Placement: with domains in .tusker/docs.yaml every kind lives at
+docs/system/<domain>/<subject>.md; tusker new doc writes there with the
+subject slugged from its argument, checks --domain and --topics against the
+config, starts docs current, proposals proposed, decisions accepted and
+evidence final, and names the findings.md row new evidence still needs.
+Without domains (legacy), chapters live in docs/system or
+docs/system/domains/<domain>, proposals in docs/system/proposals, decisions in
+docs/system/decisions. --kind spec stays accepted as the spelling for
+proposal. Lifecycle and code conformance are independent:
 lifecycle (current/proposed/accepted/implemented/superseded, kind-specific)
 says where a document stands; code_conformance (unverified/matches/drift)
 says whether the code was checked against it, and matches needs a

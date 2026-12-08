@@ -304,10 +304,20 @@ routine routing so unused profiles do not consume context.
   have, on baseline growth, and on a staged map that does not match the staged
   docs; `tusker hooks install` adds it as a pre-commit hook that stages nothing.
 - `tusker new doc <subject> --read-when <line> --skip-when <line> --kind
-  doc|proposal|decision` creates a document in the portable tree. Both triage
-  lines are required: a `doc` without `--domain` defaults to the system
-  root, `--domain <name>` targets `docs/system/domains/<name>/`, proposals go
-  to `docs/system/proposals/`, and decisions to `docs/system/decisions/`.
+  doc|decision|proposal|evidence` creates a document. Both triage lines are
+  required. With domains in `.tusker/docs.yaml` every kind goes to
+  `docs/system/<domain>/<subject>.md`: the subject is slugged into the file
+  name, `--domain` and 1-3 `--topics` must be in the config, `--keywords` is
+  optional, and status starts current (doc), proposed (proposal), accepted
+  (decision) or final (evidence) unless `--status` says otherwise. A decision
+  needs `--decided-by`; evidence needs `--question` and `--verdict` (`--date`
+  defaults to today, `--raw` to `[]`) and the command prints the findings
+  row it still needs. `tusker new doc findings --domain <d>` writes that
+  domain's `findings.md` (subject `<d>-findings`). The result passes the
+  shaped lint before it is written. Without domains the legacy layout
+  applies: a `doc` without `--domain` defaults to the system root,
+  `--domain <name>` targets `docs/system/domains/<name>/`, proposals go to
+  `docs/system/proposals/`, and decisions to `docs/system/decisions/`.
   `--kind spec` stays accepted as the spelling for proposal. `tusker check
   --only docs` reports any managed document other than a forwarding stub that lacks
   `read_when` or `skip_when` as `DOC_REQUIRED_FIELD_MISSING`.
