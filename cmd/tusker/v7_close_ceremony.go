@@ -227,7 +227,7 @@ func v7ClosePreflight(vaultPath string, task Note, idx v7Index, request v7CloseP
 	sort.Strings(requiredGates)
 	dependencies := make([]v7CloseDependencyAuthority, 0, len(v7TaskDependencyEdges(task, idx)))
 	for _, edge := range v7TaskDependencyEdges(task, idx) {
-		dependency := idx.Tasks[edge.ID]
+		dependency, _ := idx.dependencyTask(edge.ID)
 		dependencies = append(dependencies, v7CloseDependencyAuthority{
 			ID: edge.ID, Hardness: edge.Hardness,
 			Status: stringField(dependency.Data, "status"), StateRev: stringField(dependency.Data, "state_rev"),
@@ -477,6 +477,11 @@ func v7CloseDependencyIndexAtRef(vaultPath, ref string, task Note, idx v7Index) 
 		}
 		dependency, ok := idx.Tasks[edge.ID]
 		if !ok {
+			// An archived dependency closed long ago on the default branch;
+			// its recorded state is the frozen one.
+			if archived, found := idx.archivedTask(edge.ID); found && strings.EqualFold(stringField(archived.Data, "status"), "done") {
+				continue
+			}
 			return idx, tuskerError(errorNotFound, "frozen close dependency is missing from canonical index: "+edge.ID)
 		}
 		rel, err := filepath.Rel(repoRoot, dependency.AbsolutePath)

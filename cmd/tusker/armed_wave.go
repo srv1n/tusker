@@ -370,6 +370,9 @@ func armedWaveReviewDependencyBlockerWithMemo(memo *armedWavePassMemo, vaultPath
 		dependencyID := edge.ID
 		dependency, ok := idx.Tasks[dependencyID]
 		if !ok {
+			if archived, found := idx.archivedTask(dependencyID); found && strings.EqualFold(stringField(archived.Data, "status"), "done") {
+				continue // archived: closed on the default branch long ago
+			}
 			return "dependency " + dependencyID + " is missing"
 		}
 		rel, err := filepath.Rel(repoRoot, dependency.AbsolutePath)

@@ -861,7 +861,8 @@ func listNotesCmd(args Args) error {
 	}
 	assignee := args.String("assignee")
 	owner := strings.TrimSpace(args.String("owner"))
-	openOnly := args.Bool("open")
+	dormantOnly := args.Bool("dormant")
+	openOnly := args.Bool("open") || dormantOnly
 	closedOnly := args.Bool("closed")
 	runnableOnly := args.Bool("runnable") || readyOnly
 	format := strings.ToLower(strings.TrimSpace(args.String("format")))
@@ -880,7 +881,7 @@ func listNotesCmd(args Args) error {
 		}
 	}
 	if noteType == "" {
-		if readyOnly || runningOnly || reviewOnly || mineOnly || runnableOnly || openOnly || closedOnly || status != "" || assignee != "" || owner != "" || waveID != "" {
+		if readyOnly || runningOnly || reviewOnly || mineOnly || runnableOnly || openOnly || closedOnly || dormantOnly || status != "" || assignee != "" || owner != "" || waveID != "" {
 			noteType = "task"
 		} else if !args.Bool("json") && format == "table" {
 			// Bare `tusker list` (and bare `tusker status`) is the epic table;
@@ -911,6 +912,21 @@ func listNotesCmd(args Args) error {
 	actionable := noteType == "task" && args["_implicit_open"] != "" && !args.Bool("json") && format == "table" &&
 		epic == "" && waveID == "" && status == "" && assignee == "" && owner == "" && !runnableOnly && !runningOnly && !mineOnly
 	hiddenOpen := map[string]int{}
+	// Dormant tasks (open, untouched lifecycle.dormant_days) stay out of the
+	// open views behind one footer line; --dormant lists only them, --all and
+	// an explicit --status show them in place.
+	hideDormant := !dormantOnly && !args.Bool("all") && status == "" && !closedOnly
+	hiddenDormant := 0
+	now := time.Now().UTC()
+	lifecycleByVault := map[string]lifecycleConfig{}
+	lifecycleOf := func(record listRecord) lifecycleConfig {
+		cfg, ok := lifecycleByVault[record.VaultPath]
+		if !ok {
+			cfg = loadLifecycleConfig(record.VaultPath)
+			lifecycleByVault[record.VaultPath] = cfg
+		}
+		return cfg
+	}
 	var rows []listRecord
 	for _, record := range records {
 		note := record.Note
@@ -950,6 +966,16 @@ func listNotesCmd(args Args) error {
 		}
 		if closedOnly && isOpenWorkStatus(stringField(note.Data, "status")) {
 			continue
+		}
+		if currentType == "task" && (hideDormant || dormantOnly) {
+			dormant := taskDormant(note.Data, now, lifecycleOf(record))
+			if dormant && hideDormant {
+				hiddenDormant++
+				continue
+			}
+			if dormantOnly && !dormant {
+				continue
+			}
 		}
 		if actionable && !listActionableStatus(stringField(note.Data, "status")) {
 			hiddenOpen[strings.ToLower(strings.TrimSpace(stringField(note.Data, "status")))]++
@@ -1015,9 +1041,17 @@ func listNotesCmd(args Args) error {
 				"risk":     stringField(note.Data, "risk"),
 				"priority": stringField(note.Data, "priority"),
 				"path":     note.RelativePath,
-				"updated":  stringField(note.Data, "updated"),
+				"updated":  firstNonEmpty(stringField(note.Data, "updated_at"), stringField(note.Data, "updated")),
 				"project":  row.Project,
 				"capsule":  capsulePayload(note),
+			}
+			if currentType == "task" {
+				touched, ok := taskLastTouched(note.Data)
+				item["last_touched"] = formatTouched(touched, ok)
+				item["lifecycle"] = taskLifecycle(note.Data, now, lifecycleOf(row))
+				if reason := stringField(note.Data, "park_reason"); reason != "" {
+					item["park_reason"] = reason
+				}
 			}
 			if row.ActiveLease != nil {
 				item["running"] = true
@@ -1037,6 +1071,9 @@ func listNotesCmd(args Args) error {
 		payload := map[string]any{"ok": true, "count": len(items), "total": totalRows, "truncated": truncated, "items": items}
 		if len(hiddenClosed) > 0 {
 			payload["hidden_closed"] = hiddenClosed
+		}
+		if hiddenDormant > 0 {
+			payload["hidden_dormant"] = hiddenDormant
 		}
 		emitJSON(payload)
 		return nil
@@ -1065,6 +1102,13 @@ func listNotesCmd(args Args) error {
 			if note := hiddenClosedFooter(hiddenClosed); note != "" {
 				fmt.Println(note)
 			}
+		}
+		if hiddenDormant > 0 {
+			cfg := defaultLifecycleConfig()
+			if len(records) > 0 {
+				cfg = lifecycleOf(records[0])
+			}
+			fmt.Println(dormantFooter(hiddenDormant, cfg, "--dormant"))
 		}
 	}
 	return nil

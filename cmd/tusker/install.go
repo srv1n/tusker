@@ -140,7 +140,7 @@ func updateCmdWithBinaryPreflight(args Args, preflight func(Args) error) error {
 		}
 		updatedSkills = append(updatedSkills, destination)
 		installedSkillModes[destination] = mode
-		installed, err := installCompanionSkills(destination, mode, args.String("source"))
+		installed, err := installCompanionSkills(destination, mode, args.String("source"), repoRoot)
 		if err != nil {
 			return err
 		}
@@ -203,7 +203,9 @@ func updateCmdWithBinaryPreflight(args Args, preflight func(Args) error) error {
 		fmt.Printf("Updated Tusker skill at %s (%s)\n", destination, installedSkillModes[destination])
 	}
 	for _, companion := range companions {
-		if companion.LinkTo != "" {
+		if companion.Mode == "skipped" {
+			fmt.Printf("Skipped companion skill %s: this repo commits its skills as copies and does not track it\n", companion.Path)
+		} else if companion.LinkTo != "" {
 			fmt.Printf("Kept linked skill at %s -> %s\n", companion.Path, companion.LinkTo)
 		} else {
 			fmt.Printf("Updated companion skill at %s (%s)\n", companion.Path, companion.Mode)
@@ -477,6 +479,12 @@ func canonicalSkillSourceDir(sourceArg string) (string, error) {
 }
 
 func skillInstallModeForDestination(args Args, destination, repoRoot string) (string, error) {
+	// A repo that commits its skills as real files keeps them that way: the
+	// install refreshes the copy and never swaps it for a symlink, which would
+	// show up as a deletion of every tracked file.
+	if repoRoot != "" && isRepoLocalSkillDestination(destination, repoRoot) && repoTracksSkillCopy(repoRoot, destination) {
+		return skillInstallModeCopy, nil
+	}
 	if mode := strings.TrimSpace(firstNonEmpty(args.String("skill-mode"), args.String("mode"))); mode != "" {
 		return normalizeSkillInstallMode(mode)
 	}
@@ -484,6 +492,25 @@ func skillInstallModeForDestination(args Args, destination, repoRoot string) (st
 		return skillInstallModeLink, nil
 	}
 	return skillInstallModeCopy, nil
+}
+
+// repoTracksSkillCopy reports a skill folder committed as regular files
+// (not as one symlink entry).
+func repoTracksSkillCopy(repoRoot, destination string) bool {
+	rel, err := filepath.Rel(repoRoot, destination)
+	if err != nil || strings.HasPrefix(rel, "..") {
+		return false
+	}
+	out, err := exec.Command("git", "-C", repoRoot, "ls-files", "-s", "--", filepath.ToSlash(rel)).Output()
+	if err != nil {
+		return false
+	}
+	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+		if strings.HasPrefix(line, "100") {
+			return true
+		}
+	}
+	return false
 }
 
 func normalizeSkillInstallMode(mode string) (string, error) {
@@ -574,7 +601,7 @@ func skillBundleCmd(args Args) error {
 			if err := installSkillPayloadWithMode(filepath.Join(stage, rel), skillInstallModeCopy); err != nil {
 				return err
 			}
-			if _, err := installCompanionSkills(filepath.Join(stage, rel), skillInstallModeCopy, ""); err != nil {
+			if _, err := installCompanionSkills(filepath.Join(stage, rel), skillInstallModeCopy, "", ""); err != nil {
 				return err
 			}
 		}
@@ -1146,7 +1173,7 @@ func initPathForDisplay(repoRoot, path string) string {
 	return path
 }
 
-const tuskerGitignoreBlock = "# tusker\nconfig.local.yaml\n_system/generated/\n.obsidian/workspace*\n.obsidian/cache\n.trash/\nevents/**/*.json\nattempts/**/*.json\nattempts/**/*.jsonl\nattempts/**/*.log\n_generated/\nscratch/\nverify/\nworkspaces/\n_runtime/\n_system/locks/\nevidence/**/artifacts/\n"
+const tuskerGitignoreBlock = "# tusker\nconfig.local.yaml\n_system/generated/\n.obsidian/workspace*\n.obsidian/cache\n.trash/\nevents/**/*.json\nattempts/**/*.json\nattempts/**/*.jsonl\nattempts/**/*.log\n_generated/\nscratch/\nverify/\ntidy/\nworkspaces/\n_runtime/\n_system/locks/\nevidence/**/artifacts/\n"
 
 func missingTuskerGitignoreLines(current string) []string {
 	present := map[string]bool{}
@@ -1178,15 +1205,29 @@ func upsertGitignore(vaultPath string) error {
 	return writeText(filePath, current+strings.Join(missing, "\n")+"\n")
 }
 
-func renderTuskerPointerBlock(readmeLink string) string {
+// repoHasDocsTree reports a repo with a docs/system knowledge tree; the
+// managed block names its map and `tusker docs find` only then.
+func repoHasDocsTree(repoRoot string) bool {
+	return repoRoot != "" && dirExists(filepath.Join(repoRoot, "docs", "system"))
+}
+
+func renderTuskerPointerBlock(readmeLink string, docsTree bool) string {
 	vaultRoot := tuskerVaultRootFromReadme(readmeLink)
-	return strings.Join([]string{
-		tuskerPointerBegin,
-		"## Tusker",
-		"",
+	docs := []string{
 		"Before answering how or why, run `tusker docs find <2-4 keywords>` and read the hit before grepping code.",
 		"",
 		"Use the `tusker` skill for tracked work. Project knowledge lives in `docs/system/`: map `docs/system/INDEX.md`, search `tusker docs find <terms>` (a weak hit prints the docs tree).",
+	}
+	if !docsTree {
+		docs = []string{
+			"Use the `tusker` skill for tracked work. This repo has no `docs/system/` knowledge tree yet: start one with the `tusker-docs-consolidate` skill (it creates the tree and moves existing docs into it); `tusker new doc` then adds to it.",
+		}
+	}
+	return strings.Join(append(append([]string{
+		tuskerPointerBegin,
+		"## Tusker",
+		"",
+	}, docs...), []string{
 		"",
 		"- Pick work with `tusker list --next`; read the whole ticket with `tusker show <TASK-ID>`, never through `head` or `tail`: its header counts the rows and checks, and it ends with `end of ticket` or a `+N lines` footer (neither means it was cut; rerun it).",
 		"- Run `tusker start <TASK-ID> --by agent:<you>` when you begin (status views show it as running). Implement it yourself and commit, then run `tusker done <TASK-ID> --by agent:<you>`. Run the checks yourself first; `done` reruns nothing, records them as passing at your HEAD, lists every acceptance row with its proof (an UNPROVEN row is not done) and closes the task (or sends it to review when a requirement has no proof). Never launch a daemon or a nested worker.",
@@ -1196,7 +1237,7 @@ func renderTuskerPointerBlock(readmeLink string) string {
 		fmt.Sprintf("- Put noisy logs in `%s/scratch/<TASK-ID>/`; `tusker gc` reclaims a task's scratch %d days after it closes.", vaultRoot, defaultScratchTTLDays),
 		feedbackPointerInstruction(),
 		tuskerPointerEnd,
-	}, "\n")
+	}...), "\n")
 }
 
 func tuskerVaultRootFromReadme(readmeLink string) string {
@@ -1280,7 +1321,7 @@ func upsertTuskerPointer(filePath, readmeLink string) (string, error) {
 	if importsAgentsFile(filePath) {
 		return "", nil
 	}
-	change, err := planManagedBlock(filePath, tuskerPointerBegin, tuskerPointerEnd, renderTuskerPointerBlock(readmeLink))
+	change, err := planManagedBlock(filePath, tuskerPointerBegin, tuskerPointerEnd, renderTuskerPointerBlock(readmeLink, repoHasDocsTree(filepath.Dir(filePath))))
 	if err != nil || change.Action == "unchanged" {
 		return "", err
 	}

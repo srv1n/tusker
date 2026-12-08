@@ -33,6 +33,7 @@ type projectFrontierIndex struct {
 	Eligibility map[string]frontierEligibility
 	Frontier    []string
 	Generation  uint64
+	archive     *v7ArchiveLookup // archived dependencies resolve here
 }
 
 func newProjectFrontierIndex(projectID string) *projectFrontierIndex {
@@ -42,6 +43,7 @@ func newProjectFrontierIndex(projectID string) *projectFrontierIndex {
 func (p *projectFrontierIndex) rebuild(notes []Note) frontierIndexCounters {
 	started := time.Now()
 	p.Records, p.Forward, p.Reverse, p.Waves, p.Eligibility = map[string]Note{}, map[string][]v7DependencyEdge{}, map[string][]v7DependencyEdge{}, map[string][]string{}, map[string]frontierEligibility{}
+	p.archive = newV7ArchiveLookup(vaultRootOfNotes(notes))
 	for _, note := range notes {
 		id := stringField(note.Data, "id")
 		if id != "" {
@@ -118,7 +120,7 @@ func (p *projectFrontierIndex) removeRecord(id string) { delete(p.Records, id) }
 
 func (p *projectFrontierIndex) rebuildEdges() {
 	p.Forward, p.Reverse, p.Waves = map[string][]v7DependencyEdge{}, map[string][]v7DependencyEdge{}, map[string][]string{}
-	idx := v7Index{Tasks: map[string]Note{}}
+	idx := v7Index{Tasks: map[string]Note{}, archive: p.archive}
 	for id, n := range p.Records {
 		if effectiveV7Kind(n.Data) == "task" {
 			idx.Tasks[id] = n
@@ -265,6 +267,9 @@ func (p *projectFrontierIndex) eligibility(id string) frontierEligibility {
 	}
 	for _, edge := range p.Forward[id] {
 		dep, exists := p.Records[edge.ID]
+		if !exists {
+			dep, exists = v7Index{archive: p.archive}.archivedTask(edge.ID)
+		}
 		if !v7DependencySatisfiedForReadiness(edge, dep, exists) {
 			return frontierEligibility{Blocker: "dependency " + edge.ID}
 		}

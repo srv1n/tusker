@@ -404,7 +404,7 @@ func validateV7Wave(note Note, ctx validationContext, where string, errors, warn
 		}
 		seen[member] = true
 		if ctx.VaultPath != "" {
-			if _, ok := idx.Tasks[member]; !ok {
+			if _, ok := idx.dependencyTask(member); !ok {
 				*errors = append(*errors, issue("WAVE_UNKNOWN_MEMBER", "V7 wave references unknown task "+member, where, "", map[string]any{"member": member}))
 			}
 		}
@@ -461,7 +461,7 @@ func validateV7Escalation(note Note, ctx validationContext, where string, errors
 	}
 	if ctx.VaultPath != "" {
 		idx, _ := ctx.index()
-		if _, ok := idx.Tasks[taskID]; !ok {
+		if _, ok := idx.dependencyTask(taskID); !ok {
 			*errors = append(*errors, issue("ESCALATION_UNKNOWN_TASK", "V7 escalation references unknown task "+taskID, where, "", map[string]any{"task": taskID}))
 		}
 	}
@@ -1162,6 +1162,9 @@ func validateV7Closeout(note Note, ctx validationContext, where string, errors *
 	}
 	task, ok := idx.Tasks[taskID]
 	if !ok {
+		if _, archived := idx.archivedTask(taskID); archived {
+			return
+		}
 		*errors = append(*errors, issue(errorNotFound, "V7 closeout references missing task "+taskID, where, "", map[string]any{"task": taskID}))
 		return
 	}

@@ -11,10 +11,10 @@ user's authorization.
 
 | Intent | Command |
 |---|---|
-| Inspect | `tusker show <ID> [<ID>...]` (the whole ticket; read all of it), `tusker list [kind] [--grep <text>]` |
+| Inspect | `tusker show <ID> [<ID>...]` (read the whole ticket), `tusker list [kind] [--grep <text>]` |
 | Author | `tusker new <kind>`, `tusker edit <ID>` |
-| Work | `tusker start\|stop <ID>`, `tusker done <IDs>\|--since <ref>`, with `--by <you>` |
-| Health | `tusker check [--fix]`, `tusker docs status --unbuilt` |
+| Work | `tusker start\|stop\|park <ID>`, `tusker done <IDs>\|--since <ref>`, with `--by <you>` |
+| Health | `tusker check [--fix]`, `tusker docs status --unbuilt`, `tusker tidy` |
 
 `done` reruns nothing: run the task's `command:` checks first; it records them
 at HEAD and closes the task (review, if a requirement lacks proof). A `drift`

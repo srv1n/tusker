@@ -274,6 +274,10 @@ type serveWaveListItem struct {
 	ReviewWait     bool           `json:"reviewWait"`
 	Recovery       *serveRecovery `json:"recovery,omitempty"`
 	State          taskState      `json:"state"`
+	// LastTouched is the newest write to any member task; Dormant is an
+	// unfinished wave none of whose tasks was touched in dormant_days.
+	LastTouched string `json:"lastTouched,omitempty"`
+	Dormant     bool   `json:"dormant"`
 }
 
 type serveWaveTaskSummary struct {
@@ -332,6 +336,11 @@ type serveTaskCapsule struct {
 	ReadinessSource string            `json:"readinessSource"`
 	Recovery        *serveRecovery    `json:"recovery,omitempty"`
 	State           taskState         `json:"state"`
+	// Lifecycle is active, dormant or closed (see lifecycle_tiers.go);
+	// ParkReason is why a parked (idea) task waits.
+	Lifecycle   string `json:"lifecycle"`
+	LastTouched string `json:"lastTouched,omitempty"`
+	ParkReason  string `json:"parkReason,omitempty"`
 }
 
 type serveAcceptanceRow struct {

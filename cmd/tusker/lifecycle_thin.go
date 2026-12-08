@@ -68,7 +68,8 @@ func thinBlockerNotes(idx v7Index, task Note, id string) []string {
 		if edge.Hardness != v7DependencyHardnessHard {
 			continue
 		}
-		if s := thinStatus(idx.Tasks[edge.ID]); s != "done" {
+		dep, _ := idx.dependencyTask(edge.ID)
+		if s := thinStatus(dep); s != "done" {
 			notes = append(notes, "depends on "+edge.ID+", which is "+fallback(s, "missing"))
 		}
 	}

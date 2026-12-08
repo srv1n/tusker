@@ -14,7 +14,7 @@ import (
 func nowCmd(args Args) error {
 	// A bare flag swallows the next word, so `now --json DPR` gives DPR back here.
 	id := strings.TrimSpace(args.String("_pos0"))
-	for _, flag := range []string{"json", "all"} {
+	for _, flag := range []string{"json", "all", "dormant"} {
 		if v := args.String(flag); v != "" && v != "true" && v != "false" {
 			args[flag] = "true"
 			id = firstNonEmpty(id, strings.TrimSpace(v))
@@ -34,7 +34,7 @@ func nowCmd(args Args) error {
 			emitJSON(detail)
 			return nil
 		}
-		fmt.Print(renderNowUnitText(detail, now, args.Bool("all")))
+		fmt.Print(renderNowUnitTextMode(detail, now, args.Bool("all"), args.Bool("dormant")))
 		return nil
 	}
 	view := buildNowView(in, project)
@@ -42,7 +42,7 @@ func nowCmd(args Args) error {
 		emitJSON(view)
 		return nil
 	}
-	fmt.Print(renderNowText(view, now, args.Bool("all")))
+	fmt.Print(renderNowTextMode(view, now, args.Bool("all"), args.Bool("dormant")))
 	return nil
 }
 
@@ -66,7 +66,11 @@ func cliNowInput(args Args, now time.Time) (nowInput, string, error) {
 	if notesErr != nil {
 		return nowInput{}, "", notesErr
 	}
-	return nowInputFromNotes(notes, now), filepath.Base(v7RepoRoot(vault)), nil
+	in := nowInputFromNotes(notes, now)
+	if in.Vault == "" {
+		in = in.withVault(vault)
+	}
+	return in, filepath.Base(v7RepoRoot(vault)), nil
 }
 
 func (s *serveServer) handleNow(w http.ResponseWriter, r *http.Request) {

@@ -60,10 +60,17 @@ func scratchGCCmd(args Args) error {
 		}
 	}
 
+	// gc also archives closed work (see archive_cmd.go): previewed in the dry
+	// run, moved with --yes.
+	archived, archiveErr := scratchGCArchive(vaultPath, args, apply)
+	if archiveErr != nil {
+		return archiveErr
+	}
 	if args.Bool("json") {
 		payload := map[string]any{
 			"ok": true, "vault": vaultPath, "dry_run": !apply, "ttl_days": ttlDays,
 			"count": len(stale), "bytes": total, "entries": scratchEntriesJSON(stale, now),
+			"archive": archived,
 		}
 		if apply {
 			for key, value := range scratchGCOutcomeJSON(outcome) {
@@ -78,8 +85,10 @@ func scratchGCCmd(args Args) error {
 	}
 	if apply {
 		printScratchGCOutcome(outcome)
+		printScratchGCArchive(archived, apply)
 		return nil
 	}
+	printScratchGCArchive(archived, apply)
 	printScratchGCPlan(stale, now)
 	fmt.Printf("%d scratch entries to reclaim (%s): idle past %dd, loose files past 1d, or closed-task scratch idle while scratch is over its %s budget. Re-run with --yes to apply.\n", len(stale), humanBytes(total), ttlDays, humanBytes(defaultScratchBudgetBytes))
 	return nil
@@ -305,4 +314,46 @@ func sweepRegisteredScratch(store *RuntimeStore, now time.Time) {
 			log.Printf("scratch retention: project=%s: %v", project.ProjectID, err)
 		}
 	}
+}
+
+type scratchGCArchiveResult struct {
+	Tasks   int      `json:"tasks"`
+	Waves   int      `json:"waves"`
+	Held    int      `json:"held"`
+	Days    int      `json:"days"`
+	Changed []string `json:"changed_files,omitempty"`
+}
+
+func scratchGCArchive(vault string, args Args, apply bool) (scratchGCArchiveResult, error) {
+	cfg := loadLifecycleConfig(vault)
+	idx, err := loadV7Index(vault)
+	if err != nil {
+		return scratchGCArchiveResult{}, err
+	}
+	plan := planArchive(vault, idx, time.Now().UTC(), cfg)
+	result := scratchGCArchiveResult{Held: len(plan.Held), Days: cfg.ArchiveDays}
+	result.Tasks, result.Waves = plan.counts()
+	if !apply || len(plan.Moves) == 0 {
+		return result, nil
+	}
+	if err := ensureV7ControlMutation(vault, args); err != nil {
+		return result, err
+	}
+	moved, err := applyArchive(plan)
+	repo := v7RepoRoot(vault)
+	for _, move := range moved {
+		result.Changed = append(result.Changed, repoRelative(repo, move.From), repoRelative(repo, move.To))
+	}
+	return result, err
+}
+
+func printScratchGCArchive(result scratchGCArchiveResult, applied bool) {
+	if result.Tasks+result.Waves == 0 {
+		return
+	}
+	if applied {
+		fmt.Printf("Archived %d tasks and %d waves closed %d+ days ago into .tusker/archive/ (%d paths changed; commit them with explicit paths).\n", result.Tasks, result.Waves, result.Days, len(result.Changed))
+		return
+	}
+	fmt.Printf("%d tasks and %d waves closed %d+ days ago would be archived (tusker archive --dry-run lists them).\n", result.Tasks, result.Waves, result.Days)
 }

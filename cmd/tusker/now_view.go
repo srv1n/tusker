@@ -47,6 +47,10 @@ type nowTask struct {
 	ClosedAt  string   `json:"closedAt,omitempty"`
 	ClosedBy  string   `json:"closedBy,omitempty"`
 	Layer     int      `json:"layer"` // column in the open-task graph; -1 for closed tasks
+	// Dormant: open, not ready/running/in review, untouched for
+	// lifecycle.dormant_days. Views hide it behind one "N dormant" line.
+	Dormant    bool   `json:"dormant,omitempty"`
+	ParkReason string `json:"parkReason,omitempty"`
 }
 
 type nowRef struct {
@@ -82,7 +86,15 @@ type nowUnit struct {
 	Next         *nowTask  `json:"next"`
 	Needs        nowNeeds  `json:"needs"`
 	LastActivity string    `json:"lastActivity,omitempty"`
-	Active       bool      `json:"active"`
+	// LastTouched is the newest write to any member task (= lastActivity),
+	// named for the lifecycle tiers.
+	LastTouched string `json:"lastTouched,omitempty"`
+	Active      bool   `json:"active"`
+	// Dormant counts open members hidden as dormant; they stay in Total.
+	Dormant int `json:"dormant"`
+	// Archived counts the epic's tasks moved to .tusker/archive; archived done
+	// work stays in Done and Total so progress does not drop.
+	Archived int `json:"archived"`
 }
 
 type nowUnitDetail struct {
@@ -94,7 +106,13 @@ type nowView struct {
 	Project  string    `json:"project"`
 	At       string    `json:"at"`
 	Units    []nowUnit `json:"units"`    // active, running first
-	Inactive []nowUnit `json:"inactive"` // everything else
+	Inactive []nowUnit `json:"inactive"` // landed, idle, backlog-only
+	// Dormant units: unfinished, nothing running, no member touched for
+	// lifecycle.dormant_days (and, for an epic, nothing ready or in review).
+	Dormant     []nowUnit `json:"dormant"`
+	DormantDays int       `json:"dormantDays"`
+	// DormantTasks counts dormant open tasks across every unit.
+	DormantTasks int `json:"dormantTasks"`
 }
 
 type nowInput struct {
@@ -105,10 +123,31 @@ type nowInput struct {
 	Runs   []RunStatus
 	Now    time.Time
 	closed map[string]bool
+	// Vault resolves archived dependencies; Archived are archived tasks
+	// (front matter) counted into their epic's progress.
+	Vault     string
+	Archived  []Note
+	Lifecycle lifecycleConfig
 }
 
 func nowInputFromSnapshot(snap serveSnapshot, now time.Time) nowInput {
-	return nowInput{Tasks: snap.tasks, Epics: snap.epics, Waves: snap.waves, Gates: snap.gates, Runs: snap.runs, Now: now}
+	in := nowInput{Tasks: snap.tasks, Epics: snap.epics, Waves: snap.waves, Gates: snap.gates, Runs: snap.runs, Now: now}
+	return in.withVault(snap.project.VaultRoot)
+}
+
+// withVault adds the lifecycle config and the archive of vault.
+func (in nowInput) withVault(vault string) nowInput {
+	in.Vault, in.Lifecycle = vault, loadLifecycleConfig(vault)
+	if vault != "" {
+		if archived, err := listArchivedNotes(vault); err == nil {
+			for _, note := range archived {
+				if effectiveV7Kind(note.Data) == "task" {
+					in.Archived = append(in.Archived, note)
+				}
+			}
+		}
+	}
+	return in
 }
 
 // nowInputFromNotes is the same input without the runtime store, for commands
@@ -127,7 +166,7 @@ func nowInputFromNotes(notes []Note, now time.Time) nowInput {
 			in.Gates = append(in.Gates, note)
 		}
 	}
-	return in
+	return in.withVault(vaultRootOfNotes(notes))
 }
 
 // nowProgressLines is the short progress block `tusker show <EPIC>` prints
@@ -224,7 +263,7 @@ func nowDependencies(task Note, idx v7Index) (all, unmet []string) {
 		if edge.Hardness != v7DependencyHardnessHard {
 			continue
 		}
-		dep, exists := idx.Tasks[edge.ID]
+		dep, exists := idx.dependencyTask(edge.ID)
 		if !v7DependencySatisfiedForReadiness(edge, dep, exists) {
 			unmet = append(unmet, edge.ID)
 		}
@@ -234,10 +273,11 @@ func nowDependencies(task Note, idx v7Index) (all, unmet []string) {
 
 // nowClassify builds the per-task rows for every task once.
 func nowClassify(in nowInput) map[string]*nowTask {
-	idx := v7Index{Tasks: map[string]Note{}}
+	idx := v7Index{Tasks: map[string]Note{}, archive: newV7ArchiveLookup(in.Vault)}
 	for _, task := range in.Tasks {
 		idx.Tasks[stringField(task.Data, "id")] = task
 	}
+	cfg := in.lifecycle()
 	runs := serveRunsByTask(in.Runs)
 	waveOf := map[string]string{}
 	for _, wave := range in.Waves {
@@ -286,6 +326,10 @@ func nowClassify(in nowInput) map[string]*nowTask {
 				row.State = "ready"
 			default:
 				row.State = "backlog"
+			}
+			row.Dormant = row.State != "running" && taskDormant(task.Data, in.Now, cfg)
+			if status == "idea" {
+				row.ParkReason = stringField(task.Data, "park_reason")
 			}
 		}
 		out[id] = row
@@ -402,6 +446,12 @@ func nowSummarize(in nowInput, kind, id, title, status string, members []*nowTas
 	}
 	for _, row := range members {
 		row := *row
+		if row.Dormant {
+			unit.Dormant++
+			unit.Total++
+			touch(row.UpdatedAt)
+			continue
+		}
 		switch row.State {
 		case "cancelled":
 			unit.Cancelled++
@@ -456,10 +506,51 @@ func nowSummarize(in nowInput, kind, id, title, status string, members []*nowTas
 			unit.Touched = touched
 		}
 	}
+	if kind == "epic" {
+		for _, task := range in.Archived {
+			epic := strings.ToUpper(firstNonEmpty(wikiTarget(task.Data["epic"]), v7EpicFromTaskID(stringField(task.Data, "id"))))
+			if !strings.EqualFold(epic, id) {
+				continue
+			}
+			unit.Archived++
+			switch nowRawStatus(task) {
+			case "done", "closed":
+				unit.Done++
+				unit.Total++
+			default:
+				unit.Cancelled++
+			}
+		}
+	}
 	sort.Slice(unit.RunningTasks, func(i, j int) bool { return unit.RunningTasks[i].Since < unit.RunningTasks[j].Since })
 	recent := !latest.IsZero() && in.Now.Sub(latest) <= nowReadyWindow
 	unit.Active = unit.Running > 0 || unit.DoneRecently > 0 || (!terminal && unit.Ready > 0 && recent)
+	unit.LastTouched = unit.LastActivity
 	return unit
+}
+
+func (in nowInput) lifecycle() lifecycleConfig {
+	if in.Lifecycle.DormantDays <= 0 {
+		return defaultLifecycleConfig()
+	}
+	return in.Lifecycle
+}
+
+// nowUnitDormant: an unfinished unit with nothing running and no member
+// touched within dormant_days. An epic with ready or in-review work is never
+// dormant (those tasks are active however old); a wave is dormant on age alone.
+func nowUnitDormant(in nowInput, unit nowUnit) bool {
+	if unit.Running > 0 || nowUnitTerminal(unit.Kind, unit.Status) {
+		return false
+	}
+	if unit.Kind != "wave" && (unit.Ready > 0 || unit.Review > 0) {
+		return false
+	}
+	if unit.Total-unit.Done == 0 {
+		return false // finished work is inactive, not dormant
+	}
+	last, ok := nowParseTime(unit.LastActivity)
+	return !ok || in.Now.Sub(last) >= in.lifecycle().dormantAfter()
 }
 
 func nowUnitTerminal(kind, status string) bool {
@@ -501,16 +592,24 @@ func nowUnitDefs(in nowInput) []struct{ kind, id, title, status string } {
 // buildNowView splits every epic and wave into active and inactive.
 func buildNowView(in nowInput, project string) nowView {
 	byID := nowClassify(in)
-	view := nowView{Project: project, At: in.Now.UTC().Format(time.RFC3339), Units: []nowUnit{}, Inactive: []nowUnit{}}
+	view := nowView{Project: project, At: in.Now.UTC().Format(time.RFC3339), Units: []nowUnit{}, Inactive: []nowUnit{}, Dormant: []nowUnit{}, DormantDays: in.lifecycle().DormantDays}
+	for _, row := range byID {
+		if row.Dormant {
+			view.DormantTasks++
+		}
+	}
 	for _, def := range nowUnitDefs(in) {
 		members := nowMembers(in, def.kind, def.id, byID)
 		if len(members) == 0 {
 			continue
 		}
 		unit := nowSummarize(in, def.kind, def.id, def.title, def.status, members)
-		if unit.Active {
+		switch {
+		case unit.Active:
 			view.Units = append(view.Units, unit)
-		} else {
+		case nowUnitDormant(in, unit):
+			view.Dormant = append(view.Dormant, unit)
+		default:
 			view.Inactive = append(view.Inactive, unit)
 		}
 	}
@@ -528,6 +627,7 @@ func buildNowView(in nowInput, project string) nowView {
 		return a.ID < b.ID
 	})
 	sort.SliceStable(view.Inactive, func(i, j int) bool { return view.Inactive[i].ID < view.Inactive[j].ID })
+	sort.SliceStable(view.Dormant, func(i, j int) bool { return view.Dormant[i].ID < view.Dormant[j].ID })
 	return view
 }
 
@@ -641,6 +741,23 @@ func nowActor(actor string) string {
 }
 
 func renderNowText(view nowView, now time.Time, all bool) string {
+	return renderNowTextMode(view, now, all, false)
+}
+
+// renderNowTextMode: all lists inactive and dormant units; dormant lists the
+// dormant ones only.
+func renderNowTextMode(view nowView, now time.Time, all, dormant bool) string {
+	if dormant && !all {
+		var b strings.Builder
+		fmt.Fprintf(&b, "Dormant · %s · %d units, %d tasks untouched %d+ days\n", view.Project, len(view.Dormant), view.DormantTasks, view.DormantDays)
+		for _, unit := range view.Dormant {
+			fmt.Fprintf(&b, "dormant  %-7s %d/%d  last touched %s  %s\n", unit.ID, unit.Done, unit.Total, nowAgo(unit.LastTouched, now), nowShort(unit.Title, 56))
+		}
+		if view.DormantTasks > 0 {
+			b.WriteString("(tusker now <EPIC|W-ID> --dormant lists a unit's dormant tasks; tusker list --dormant lists them all)\n")
+		}
+		return b.String()
+	}
 	var b strings.Builder
 	running := 0
 	for _, unit := range view.Units {
@@ -656,6 +773,9 @@ func renderNowText(view nowView, now time.Time, all bool) string {
 		review := ""
 		if unit.Review > 0 {
 			review = fmt.Sprintf(" +%d review", unit.Review)
+		}
+		if unit.Dormant > 0 {
+			review += fmt.Sprintf(" ·%d dormant", unit.Dormant)
 		}
 		fmt.Fprintf(&b, "%-7s %s %d/%d%s  %s\n", unit.ID, nowBar(unit.Done, unit.Total, 10), unit.Done, unit.Total, review, nowShort(unit.Title, 50))
 		line := "  running: " + nowRunningLine(unit, now)
@@ -679,13 +799,25 @@ func renderNowText(view nowView, now time.Time, all bool) string {
 		for _, unit := range view.Inactive {
 			fmt.Fprintf(&b, "inactive  %-7s %d/%d  %s\n", unit.ID, unit.Done, unit.Total, nowShort(unit.Title, 60))
 		}
-	} else if len(view.Inactive) > 0 {
-		fmt.Fprintf(&b, "%d inactive (landed, idle 3+ days, backlog-only); --all lists them\n", len(view.Inactive))
+		for _, unit := range view.Dormant {
+			fmt.Fprintf(&b, "dormant   %-7s %d/%d  last touched %s  %s\n", unit.ID, unit.Done, unit.Total, nowAgo(unit.LastTouched, now), nowShort(unit.Title, 48))
+		}
+	} else {
+		if len(view.Inactive) > 0 {
+			fmt.Fprintf(&b, "%d inactive (landed, idle 3+ days, backlog-only); --all lists them\n", len(view.Inactive))
+		}
+		if len(view.Dormant) > 0 || view.DormantTasks > 0 {
+			fmt.Fprintf(&b, "%d dormant units, %d dormant tasks (open, untouched %d+ days); --dormant lists them\n", len(view.Dormant), view.DormantTasks, view.DormantDays)
+		}
 	}
 	return b.String()
 }
 
 func renderNowUnitText(detail nowUnitDetail, now time.Time, all bool) string {
+	return renderNowUnitTextMode(detail, now, all, false)
+}
+
+func renderNowUnitTextMode(detail nowUnitDetail, now time.Time, all, dormant bool) string {
 	var b strings.Builder
 	review := ""
 	if detail.Review > 0 {
@@ -700,10 +832,17 @@ func renderNowUnitText(detail nowUnitDetail, now time.Time, all bool) string {
 		fmt.Fprintf(&b, "needs you: %s\n", needs)
 	}
 	b.WriteString("\n")
-	done := 0
+	done, hiddenDormant := 0, 0
 	for _, task := range detail.Tasks {
 		if !all && (task.State == "done" || task.State == "cancelled") {
 			done++
+			continue
+		}
+		if task.Dormant && !all && !dormant {
+			hiddenDormant++
+			continue
+		}
+		if dormant && !all && !task.Dormant {
 			continue
 		}
 		line := fmt.Sprintf("%-9s %-11s %s", task.State, task.ID, nowShort(task.Title, 62))
@@ -715,10 +854,22 @@ func renderNowUnitText(detail nowUnitDetail, now time.Time, all bool) string {
 		case len(task.Gates) > 0:
 			line += "  gate " + strings.Join(task.Gates, ", ")
 		}
+		if task.Dormant {
+			line += "  [dormant, touched " + nowAgo(task.UpdatedAt, now) + "]"
+		}
+		if task.ParkReason != "" {
+			line += "  parked: " + nowShort(task.ParkReason, 60)
+		}
 		fmt.Fprintln(&b, line)
+	}
+	if hiddenDormant > 0 {
+		fmt.Fprintf(&b, "%d dormant (open, untouched 14+ days by default), hidden (--dormant lists them)\n", hiddenDormant)
 	}
 	if done > 0 {
 		fmt.Fprintf(&b, "%d done or cancelled, hidden (--all lists them)\n", done)
+	}
+	if detail.Archived > 0 {
+		fmt.Fprintf(&b, "%d archived (tusker list --archived --epic %s)\n", detail.Archived, detail.ID)
 	}
 	return b.String()
 }

@@ -53,5 +53,8 @@ manual proof with `tusker edit <ID> --verify`; never edit a Result cell or
 status by hand.
 
 `tusker stop <TASK-ID> --by <agent> [--failed]` releases a task you will not
-finish; `--failed` sends it to rework. `tusker review <TASK-ID> --verdict
+finish; `--failed` sends it to rework. `tusker stop <IDs> --cancel --reason
+<evidence>` cancels work delivered elsewhere or replaced (dependents detach);
+`tusker park <IDs> --reason <why>` shelves wanted work (`unpark` resumes).
+Shelving, archiving and `tusker tidy`: `OPERATE.md`. `tusker review <TASK-ID> --verdict
 changes_requested --summary <text>` sends finished work back with a reason.

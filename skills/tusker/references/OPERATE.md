@@ -22,6 +22,25 @@ failing check wins.
 | `DECISION_UNBUILT_UNOWNED` | Create a task whose `--spec-refs` names the decision, or set its `code_conformance` to `matches`/`not_applicable` after checking the code |
 | A gate is satisfied in fact but still open | Report it; only its owner closes it |
 | `daemon`, `--background` or a `W-` start refuses | Background runs are disabled; do the work in this session |
+| A task is missing from `list`, `now` or a wave | Dormant (open, untouched 14+ days): `--dormant` lists them; any write wakes one. Archived (closed 30+ days, under `.tusker/archive/`): `tusker list --archived`; `tusker show <ID>` still reads it |
+| `edit` refused on a branch | The repo is in team mode: switch to the control branch, or pass `--local` |
+
+## Shelving and tidying
+
+Told to tidy a repo, run `tusker tidy` and follow the brief it prints. Decide
+each open task from `tusker list --stale --json` (idle days, open dependents,
+commits naming the ID):
+
+- Delivered: `tusker stop <IDs> --cancel --reason "Delivered: <sha>"`.
+- Replaced or obsolete: `--reason "Superseded by <ID>: ..."` or `"Obsolete: ..."`.
+  Open dependents are detached and printed; `--dependents discard` cancels them.
+- Still wanted, not now: `tusker park <IDs> --reason "<why it waits>"`.
+- Unsure: leave it and list it in your report.
+
+`tusker archive` moves work closed 30+ days ago to
+`.tusker/archive/<YYYY-MM>/`; IDs are never reused. `stop`, `park` and
+`archive` print every file they changed, waves and gates included; `--commit`
+commits exactly those.
 
 Never hand-edit status, Result cells, `owner` or `closed_*` fields to clear a
 refusal, and never edit the runtime database. For a suspected Tusker defect,

@@ -219,7 +219,7 @@ func workSessionStartCmd(args Args) error {
 }
 
 func workSessionV7Index(notes []Note) v7Index {
-	idx := v7Index{Tasks: map[string]Note{}, Gates: map[string]Note{}, Waves: map[string]Note{}, Escalations: map[string]Note{}, Evidence: map[string][]Note{}, Attempts: map[string][]Note{}, Decisions: map[string]Note{}, Epics: map[string]Note{}, Proposals: map[string]Note{}, Closeouts: map[string][]Note{}}
+	idx := v7Index{Tasks: map[string]Note{}, Gates: map[string]Note{}, Waves: map[string]Note{}, Escalations: map[string]Note{}, Evidence: map[string][]Note{}, Attempts: map[string][]Note{}, Decisions: map[string]Note{}, Epics: map[string]Note{}, Proposals: map[string]Note{}, Closeouts: map[string][]Note{}, archive: newV7ArchiveLookup(vaultRootOfNotes(notes))}
 	for _, note := range notes {
 		id := stringField(note.Data, "id")
 		switch effectiveV7Kind(note.Data) {

@@ -534,6 +534,8 @@ func (s *serveServer) handleAPI(w http.ResponseWriter, r *http.Request) {
 		s.handleWorkMeasurement(w, r, strings.TrimPrefix(path, "/api/work-measurement/"))
 	case path == "/api/tasks":
 		s.handleTasks(w, r)
+	case path == "/api/archived":
+		s.handleArchived(w, r)
 	case path == "/api/messages":
 		s.handleAgentMessages(w, r)
 	case strings.HasPrefix(path, "/api/messages/"):
@@ -728,7 +730,7 @@ func serveWaveReadyForReview(snap serveSnapshot, wave Note) bool {
 }
 
 func serveSnapshotV7Index(snap serveSnapshot) v7Index {
-	idx := v7Index{Tasks: map[string]Note{}, Gates: map[string]Note{}, Waves: map[string]Note{}, Evidence: map[string][]Note{}, Attempts: map[string][]Note{}}
+	idx := v7Index{Tasks: map[string]Note{}, Gates: map[string]Note{}, Waves: map[string]Note{}, Evidence: map[string][]Note{}, Attempts: map[string][]Note{}, archive: newV7ArchiveLookup(snap.project.VaultRoot)}
 	for _, task := range snap.tasks {
 		idx.Tasks[stringField(task.Data, "id")] = task
 	}
@@ -2153,6 +2155,7 @@ func serveWaveList(snap serveSnapshot, contexts ...*waveMaterialReadContext) []s
 	out := make([]serveWaveListItem, 0, len(snap.waves))
 	idx := serveSnapshotIndex(snap)
 	runs := serveRunsByTask(snap.runs)
+	cfg, now := loadLifecycleConfig(snap.project.VaultRoot), time.Now().UTC()
 	for _, wave := range snap.waves {
 		members := normalizeList(wave.Data["members"])
 		count, done, review, inReview, cancelled := 0, 0, 0, 0, 0
@@ -2190,6 +2193,9 @@ func serveWaveList(snap serveSnapshot, contexts ...*waveMaterialReadContext) []s
 			MemberCount:   count, DoneCount: done, ReviewCount: inReview, CancelledCount: cancelled, LiveRun: live, ReviewWait: count > 0 && review == count && done < count,
 			State: aggregateWaveState(serveWaveMemberStates(snap, wave)),
 		})
+		touched, ok := waveLastTouched(wave, idx.Tasks)
+		out[len(out)-1].LastTouched = formatTouched(touched, ok)
+		out[len(out)-1].Dormant = !live && waveDormant(wave, idx.Tasks, now, cfg)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
 	return out
@@ -2350,7 +2356,7 @@ func serveSnapshotIndex(snap serveSnapshot) v7Index {
 	for _, item := range snap.waves {
 		idx.Waves[stringField(item.Data, "id")] = item
 	}
-	return idx
+	return withV7Archive(idx, snap.project.VaultRoot)
 }
 
 func serveRunsByTask(runs []RunStatus) map[string]RunStatus {
@@ -2625,7 +2631,11 @@ func serveTaskCapsuleFor(snap serveSnapshot, task Note) serveTaskCapsule {
 	waveID := stringField(task.Data, "wave")
 	explanation := snap.queue[id]
 	openGates := serveOpenHumanGatesForTask(snap, id)
+	touched, touchedOK := taskLastTouched(task.Data)
 	return serveTaskCapsule{
+		Lifecycle:       taskLifecycle(task.Data, time.Now().UTC(), loadLifecycleConfig(snap.project.VaultRoot)),
+		LastTouched:     formatTouched(touched, touchedOK),
+		ParkReason:      stringField(task.Data, "park_reason"),
 		ID:              id,
 		Title:           stringField(task.Data, "title"),
 		WaveID:          waveID,
@@ -3115,6 +3125,7 @@ Endpoints:
   POST /api/waves/<wave-id>/land
   GET /api/tasks?project=<id>
   GET /api/tasks/<task-id>
+  GET /api/archived?project=<id>
   POST /api/tasks/<task-id>/(route|status|discard|close|land)
   GET /api/gates[?task=<id>]
   POST /api/gates/<gate-id>/(satisfy|waive|obsolete)
@@ -3126,4 +3137,28 @@ Endpoints:
   GET /api/attempts[?task=<id>]
   GET /api/docs?project=<id>
   GET /api/docs/<repo-path>`)
+}
+
+// handleArchived lists the project's archived tasks and waves (read-only
+// history moved to .tusker/archive by `tusker archive`).
+func (s *serveServer) handleArchived(w http.ResponseWriter, r *http.Request) {
+	snap, err := s.loadSnapshotForRequest(r)
+	if err != nil {
+		serveJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+		return
+	}
+	items := []map[string]any{}
+	if notes, err := listArchivedNotes(snap.project.VaultRoot); err == nil {
+		for _, note := range notes {
+			id := stringField(note.Data, "id")
+			closed, ok := taskClosedAt(note.Data)
+			items = append(items, map[string]any{
+				"id": id, "kind": effectiveV7Kind(note.Data), "title": stringField(note.Data, "title"),
+				"status": stringField(note.Data, "status"), "epicId": firstNonEmpty(wikiTarget(note.Data["epic"]), v7EpicFromTaskID(id)),
+				"waveId": stringField(note.Data, "wave"), "closedAt": formatTouched(closed, ok), "path": note.RelativePath,
+			})
+		}
+	}
+	sort.Slice(items, func(i, j int) bool { return toString(items[i]["id"]) < toString(items[j]["id"]) })
+	serveJSON(w, http.StatusOK, map[string]any{"count": len(items), "items": items})
 }

@@ -524,6 +524,10 @@ var userGlobalConfigAllowlist = map[string]struct{}{
 	"verify.timeout":                                     {},
 	"verify.jobs":                                        {},
 	"verify.on_done":                                     {},
+	"tidy.command":                                       {},
+	"lifecycle.dormant_days":                             {},
+	"lifecycle.archive_days":                             {},
+	"lifecycle.still_wanted_days":                        {},
 }
 
 func configLayerAppliedRaw(layerName string, raw map[string]any) map[string]any {

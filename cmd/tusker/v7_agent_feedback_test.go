@@ -121,7 +121,7 @@ func TestV7SkillAuditAgentGuidanceClassifiesAndWritesDraft(t *testing.T) {
 	if err := ensureDir(vault); err != nil {
 		t.Fatal(err)
 	}
-	managed := renderTuskerPointerBlock("tusker/README.md")
+	managed := renderTuskerPointerBlock("tusker/README.md", false)
 	if err := writeText(filepath.Join(repo, "AGENTS.md"), managed+"\n\nRun `rtk go test ./cmd/tusker` before handoff.\n"); err != nil {
 		t.Fatal(err)
 	}

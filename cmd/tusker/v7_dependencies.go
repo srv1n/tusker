@@ -43,7 +43,7 @@ func v7TaskDependencyEdges(task Note, idx v7Index) []v7DependencyEdge {
 			continue
 		}
 		if edge.Hardness == "" {
-			if dep, ok := idx.Tasks[edge.ID]; ok {
+			if dep, ok := idx.dependencyTask(edge.ID); ok {
 				edge.Hardness = v7DefaultDependencyHardness(dep)
 			} else {
 				edge.Hardness = v7DependencyHardnessHard
@@ -83,7 +83,7 @@ func v7BlockingDependencyForReadiness(task Note, idx v7Index) (v7DependencyEdge,
 		return edge, true
 	}
 	for _, edge := range v7TaskDependencyEdges(task, idx) {
-		dep, exists := idx.Tasks[edge.ID]
+		dep, exists := idx.dependencyTask(edge.ID)
 		if !v7DependencySatisfiedForReadiness(edge, dep, exists) {
 			return edge, true
 		}
@@ -93,7 +93,7 @@ func v7BlockingDependencyForReadiness(task Note, idx v7Index) (v7DependencyEdge,
 
 func v7UnclosedDependency(task Note, idx v7Index) (v7DependencyEdge, bool) {
 	for _, edge := range v7TaskDependencyEdges(task, idx) {
-		dep, exists := idx.Tasks[edge.ID]
+		dep, exists := idx.dependencyTask(edge.ID)
 		if !exists || strings.ToLower(strings.TrimSpace(stringField(dep.Data, "status"))) != "done" {
 			return edge, true
 		}

@@ -292,16 +292,12 @@ func TestServeDiscardPreflightAndDetachFlow(t *testing.T) {
 	assertEqual(t, true, preview.Discard.RequiresResolution, "serve discard dependency resolution")
 	assertEqual(t, "APP-T-0006", preview.Discard.DirectDependents[0].ID, "serve discard dependent")
 
-	var refused serveActionResult
-	servePost(t, server, "/api/tasks/APP-T-0005/discard?project=app", `{"reason":"No longer planned."}`, &refused)
-	if !refused.Refused {
-		t.Fatalf("expected unresolved discard refusal, got %#v", refused)
-	}
-
+	// No dependents choice: open dependents are detached (the default), and
+	// the output names them.
 	var discarded serveActionResult
-	servePost(t, server, "/api/tasks/APP-T-0005/discard?project=app", `{"reason":"No longer planned.","dependents":"detach"}`, &discarded)
-	if !discarded.OK || discarded.Refused {
-		t.Fatalf("expected discard success, got %#v", discarded)
+	servePost(t, server, "/api/tasks/APP-T-0005/discard?project=app", `{"reason":"No longer planned."}`, &discarded)
+	if !discarded.OK || discarded.Refused || !strings.Contains(discarded.Output, "detached APP-T-0006") {
+		t.Fatalf("expected discard success naming the detached dependent, got %#v", discarded)
 	}
 	data, _, err := parseFrontmatterMustRead(filepath.Join(server.vaultPath, "work", "tasks", "APP-T-0005.md"))
 	if err != nil {

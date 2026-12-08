@@ -57,13 +57,11 @@ func discardV7Cmd(args Args) error {
 	if mode != "" && mode != "detach" && mode != "discard" {
 		return tuskerError(errorInvalidArg, "--dependents must be detach or discard")
 	}
+	// Open dependents are detached by default (their edge to this task is
+	// dropped and they say so); cancelling them too takes an explicit
+	// --dependents discard.
 	if impact.RequiresResolution && mode == "" {
-		return tuskerError(
-			errorInvalidTransition,
-			id+": discard requires an explicit downstream dependency resolution",
-			withHint("run `tusker stop "+id+" --cancel --dry-run`, then choose --dependents detach or --dependents discard"),
-			withContext(map[string]any{"impact": impact}),
-		)
+		mode = "detach"
 	}
 	actor := fallback(fallback(args.String("actor"), args.String("by")), "agent:"+defaultActorName())
 
@@ -91,11 +89,23 @@ func discardV7Cmd(args Args) error {
 		emitJSON(map[string]any{"ok": true, "discarded": id, "dependents": mode, "impact": impact})
 		return nil
 	}
-	fmt.Printf("Discarded %s; history preserved", id)
-	if mode != "" {
-		fmt.Printf("; downstream resolution=%s", mode)
+	if args.Bool("quiet") {
+		return nil
 	}
-	fmt.Println(".")
+	fmt.Printf("Cancelled %s; history preserved.\n", id)
+	switch mode {
+	case "detach":
+		for _, dependent := range impact.DirectDependents {
+			fmt.Printf("  detached %s [%s] from %s: %s\n", dependent.ID, dependent.Status, id, dependent.Title)
+		}
+	case "discard":
+		for _, dependent := range impact.CascadeDependents {
+			fmt.Printf("  cancelled downstream %s [%s]: %s\n", dependent.ID, dependent.Status, dependent.Title)
+		}
+	}
+	for _, gate := range impact.OpenGates {
+		fmt.Printf("  gate %s marked obsolete\n", gate)
+	}
 	return nil
 }
 

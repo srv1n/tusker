@@ -164,7 +164,7 @@ func auditV7AgentGuidance(repoRoot, vaultPath string) (v7AgentGuidanceAudit, err
 }
 
 func auditV7TuskerBootstrapWarnings(repoRoot, vaultPath string) []Issue {
-	current := renderTuskerPointerBlock(repoTuskerReadmeLink(repoRoot, vaultPath))
+	current := renderTuskerPointerBlock(repoTuskerReadmeLink(repoRoot, vaultPath), repoHasDocsTree(repoRoot))
 	hasCurrent := false
 	hasManaged := false
 	for _, filename := range []string{"AGENTS.md", "CLAUDE.md"} {

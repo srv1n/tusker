@@ -12,7 +12,7 @@ func TestCompanionSkillsInstallBesideTuskerAndKeepLinks(t *testing.T) {
 	if err := installSkillPayloadWithMode(tusker, skillInstallModeCopy); err != nil {
 		t.Fatal(err)
 	}
-	installed, err := installCompanionSkills(tusker, skillInstallModeCopy, "")
+	installed, err := installCompanionSkills(tusker, skillInstallModeCopy, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,7 +42,7 @@ func TestCompanionSkillsInstallBesideTuskerAndKeepLinks(t *testing.T) {
 	if err := os.Symlink(linkTarget, link); err != nil {
 		t.Fatal(err)
 	}
-	installed, err = installCompanionSkills(filepath.Join(agents, currentSkillInstallDir), skillInstallModeCopy, "")
+	installed, err = installCompanionSkills(filepath.Join(agents, currentSkillInstallDir), skillInstallModeCopy, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}

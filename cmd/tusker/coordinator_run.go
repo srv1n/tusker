@@ -147,7 +147,7 @@ func coordinatorDAG(b *coordinatorBatch, idx v7Index) error {
 				if e := visit(dep); e != nil {
 					return e
 				}
-			} else if _, ok := idx.Tasks[dep]; !ok {
+			} else if _, ok := idx.dependencyTask(dep); !ok {
 				return fmt.Errorf("missing dependency %s", dep)
 			}
 		}

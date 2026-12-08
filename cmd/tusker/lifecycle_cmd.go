@@ -124,22 +124,47 @@ func stopCmd(args Args) error {
 	if args.Bool("all") {
 		return stopAllCmd(args)
 	}
-	id := strings.ToUpper(strings.TrimSpace(firstNonEmpty(args.String("id"), args.String("_pos0"))))
-	if id == "" {
-		return tuskerError(errorMissingArg, "Usage: tusker stop <TASK-ID|W-ID> --by <actor> [--failed|--cancel]")
+	ids := positionalIDs(args)
+	if len(ids) == 0 {
+		return tuskerError(errorMissingArg, "Usage: tusker stop <TASK-ID|W-ID>... --by <actor> [--failed|--cancel --reason <text>]")
 	}
-	args["id"] = id
-	switch {
-	case strings.HasPrefix(id, "W-"):
+	if len(ids) == 1 && strings.HasPrefix(ids[0], "W-") {
+		args["id"] = ids[0]
 		return waveV7PauseCmd(args)
-	case args.Bool("cancel"):
-		return discardV7Cmd(args)
 	}
-	vault, actor, err := lifecycleVaultActor(args)
-	if err != nil {
-		return err
+	if args.Bool("cancel") && (args.Bool("dry-run") || args.Bool("dry_run")) {
+		for _, id := range ids {
+			one := copyArgsForInternalMutation(args)
+			one["id"] = id
+			if err := discardV7Cmd(one); err != nil {
+				return err
+			}
+		}
+		return nil
 	}
-	return thinStop(vault, id, actor, args.Bool("failed"))
+	if args.Bool("cancel") && strings.TrimSpace(args.String("reason")) == "" {
+		return tuskerError(errorMissingArg, "stop --cancel requires --reason", withHint("record why the work is abandoned: delivered elsewhere (name the commit), superseded (name the replacement) or obsolete"))
+	}
+	if !args.Bool("cancel") && strings.TrimSpace(firstNonEmpty(args.String("by"), args.String("actor"))) == "" {
+		return tuskerError(errorMissingArg, "stop requires --by <actor>")
+	}
+	return batchTaskCmd(args, "stop", func(vault, id, actor string) (string, error) {
+		if !args.Bool("cancel") {
+			return "", thinStop(vault, id, actor, args.Bool("failed"))
+		}
+		one := copyArgsForInternalMutation(args)
+		for key := range one {
+			if strings.HasPrefix(key, "_pos") {
+				delete(one, key)
+			}
+		}
+		one["id"], one["vault"], one["by"] = id, vault, actor
+		delete(one, "json")
+		if args.Bool("json") {
+			one["quiet"] = "true"
+		}
+		return "", discardV7Cmd(one)
+	})
 }
 
 func lifecycleVaultActor(args Args) (string, string, error) {

@@ -2913,7 +2913,7 @@ func TestV7StagedBranchPolicyRejectsProtectedStateMutation(t *testing.T) {
 	runGit(t, "init", "-b", "main")
 	runGit(t, "config", "user.email", "test@example.com")
 	runGit(t, "config", "user.name", "Tusker Test")
-	if err := writeText(managedTuskerConfigPath(vault), "branches:\n  control:\n    - main\n"); err != nil {
+	if err := writeText(managedTuskerConfigPath(vault), "branches:\n  control:\n    - main\nruntime:\n  mutation_mode: team\n"); err != nil {
 		t.Fatal(err)
 	}
 	if err := bootstrap(Args{"vault": vault, "quiet": "true"}); err != nil {
@@ -2990,7 +2990,7 @@ func TestV7BranchPolicyRejectsTaskAndGateDeletion(t *testing.T) {
 	runGit(t, "init", "-b", "main")
 	runGit(t, "config", "user.email", "test@example.com")
 	runGit(t, "config", "user.name", "Tusker Test")
-	if err := writeText(managedTuskerConfigPath(vault), "branches:\n  control:\n    - main\n"); err != nil {
+	if err := writeText(managedTuskerConfigPath(vault), "branches:\n  control:\n    - main\nruntime:\n  mutation_mode: team\n"); err != nil {
 		t.Fatal(err)
 	}
 	if err := bootstrap(Args{"vault": vault, "quiet": "true"}); err != nil {
@@ -3192,7 +3192,7 @@ func TestV7ControlMutationAllowsExplicitSingleUserLocalMode(t *testing.T) {
 	runGit(t, "init", "-b", "main")
 	runGit(t, "config", "user.email", "test@example.com")
 	runGit(t, "config", "user.name", "Tusker Test")
-	if err := writeText(managedTuskerConfigPath(vault), "branches:\n  control:\n    - main\n"); err != nil {
+	if err := writeText(managedTuskerConfigPath(vault), "branches:\n  control:\n    - main\nruntime:\n  mutation_mode: team\n"); err != nil {
 		t.Fatal(err)
 	}
 	if err := bootstrap(Args{"vault": vault, "quiet": "true"}); err != nil {
@@ -3210,10 +3210,10 @@ func TestV7ControlMutationAllowsExplicitSingleUserLocalMode(t *testing.T) {
 
 	err = statusV7Cmd(Args{"vault": vault, "quiet": "true", "id": "APP-T-0001", "status": "review"})
 	if err == nil {
-		t.Fatal("expected feature-branch status mutation to fail without explicit local mutation mode")
+		t.Fatal("expected feature-branch status mutation to fail in team mutation mode")
 	}
-	if !strings.Contains(err.Error(), "protected Tusker state cannot be mutated") {
-		t.Fatalf("expected protected mutation error, got %v", err)
+	if !strings.Contains(err.Error(), "protected Tusker state cannot be mutated") || !strings.Contains(errorToIssue(err).Hint, "--local") {
+		t.Fatalf("expected protected mutation error naming the ways forward, got %v (hint %q)", err, errorToIssue(err).Hint)
 	}
 
 	if err := writeText(managedTuskerConfigPath(vault), strings.Join([]string{
@@ -3298,7 +3298,7 @@ func TestV7BranchPolicyRejectsDetachedAndNonGitState(t *testing.T) {
 	runGit(t, "init", "-b", "main")
 	runGit(t, "config", "user.email", "test@example.com")
 	runGit(t, "config", "user.name", "Tusker Test")
-	if err := writeText(managedTuskerConfigPath(vault), "branches:\n  control:\n    - main\n"); err != nil {
+	if err := writeText(managedTuskerConfigPath(vault), "branches:\n  control:\n    - main\nruntime:\n  mutation_mode: team\n"); err != nil {
 		t.Fatal(err)
 	}
 	if err := bootstrap(Args{"vault": vault, "quiet": "true"}); err != nil {

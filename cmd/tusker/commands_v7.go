@@ -64,6 +64,9 @@ type v7Index struct {
 	Epics       map[string]Note
 	Proposals   map[string]Note
 	Closeouts   map[string][]Note
+	// archive finds records `tusker archive` moved out of the vault scan; see
+	// archive_cmd.go. Nil when the index has no vault.
+	archive *v7ArchiveLookup
 }
 
 type v7LeaseRecord struct {
@@ -2204,6 +2207,7 @@ func v7IndexFromNotes(notes []Note) v7Index {
 		Epics:       map[string]Note{},
 		Proposals:   map[string]Note{},
 		Closeouts:   map[string][]Note{},
+		archive:     newV7ArchiveLookup(vaultRootOfNotes(notes)),
 	}
 	for _, note := range notes {
 		kind := effectiveV7Kind(note.Data)
@@ -2336,6 +2340,17 @@ func v7ProjectedTaskState(vaultPath string, task Note, idx v7Index) map[string]a
 		projected["next_source"] = "status"
 		projected["next_ref"] = ""
 		projected["next_action"] = ""
+		return finalizeV7ProjectedTaskState(projected, task)
+	}
+	if status == "idea" {
+		// Parked: nobody picks it up, so its dependencies and gates are not a
+		// wait. Unparking recomputes the real readiness.
+		id := stringField(task.Data, "id")
+		projected["readiness"] = "parked"
+		projected["next_owner"] = "none"
+		projected["next_source"] = "status"
+		projected["next_ref"] = ""
+		projected["next_action"] = "Parked: `tusker unpark " + id + "` (or `tusker edit " + id + " --status ready`) to resume."
 		return finalizeV7ProjectedTaskState(projected, task)
 	}
 	if _, ok := v7LatestValidTerminalCloseout(vaultPath, task, idx); ok {
@@ -3150,7 +3165,15 @@ func nextV7Sequence(vaultPath, epic, kind string) int {
 		pattern = v7ProposalIDPattern
 		source = idx.Proposals
 	}
+	ids := make([]string, 0, len(source))
 	for id := range source {
+		ids = append(ids, id)
+	}
+	if kind == "task" {
+		// Archived tasks keep their IDs: a new task never reuses one.
+		ids = append(ids, idx.archive.IDs()...)
+	}
+	for _, id := range ids {
 		match := pattern.FindStringSubmatch(id)
 		if match != nil && match[1] == epic {
 			maxSeq = maxInt(maxSeq, atoiSafe(match[2]))
@@ -3163,7 +3186,7 @@ func nextSafeV7TaskID(vaultPath, epic string) string {
 	seq := nextV7Sequence(vaultPath, epic, "task")
 	for {
 		id := fmt.Sprintf("%s-T-%s", epic, padNumber(seq))
-		if len(v7TaskIDCollisionPaths(vaultPath, id)) == 0 {
+		if len(v7TaskIDCollisionPaths(vaultPath, id)) == 0 && !newV7ArchiveLookup(vaultPath).Has(id) {
 			return id
 		}
 		seq++
@@ -4105,12 +4128,28 @@ func ensureV7ControlMutation(vaultPath string, args Args) error {
 	if v7ReviewerControlMutationAllowed(vaultPath, args, branch) {
 		return nil
 	}
+	controls := configuredV7ControlBranches(vaultPath)
+	_, configPath, _ := readV7TuskerConfig(vaultPath)
 	return tuskerError(
 		errorInvalidTransition,
-		"protected Tusker state cannot be mutated from branch "+branch,
-		withHint(v7ProtectedImplementationFlowHint(args)),
-		withContext(map[string]any{"branch": branch}),
+		"protected Tusker state cannot be mutated from branch "+branch+": this repo is in team mode (runtime.mutation_mode: "+v7MutationModeLabel(vaultPath)+"), which writes tasks only on "+strings.Join(controls, ", "),
+		withHint("switch to "+firstOr(controls, "main")+" and rerun (`git switch "+firstOr(controls, "main")+"`); or pass --local to write on this branch anyway; or set runtime.mutation_mode: single_user_local in "+repoRelative(v7RepoRoot(vaultPath), fallback(configPath, managedTuskerConfigPath(vaultPath)))+" to allow edits on any branch. "+v7ProtectedImplementationFlowHint(args)),
+		withContext(map[string]any{"branch": branch, "control_branches": controls}),
 	)
+}
+
+// v7MutationModeLabel names the configured mutation mode for messages.
+func v7MutationModeLabel(vaultPath string) string {
+	cfg, _, err := readV7TuskerConfig(vaultPath)
+	if err != nil {
+		return "team"
+	}
+	for _, mode := range []string{cfg.MutationMode, cfg.Branches.MutationMode, cfg.Runtime.MutationMode} {
+		if mode = normalizeV7MutationMode(mode); mode != "" {
+			return mode
+		}
+	}
+	return "team"
 }
 
 func v7ReviewerControlMutationAllowed(vaultPath string, args Args, branch string) bool {
@@ -4153,18 +4192,25 @@ func v7ProtectedImplementationFlowHint(args Args) string {
 	return "durable state changes on this branch go through `tusker done " + taskID + "` (auto-proposes on implementation branches)."
 }
 
+// v7SingleUserLocalMutationMode: task state may be written on any branch.
+// That is the default, the same mode `tusker init` writes; only an explicit
+// other mode (team) restricts writes to the control branches.
 func v7SingleUserLocalMutationMode(vaultPath string) bool {
 	cfg, _, err := readV7TuskerConfig(vaultPath)
 	if err != nil {
 		return false
 	}
+	explicit := false
 	for _, mode := range []string{cfg.MutationMode, cfg.Branches.MutationMode, cfg.Runtime.MutationMode} {
 		switch normalizeV7MutationMode(mode) {
 		case "single_user_local", "local":
 			return true
+		case "":
+		default:
+			explicit = true
 		}
 	}
-	return false
+	return !explicit
 }
 
 func tuskerTier(vaultPath string) int {

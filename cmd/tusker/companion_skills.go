@@ -29,10 +29,19 @@ type companionInstall struct {
 // installCompanionSkills installs every companion skill beside the tusker
 // skill at tuskerDestination, in the same mode. A destination that already is
 // a live symlink to a skill folder (a developer linking a checkout) is kept.
-func installCompanionSkills(tuskerDestination, mode, sourceArg string) ([]companionInstall, error) {
+//
+// In a repo that commits its skills as copies, a companion the repo does not
+// already track is left out: installing it would add untracked files the
+// repo never chose.
+func installCompanionSkills(tuskerDestination, mode, sourceArg, repoRoot string) ([]companionInstall, error) {
 	var installed []companionInstall
+	trackedCopies := repoRoot != "" && isRepoLocalSkillDestination(tuskerDestination, repoRoot) && repoTracksSkillCopy(repoRoot, tuskerDestination)
 	for _, skill := range companionSkills {
 		destination := filepath.Join(filepath.Dir(tuskerDestination), skill.name)
+		if trackedCopies && !repoTracksSkillCopy(repoRoot, destination) {
+			installed = append(installed, companionInstall{Path: destination, Mode: "skipped"})
+			continue
+		}
 		if target, ok := liveSkillLink(destination); ok {
 			installed = append(installed, companionInstall{Path: destination, Mode: "kept", LinkTo: target})
 			continue

@@ -545,7 +545,7 @@ func architectHardDependencyBlocker(id string, idx v7Index, runs map[string]RunS
 		if edge.Hardness != v7DependencyHardnessHard {
 			continue
 		}
-		dep, exists := idx.Tasks[edge.ID]
+		dep, exists := idx.dependencyTask(edge.ID)
 		if exists && v7DependencySatisfiedForReadiness(edge, dep, true) {
 			continue
 		}

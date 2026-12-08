@@ -351,6 +351,9 @@ func TestUpdateCommandRefreshesRepoSkills(t *testing.T) {
 		t.Fatal(err)
 	}
 	repo := t.TempDir()
+	if err := ensureDir(filepath.Join(repo, "docs", "system")); err != nil {
+		t.Fatal(err)
+	}
 	destinations := []string{
 		filepath.Join(repo, ".agents", "skills", "tusker"),
 		filepath.Join(repo, ".claude", "skills", "tusker"),
@@ -421,6 +424,9 @@ func TestInstallCommandInstallsRepoSkillsWithoutBinary(t *testing.T) {
 		t.Fatal(err)
 	}
 	repo := t.TempDir()
+	if err := ensureDir(filepath.Join(repo, "docs", "system")); err != nil {
+		t.Fatal(err)
+	}
 	if err := updateCmd(Args{"repo": repo, "no-bin": "true", "quiet": "true"}); err != nil {
 		t.Fatal(err)
 	}
@@ -711,6 +717,9 @@ func TestRepoOnlyUpdateReplacesTheOldPointerBlockAndKeepsClaudeImport(t *testing
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
 	repo := t.TempDir()
+	if err := ensureDir(filepath.Join(repo, "docs", "system")); err != nil {
+		t.Fatal(err)
+	}
 	old := strings.Join([]string{
 		tuskerPointerBegin,
 		"## Tusker",

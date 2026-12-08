@@ -156,6 +156,10 @@ func ticketTaskLines(note Note, vaultPath string, idx v7Index, sections []ticket
 	if owned := normalizeList(note.Data["owned_paths"]); len(owned) > 0 {
 		out = append(out, "Owned: "+strings.Join(owned, ", "))
 	}
+	if reason := stringField(note.Data, "park_reason"); reason != "" {
+		by := strings.TrimSpace(stringField(note.Data, "parked_by") + " " + shortDate(stringField(note.Data, "parked_at")))
+		out = append(out, "Parked: "+reason+" ("+fallback(by, "unknown")+"; `tusker unpark "+stringField(note.Data, "id")+"` resumes it)")
+	}
 	if owner := stringField(note.Data, "owner"); owner != "" {
 		out = append(out, "Owner: "+owner)
 	}
@@ -165,6 +169,8 @@ func ticketTaskLines(note Note, vaultPath string, idx v7Index, sections []ticket
 		state := "missing"
 		if dep, ok := idx.Tasks[edge.ID]; ok {
 			state = stringField(dep.Data, "status")
+		} else if dep, ok := idx.archivedTask(edge.ID); ok {
+			state = stringField(dep.Data, "status") + ", archived"
 		}
 		deps = append(deps, fmt.Sprintf("%s %s (%s)", edge.ID, fallback(edge.Hardness, v7DependencyHardnessHard), state))
 	}

@@ -240,7 +240,7 @@ func planInstructionBlocks(mode manageInstructions, repoRoot string) ([]managedB
 		if err != nil {
 			return nil, err
 		}
-		block := renderTuskerPointerBlock(repoTuskerReadmeLink(repoRoot, vaultPath))
+		block := renderTuskerPointerBlock(repoTuskerReadmeLink(repoRoot, vaultPath), repoHasDocsTree(repoRoot))
 		for _, name := range []string{"AGENTS.md", "CLAUDE.md"} {
 			path := filepath.Join(repoRoot, name)
 			if raw, err := os.ReadFile(path); err != nil || !strings.Contains(string(raw), tuskerPointerBegin) {

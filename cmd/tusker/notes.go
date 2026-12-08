@@ -19,6 +19,9 @@ import (
 type noteLoadOptions struct {
 	FrontmatterOnly bool
 	OperationalOnly bool
+	// ArchiveOnly scans only archive/ (tasks and waves moved there by
+	// `tusker archive`). Every other scope skips archive/.
+	ArchiveOnly bool
 }
 
 // noteFileVersion is a stat-only cache key. Inode and ctime catch a rewrite
@@ -320,6 +323,13 @@ func (cache *vaultNoteCache) list(vaultPath string, opts noteLoadOptions) ([]Not
 }
 
 func walkNoteFilesForOptions(vaultPath string, opts noteLoadOptions) ([]string, error) {
+	if opts.ArchiveOnly {
+		archiveRoot := filepath.Join(vaultPath, archiveDirName)
+		if !dirExists(archiveRoot) {
+			return []string{}, nil
+		}
+		return walkNoteFilesFromRoot(vaultPath, archiveRoot)
+	}
 	if !opts.OperationalOnly {
 		return walkNoteFiles(vaultPath)
 	}
@@ -331,6 +341,13 @@ func walkNoteFilesForOptions(vaultPath string, opts noteLoadOptions) ([]string, 
 }
 
 func notePathInLoadScope(vaultPath, path string, opts noteLoadOptions) bool {
+	inArchive := isWithinPath(path, filepath.Join(vaultPath, archiveDirName))
+	if opts.ArchiveOnly {
+		return inArchive
+	}
+	if inArchive {
+		return false
+	}
 	if !opts.OperationalOnly {
 		return true
 	}
@@ -401,7 +418,7 @@ func walkNoteFilesFromRoot(vaultPath, scanRoot string) ([]string, error) {
 		}
 		rel = filepath.ToSlash(rel)
 		if entry.IsDir() {
-			if rel == "_system" || strings.HasPrefix(rel, "_system/") || rel == "_config" || strings.HasPrefix(rel, "_config/") || rel == "Attachments" || strings.HasPrefix(rel, "Attachments/") || rel == "scratch" || strings.HasPrefix(rel, "scratch/") || rel == "verify" || strings.HasPrefix(rel, "verify/") || rel == ".tusker" || strings.HasPrefix(rel, ".tusker/") {
+			if rel == "_system" || strings.HasPrefix(rel, "_system/") || rel == "_config" || strings.HasPrefix(rel, "_config/") || rel == "Attachments" || strings.HasPrefix(rel, "Attachments/") || rel == "scratch" || strings.HasPrefix(rel, "scratch/") || rel == "verify" || strings.HasPrefix(rel, "verify/") || rel == "tidy" || strings.HasPrefix(rel, "tidy/") || rel == ".tusker" || strings.HasPrefix(rel, ".tusker/") || rel == archiveDirName {
 				return fs.SkipDir
 			}
 			return nil

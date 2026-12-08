@@ -220,7 +220,7 @@ func v7GateHardClosureFingerprint(gate map[string]any, idx v7Index) (string, []s
 				continue
 			}
 			hardTargets[edge.ID] = true
-			dep, exists := idx.Tasks[edge.ID]
+			dep, exists := idx.dependencyTask(edge.ID)
 			if !v7DependencySatisfiedForReadiness(edge, dep, exists) {
 				incomplete = append(incomplete, edge.ID)
 			}

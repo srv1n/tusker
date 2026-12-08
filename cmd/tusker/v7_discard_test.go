@@ -23,11 +23,8 @@ func TestV7DiscardDetachesDependentsObsoletesGatesAndPreservesHistory(t *testing
 	assertEqual(t, "APP-T-0002", impact.DirectDependents[0].ID, "direct dependent id")
 	assertEqual(t, []string{"APP-G-0001"}, impact.OpenGates, "open gate impact")
 
-	err = discardV7Cmd(Args{"vault": vault, "id": "APP-T-0001", "reason": "No longer desired."})
-	if err == nil || errorToIssue(err).Code != errorInvalidTransition {
-		t.Fatalf("expected unresolved dependent refusal, got %v", err)
-	}
-	if err := discardV7Cmd(Args{"vault": vault, "id": "APP-T-0001", "reason": "No longer desired.", "dependents": "detach", "quiet": "true"}); err != nil {
+	// Without --dependents a cancel detaches open dependents (the default).
+	if err := discardV7Cmd(Args{"vault": vault, "id": "APP-T-0001", "reason": "No longer desired.", "quiet": "true"}); err != nil {
 		t.Fatal(err)
 	}
 

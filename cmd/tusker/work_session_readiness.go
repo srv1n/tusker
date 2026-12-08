@@ -80,7 +80,7 @@ func workSessionAdmissionBlockersForLane(task Note, idx v7Index, notesByID, note
 	if edge, blocked := v7BlockingDependencyForReadiness(task, idx); blocked {
 		reason := "Dependency " + edge.ID + " is not satisfied."
 		remedy := "Complete dependency " + edge.ID + " before starting this work session."
-		if dependency, exists := idx.Tasks[edge.ID]; exists && strings.EqualFold(stringField(dependency.Data, "status"), "review") && edge.Hardness == v7DependencyHardnessHard {
+		if dependency, exists := idx.dependencyTask(edge.ID); exists && strings.EqualFold(stringField(dependency.Data, "status"), "review") && edge.Hardness == v7DependencyHardnessHard {
 			reason = "Dependency " + edge.ID + " is in review; it is a hard dependency, so it must be done first."
 			// --dependencies replaces the list, so the remedy restates all of it.
 			deps := []string{}

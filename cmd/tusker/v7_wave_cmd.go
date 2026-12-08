@@ -401,7 +401,11 @@ func nextV7WaveID(vaultPath string) string {
 
 func nextV7WaveIDFromIndex(idx v7Index) string {
 	maxSeq := 0
+	ids := idx.archive.IDs() // archived waves keep their IDs
 	for id := range idx.Waves {
+		ids = append(ids, id)
+	}
+	for _, id := range ids {
 		if match := v7WaveIDPattern.FindStringSubmatch(id); match != nil {
 			maxSeq = maxInt(maxSeq, atoiSafe(match[1]))
 		}

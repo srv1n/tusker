@@ -72,6 +72,11 @@ func showRun(args Args) (int, error) {
 		return 2, tuskerError(errorMissingArg, "show requires an id", withHint("use `tusker show <ID>`; see `tusker show --help`"))
 	}
 	upper := strings.ToUpper(id)
+	if v7WaveIDPattern.MatchString(upper) || v7TaskIDPattern.MatchString(upper) {
+		if vault, note, ok := archivedShowTarget(args, upper); ok {
+			return 0, showArchived(args, vault, note)
+		}
+	}
 	switch {
 	case v7WaveIDPattern.MatchString(upper):
 		return showWave(args, upper)
@@ -364,6 +369,15 @@ func listCmd(args Args) error {
 	kind := strings.TrimSpace(args.String("_pos0"))
 	if kind == "docs" || kind == "doc" {
 		return tuskerError(errorInvalidArg, "list docs is gone", withHint("browse with `tusker docs tree`, search with `tusker docs find <terms>`, lint and staleness with `tusker check --only docs [--stale]`, unbuilt decisions with `tusker docs status --unbuilt`"))
+	}
+	if args.Bool("archived") || args.Bool("stale") {
+		if kind == "tasks" || kind == "task" {
+			shiftPositional(args)
+		}
+		if args.Bool("archived") {
+			return listArchivedCmd(args)
+		}
+		return listStaleCmd(args)
 	}
 	handler, ok := listKinds[kind]
 	if !ok {

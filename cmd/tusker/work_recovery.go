@@ -506,7 +506,7 @@ var adoptCompletedBeforeWriteHook func()
 func adoptCompletedDependencyFingerprint(task Note, idx v7Index) string {
 	dependencies := make([]v7CloseDependencyAuthority, 0, len(v7TaskDependencyEdges(task, idx)))
 	for _, edge := range v7TaskDependencyEdges(task, idx) {
-		dependency := idx.Tasks[edge.ID]
+		dependency, _ := idx.dependencyTask(edge.ID)
 		dependencies = append(dependencies, v7CloseDependencyAuthority{ID: edge.ID, Hardness: edge.Hardness, Status: stringField(dependency.Data, "status"), StateRev: stringField(dependency.Data, "state_rev")})
 	}
 	raw, _ := json.Marshal(dependencies)
@@ -951,7 +951,8 @@ func adoptCompletedWork(vault string, store *RuntimeStore, projectID, taskID, ac
 // to adopt up to review; close still requires every dependency done.
 func adoptCompletedUnreadyDependency(task Note, idx v7Index) (v7DependencyEdge, bool) {
 	for _, edge := range v7TaskDependencyEdges(task, idx) {
-		if status := strings.ToLower(stringField(idx.Tasks[edge.ID].Data, "status")); status != "done" && status != "review" {
+		dependency, _ := idx.dependencyTask(edge.ID)
+		if status := strings.ToLower(stringField(dependency.Data, "status")); status != "done" && status != "review" {
 			return edge, true
 		}
 	}
