@@ -16,9 +16,12 @@ import { RouteFallback } from "@/components/RouteFallback";
 
 /*
   Code-based route tree. Route ids screens use with getRouteApi(...):
-    '/'                          Global Today
+    '/'                          Redirects to the active project's Now; Global Today with no project
+    '/today'                     Global Today
     '/settings'                  App settings
     '/p/$projectId/'             Project Today
+    '/p/$projectId/now'          Now: active epics and waves (default)
+    '/p/$projectId/now/$unitId'  Epic or wave page: dependency order and graph
     '/p/$projectId/epics'        Epic portfolio
     '/p/$projectId/waves'        Delivery waves
     '/p/$projectId/waves/$waveId' Wave detail
@@ -41,6 +44,17 @@ const rootRoute = createRootRoute({ component: RootLayout });
 const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
+  component: lazyRouteComponent(
+    () => import("@/features/product/TodayScreens"),
+    "GlobalToday",
+  ),
+});
+
+// The cross-project briefing. "/" lands on the active project's Now screen
+// (see ProjectStrip) and shows this only while no project is registered.
+const todayRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "today",
   component: lazyRouteComponent(
     () => import("@/features/product/TodayScreens"),
     "GlobalToday",
@@ -75,6 +89,18 @@ const overviewRoute = createRoute({
     () => import("@/features/product/TodayScreens"),
     "ProjectToday",
   ),
+});
+
+const nowRoute = createRoute({
+  getParentRoute: () => projectRoute,
+  path: "now",
+  component: lazyRouteComponent(() => import("@/features/now/NowScreens"), "Now"),
+});
+
+const nowUnitRoute = createRoute({
+  getParentRoute: () => projectRoute,
+  path: "now/$unitId",
+  component: lazyRouteComponent(() => import("@/features/now/NowScreens"), "NowUnitPage"),
 });
 
 const epicsRoute = createRoute({
@@ -219,10 +245,13 @@ const projectSettingsRoute = createRoute({
 
 const routeTree = rootRoute.addChildren([
   indexRoute,
+  todayRoute,
   appSettingsRoute,
   panelRoute,
   projectRoute.addChildren([
     overviewRoute,
+    nowRoute,
+    nowUnitRoute,
     epicsRoute,
     wavesRoute,
     waveDetailRoute,

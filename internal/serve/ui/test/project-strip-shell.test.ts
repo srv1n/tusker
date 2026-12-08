@@ -17,7 +17,7 @@ test("project rail is search, flat projects, three sections, status and settings
 
   expect(strip).toContain('expanded ? "w-[220px]" : "w-14"');
   expect(strip).toContain("openTaskSearch()");
-  for (const label of ['label: "Inbox"', 'label: "Work"', 'label: "Docs"']) expect(strip).toContain(label);
+  for (const label of ['label: "Now"', 'label: "Inbox"', 'label: "Work"', 'label: "Docs"']) expect(strip).toContain(label);
   expect(strip).toContain('aria-current={active ? "page" : undefined}');
   expect(strip).toContain('to="/p/$projectId/diagnostics"');
   expect(strip).toContain('aria-label="App settings"');
