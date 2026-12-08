@@ -616,7 +616,7 @@ func renderV7ProjectSkillBody(domains []Note) string {
 		"",
 		"## First Action",
 		"",
-		"Task agents must run `tusker show <TASK-ID> --packet agent`, then read only the routed domains from that packet unless the task contract names a narrower file.",
+		"Task agents read the whole ticket with `tusker show <TASK-ID>`, then only the files its spec refs and contract name.",
 		"",
 		"## Routing Algorithm",
 		"",

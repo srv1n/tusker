@@ -787,6 +787,11 @@ export function isInternalPath(path: string): boolean {
   return path.startsWith("/") && !path.startsWith("//") && !path.includes("://");
 }
 
+/** The default project screen: only the work that is moving. */
+export function projectNowPath(projectId: string): string {
+  return `/p/${encodeURIComponent(projectId)}/now`;
+}
+
 /** The project overview (Work) destination — always opens fresh, clearing detail state. */
 export function projectWorkPath(projectId: string): string {
   return `/p/${encodeURIComponent(projectId)}/waves`;
@@ -856,7 +861,7 @@ export function resolveNavigationTarget(
       if (first !== null) {
         return {
           projectId: first,
-          path: projectWorkPath(first),
+          path: projectNowPath(first),
           notice: "That project is no longer available.",
         };
       }
@@ -879,11 +884,11 @@ export function resolveNavigationTarget(
     if (savedProject === active) {
       return { projectId: active, path: saved };
     }
-    // Saved route points at a removed project: fall back to this project's Work.
+    // Saved route points at a removed project: fall back to this project's Now.
     return {
       projectId: active,
-      path: projectWorkPath(active),
-      notice: "The saved screen is gone; showing Work instead.",
+      path: projectNowPath(active),
+      notice: "The saved screen is gone; showing Now instead.",
     };
   }
   if (
@@ -893,11 +898,11 @@ export function resolveNavigationTarget(
   ) {
     return {
       projectId: active,
-      path: projectWorkPath(active),
+      path: projectNowPath(active),
       notice: "That project is no longer available.",
     };
   }
-  return { projectId: active, path: projectWorkPath(active) };
+  return { projectId: active, path: projectNowPath(active) };
 }
 
 export type WaveSectionKind = "loading" | "empty" | "error" | "ready";

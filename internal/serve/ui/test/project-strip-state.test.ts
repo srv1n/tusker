@@ -68,10 +68,10 @@ test("malformed storage and unsafe or cross-project routes fall back safely", ()
   expect(writeNavigationState(null, emptyNavigationState())).toBe(false);
 
   const state = recordProjectVisit(emptyNavigationState(), projects, "alpha", "/p/alpha/waves/W-1");
-  expect(resolveNavigationTarget({ ...state, lastPathByProject: { alpha: "/p/beta/tasks" } }, projects).path).toBe("/p/alpha/waves");
-  expect(resolveNavigationTarget({ ...state, lastPathByProject: { alpha: "https://example.com/p/alpha" } }, projects).path).toBe("/p/alpha/waves");
+  expect(resolveNavigationTarget({ ...state, lastPathByProject: { alpha: "/p/beta/tasks" } }, projects).path).toBe("/p/alpha/now");
+  expect(resolveNavigationTarget({ ...state, lastPathByProject: { alpha: "https://example.com/p/alpha" } }, projects).path).toBe("/p/alpha/now");
   expect(resolveNavigationTarget(state, projects, { deepLink: "/p/checkout-alpha/tasks", routeOwners: { "checkout-alpha": "alpha" } })).toEqual({ projectId: "alpha", path: "/p/checkout-alpha/tasks" });
   expect(resolveNavigationTarget(state, projects, { deepLink: "/p/checkout-beta/tasks", routeOwners: { "checkout-beta": "beta" } }).projectId).toBe("beta");
-  expect(resolveNavigationTarget(state, ["alpha"], { deepLink: "/p/removed/tasks" }).path).toBe("/p/alpha/waves");
-  expect(resolveNavigationTarget({ ...state, activeProjectId: "removed" }, ["beta"]).path).toBe("/p/beta/waves");
+  expect(resolveNavigationTarget(state, ["alpha"], { deepLink: "/p/removed/tasks" }).path).toBe("/p/alpha/now");
+  expect(resolveNavigationTarget({ ...state, activeProjectId: "removed" }, ["beta"]).path).toBe("/p/beta/now");
 });

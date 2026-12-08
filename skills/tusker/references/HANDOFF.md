@@ -27,7 +27,7 @@ product decisions go back to planning.
 3. **Add only meaningful metadata:** `dependencies`, `owned_paths`,
    `generated_outputs`, `spec_refs` (every ref must resolve). Omit priority,
    size and risk unless they carry information.
-4. **Read it back cold** with `tusker show <ID> --capsule`. A body that names no
+4. **Read it back cold** with `tusker show <ID>`. A body that names no
    verified seam, no exact check or no failure case is not ready.
 
 ## Example

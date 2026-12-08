@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // captureStderr returns what fn writes to os.Stderr.
@@ -255,5 +256,40 @@ func TestAuthorFixSpecRefAnyExistingFile(t *testing.T) {
 	}
 	if msg, _ := v7SpecRefError(vault, "docs/architecture/missing.md", nil); !strings.Contains(msg, "missing target") {
 		t.Fatalf("missing file should still fail: %q", msg)
+	}
+}
+
+// A verification edit on a task hand-edited before this command started must
+// apply, not loop on CAS_CONFLICT: the body changes, so body equality cannot
+// prove the load was current, but the file's age does.
+func TestVerifyEditAdoptsHandEditMadeBeforeTheCommand(t *testing.T) {
+	vault := v7DirectTestVault(t)
+	if _, err := enablerCreateTask(t, vault, Args{"title": "Hand edited", "quiet": "true"}, "# Hand edited\n\nOriginal body.\n"); err != nil {
+		t.Fatal(err)
+	}
+	taskPath := filepath.Join(vault, "work", "tasks", "TSK-T-0001.md")
+	data, body, err := parseFrontmatterMustRead(taskPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	content, err := serializeDocument(data, body+"\nA row edited by hand.\n", v7FrontmatterOrder["task"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := writeText(taskPath, content); err != nil {
+		t.Fatal(err)
+	}
+	past := v7ProcessStart.Add(-time.Minute)
+	if err := os.Chtimes(taskPath, past, past); err != nil {
+		t.Fatal(err)
+	}
+	invalidateCachedNote(taskPath)
+	_, err = upsertV7Verifications(vault, "TSK-T-0001", []v7VerificationRow{{CoverText: "A1", Check: "command: go test ./pkg", Result: "pending", Notes: "-"}}, "agent:builder", Args{})
+	if err != nil {
+		t.Fatalf("verify edit of a hand-edited task refused: %v", err)
+	}
+	_, afterBody, _ := parseFrontmatterMustRead(taskPath)
+	if !strings.Contains(afterBody, "A row edited by hand.") || !strings.Contains(afterBody, "go test ./pkg") {
+		t.Fatalf("edit lost the hand edit or the row:\n%s", afterBody)
 	}
 }

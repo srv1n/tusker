@@ -13,6 +13,7 @@ export {
   orderProjects,
   projectIdFromPath,
   projectLandingPath,
+  projectNowPath,
   projectWorkPath,
   readNavigationState,
   recordProjectVisit,

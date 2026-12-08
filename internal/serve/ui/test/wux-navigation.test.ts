@@ -3,7 +3,7 @@ import {
   emptyNavigationState,
   moveProject,
   orderProjects,
-  projectWorkPath,
+  projectNowPath,
   readNavigationState,
   recordProjectVisit,
   reorderProject,
@@ -108,7 +108,7 @@ test("navigation deep link wins", () => {
   // A deep link into a removed project falls back once, without loops.
   const gone = resolveNavigationTarget(state, ["p-alpha"], { deepLink: "/p/p-beta/waves/W-2" });
   expect(gone.projectId).toBe("p-alpha");
-  expect(gone.path).toBe(projectWorkPath("p-alpha"));
+  expect(gone.path).toBe(projectNowPath("p-alpha"));
   expect(typeof gone.notice).toBe("string");
 });
 
@@ -133,7 +133,7 @@ test("navigation missing project fallback", () => {
   // Removed active project: first available project, with an explanation.
   const fallback = resolveNavigationTarget(state, ["p-alpha", "p-beta"]);
   expect(fallback.projectId).toBe("p-alpha");
-  expect(fallback.path).toBe(projectWorkPath("p-alpha"));
+  expect(fallback.path).toBe(projectNowPath("p-alpha"));
   expect(typeof fallback.notice).toBe("string");
 
   // Saved route pointing at a removed project: that project's Work view.
@@ -145,7 +145,7 @@ test("navigation missing project fallback", () => {
     },
     ["p-alpha", "p-beta"],
   );
-  expect(staleRoute.path).toBe(projectWorkPath("p-alpha"));
+  expect(staleRoute.path).toBe(projectNowPath("p-alpha"));
 
   // No projects at all: the Add-project empty state, never a guessed name.
   const empty = resolveNavigationTarget(state, []);
@@ -155,7 +155,7 @@ test("navigation missing project fallback", () => {
   // Unavailable storage still yields a usable first-project target.
   const noStorage = readNavigationState(null, ["p-alpha"]);
   const target = resolveNavigationTarget(noStorage, ["p-alpha"]);
-  expect(target).toEqual({ projectId: "p-alpha", path: projectWorkPath("p-alpha") });
+  expect(target).toEqual({ projectId: "p-alpha", path: projectNowPath("p-alpha") });
 });
 
 test("navigation wave loading differs from empty", () => {

@@ -11,7 +11,7 @@ user's authorization.
 
 | Intent | Command |
 |---|---|
-| Inspect | `tusker show <ID>`, `tusker list [kind] [--grep <text>]` |
+| Inspect | `tusker show <ID> [<ID>...]` (the whole ticket; read all of it), `tusker list [kind] [--grep <text>]` |
 | Author | `tusker new <kind>`, `tusker edit <ID>` |
 | Work | `tusker start\|stop <ID>`, `tusker done <IDs>\|--since <ref>`, with `--by <you>` |
 | Health | `tusker check [--fix]`, `tusker list docs --unbuilt` |
@@ -19,6 +19,9 @@ user's authorization.
 `done` reruns nothing: run the task's `command:` checks first; it records them
 at HEAD and closes the task (review, if a requirement lacks proof). A `drift`
 or `partial` decision needs an open task naming it in `spec_refs`.
+
+`tusker verify` has a fresh agent check closed work; its gaps become a ready
+task with `rework_of`.
 
 ## Docs
 

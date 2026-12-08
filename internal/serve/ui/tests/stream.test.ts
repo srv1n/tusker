@@ -319,3 +319,13 @@ test("connection and replay reconciliation refresh runtime detail families", () 
     disconnect();
   }
 });
+
+test("task and run events invalidate the Now reads without a reload", () => {
+  const client = new QueryClient();
+  const keys = [["tasks", "tusker", "now"], ["tasks", "tusker", "now", "DPR"]];
+  const other = ["tasks", "elsewhere", "now"];
+  for (const key of [...keys, other]) client.setQueryData(key, { stale: false });
+  invalidateStreamEvent(client, { kind: "projection_refreshed", keys: ["tasks"], project: "tusker" });
+  for (const key of keys) expect(client.getQueryState(key)?.isInvalidated).toBe(true);
+  expect(client.getQueryState(other)?.isInvalidated).toBe(false);
+});

@@ -520,6 +520,10 @@ var userGlobalConfigAllowlist = map[string]struct{}{
 	"automation.private_folders":                         {},
 	"automation.removed_profiles":                        {},
 	"automation.model_levels":                            {},
+	"verify.command":                                     {},
+	"verify.timeout":                                     {},
+	"verify.jobs":                                        {},
+	"verify.on_done":                                     {},
 }
 
 func configLayerAppliedRaw(layerName string, raw map[string]any) map[string]any {

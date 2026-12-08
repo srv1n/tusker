@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "@tanstack/react-router";
-import { BookOpen, ChevronDown, ChevronUp, Ellipsis, FolderPlus, Inbox, Layers, PanelLeftClose, PanelLeftOpen, Pin, Power, RefreshCw, Search, Settings } from "lucide-react";
+import { Activity, BookOpen, Sunrise, ChevronDown, ChevronUp, Ellipsis, FolderPlus, Inbox, Layers, PanelLeftClose, PanelLeftOpen, Pin, Power, RefreshCw, Search, Settings } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { Chip } from "@/components/ui/primitives";
 import { openTaskSearch } from "@/features/search/TaskSearch";
@@ -12,7 +12,7 @@ import {
   movePinnedProject,
   orderProjects,
   projectIdFromPath,
-  projectWorkPath,
+  projectNowPath,
   readNavigationState,
   recordProjectVisit,
   resolveNavigationTarget,
@@ -28,6 +28,7 @@ import "./ProjectStrip.css";
 
 /** The three project sections. `match` receives the path after /p/<id>, without a trailing slash. */
 export const PROJECT_SECTIONS = [
+  { label: "Now", to: "/p/$projectId/now" as const, icon: Activity, match: (rest: string) => /^\/now(\/|$)/.test(rest) },
   { label: "Inbox", to: "/p/$projectId" as const, icon: Inbox, match: (rest: string) => rest === "" },
   { label: "Work", to: "/p/$projectId/waves" as const, icon: Layers, match: (rest: string) => /^\/(waves|tasks|runs)(\/|$)/.test(rest) },
   { label: "Docs", to: "/p/$projectId/knowledge" as const, icon: BookOpen, match: (rest: string) => /^\/(docs|knowledge)(\/|$)/.test(rest) },
@@ -144,10 +145,12 @@ export function ProjectStrip({ expanded, onToggle, className = "flex" }: { expan
   useEffect(() => {
     if (!navigation || initialRestoreDoneRef.current) return;
     initialRestoreDoneRef.current = true;
-    if (firstPathRef.current !== "/" || location.pathname !== "/" || navigation.activeProjectId === null) return;
+    if (firstPathRef.current !== "/" || location.pathname !== "/") return;
     const target = resolveNavigationTarget(navigation, projectIds, { routeOwners });
-    if (target.projectId !== null && target.path !== "/") void navigate({ to: target.path as "/" });
-  }, [location.pathname, navigation, navigate, projectIds, routeOwners]);
+    // A bare "/" opens the Now screen of the active project; saved screens restore on project switches.
+    const landing = projects.find((project) => project.id === target.projectId);
+    if (landing && target.path !== "/") void navigate({ to: projectNowPath(preferredRouteId(landing)) as "/" });
+  }, [location.pathname, navigation, navigate, projectIds, projects, routeOwners]);
 
   useEffect(() => {
     if (!navigation || !activeProjectId) return;
@@ -171,7 +174,7 @@ export function ProjectStrip({ expanded, onToggle, className = "flex" }: { expan
     const current = navigationRef.current ?? navigation;
     if (!current) return;
     const saved = readNavigationState(guardedStorage(), projectIds).lastPathByProject[project.id] ?? current.lastPathByProject[project.id];
-    const target = pathForProject(project, saved) ? saved! : projectWorkPath(preferredRouteId(project));
+    const target = pathForProject(project, saved) ? saved! : projectNowPath(preferredRouteId(project));
     lastRecordedRouteRef.current = `${project.id}\0${target}`;
     commit(recordProjectVisit(current, projectIds, project.id, target));
     void navigate({ to: target as "/" });
@@ -297,6 +300,10 @@ export function ProjectStrip({ expanded, onToggle, className = "flex" }: { expan
             {statusInner}
           </span>
         )}
+        <Link to="/today" aria-label="Today, all projects" title="Today across all projects" className={railButton}>
+          <Sunrise size={15} aria-hidden="true" />
+          {expanded && <span>Today, all projects</span>}
+        </Link>
         <div className={cn("group relative flex items-center", expanded && "w-full")}>
           <Link to="/settings" aria-label="App settings" title="App settings" className={cn(railButton, expanded && "pr-16")}>
             <Settings size={15} aria-hidden="true" />

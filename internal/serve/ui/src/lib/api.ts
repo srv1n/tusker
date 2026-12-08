@@ -15,6 +15,7 @@ import type {
   DocSaveDefect,
 } from "@/features/knowledge/types";
 import type { TaskCreateBody, TaskEditBody } from "@/features/product/taskAuthoring";
+import type { NowUnitDetail, NowView } from "@/features/now/types";
 import type {
   WorkMeasurementSummary,
   DaemonStatus,
@@ -455,6 +456,13 @@ export const api = {
 
   purgeRunArtifacts: (): Promise<{ ok: boolean; files: number; bytes: number }> =>
     post("/run-artifacts/purge"),
+
+  // GET /api/now?project= and /api/now/<epic|wave>?project=
+  now: (projectId: string): Promise<NowView> =>
+    real(withProject("/now", projectId)),
+
+  nowUnit: (projectId: string, unitId: string): Promise<NowUnitDetail> =>
+    real(withProject(`/now/${encodeURIComponent(unitId)}`, projectId)),
 
   // GET /api/epics?project=
   epics: (projectId?: string): Promise<EpicSummary[]> =>

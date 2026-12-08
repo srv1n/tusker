@@ -26,16 +26,17 @@ func TestPrintRendersPlainMarkdownSlices(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
+	assertContainsIndexTest(t, acceptance, "# APP-T-0001  ")
 	assertContainsIndexTest(t, acceptance, "## Acceptance")
-	assertContainsIndexTest(t, acceptance, "| ID | Outcome | Proof |")
 
 	capsule := captureStdout(t, func() {
 		if err := printCmd(Args{"vault": vault, "id": "APP-T-0001", "capsule": "true", "plain": "true"}); err != nil {
 			t.Fatal(err)
 		}
 	})
-	assertContainsIndexTest(t, capsule, "APP-T-0001  task")
-	assertContainsIndexTest(t, capsule, "Essence: Markdown task.")
+	if capsule != acceptance {
+		t.Fatalf("--capsule and --acceptance must print the same ticket:\n%s\n---\n%s", capsule, acceptance)
+	}
 }
 
 func TestRenderTerminalMarkdownHonorsWidth(t *testing.T) {

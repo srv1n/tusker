@@ -31,7 +31,9 @@ func doneCmd(args Args) error {
 		return tuskerError(errorMissingArg, "tusker done needs task IDs, --wave <W-ID>, or --since <git-ref>")
 	}
 	dir, _ := os.Getwd()
-	return thinDone(vault, ids, actor, thinDoneOptions{Log: strings.TrimSpace(args.String("log")), Dir: dir})
+	err = thinDone(vault, ids, actor, thinDoneOptions{Log: strings.TrimSpace(args.String("log")), Dir: dir})
+	verifyAfterDone(vault, ids)
+	return err
 }
 
 // doneCandidates unions explicit IDs, wave members, and open tasks whose

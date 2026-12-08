@@ -1,7 +1,9 @@
 # Track
 
-Read a task with `tusker show <TASK-ID> --capsule`; its body is the contract. Read only
-the source and documentation it needs.
+Read the whole ticket with `tusker show <TASK-ID>`: header, acceptance, checks,
+owned paths, dependencies, Intent, then notes. Do not cut it with `head`; a long
+body already ends with `+N lines: tusker show <ID> --section <heading>`. Read
+only the source and documentation it needs.
 
 ## Author tasks
 
@@ -21,6 +23,14 @@ lists the acceptance IDs a check proves. Choose the smallest checks covering
 acceptance. Add one with `tusker edit <TASK-ID> --covers A1 --check
 "command: go test ./pkg" --result pending`; escape `|` as `\|`. A task that builds a
 decision names it in `--spec-refs`.
+
+Each acceptance row gets a check that exercises the behaviour: a test or Make
+target that would fail if the feature broke, or a query with an expected
+result. Not proof: grepping a log or doc you wrote, `test -f`/`ls`, `echo`/
+`true`, `|| true`, or a test marked ignore. If a row truly needs a manual or
+remote run, write `manual proof: <what to run and expect>`; the verifier judges it.
+`new` and `edit` warn (never refuse) on hollow checks and on tasks over ~80
+body lines or ~8 acceptance rows: split those.
 
 Owned paths show who is working where: `start` notes a task whose paths
 overlap one someone else holds. Hard dependencies order the work; `done` notes

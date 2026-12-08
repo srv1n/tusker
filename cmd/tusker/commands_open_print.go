@@ -52,17 +52,18 @@ func printCmd(args Args) error {
 func printableMarkdown(record resolvedRecord, args Args) (string, error) {
 	note := record.Note
 	switch printMode(args) {
-	case "capsule":
-		capsule := strings.TrimSpace(renderCapsuleWithVault(note, record.VaultPath))
-		header := noteHeaderLine(note)
-		capsule = strings.TrimSpace(strings.TrimPrefix(capsule, header))
-		return "# " + header + "\n\n" + capsule + "\n", nil
-	case "acceptance":
-		return noteSectionMarkdown(note, "## Acceptance"), nil
+	case "ticket":
+		var idx v7Index
+		if record.VaultPath != "" && noteDisplayKind(note.Data) == "task" {
+			idx, _ = loadV7Index(record.VaultPath)
+		}
+		view := strings.TrimSpace(renderTicket(note, record.VaultPath, idx))
+		header, rest, _ := strings.Cut(view, "\n")
+		return "# " + header + "\n\n" + rest + "\n", nil
 	case "evidence":
 		return noteSectionMarkdown(note, "## Evidence"), nil
 	case "verification":
-		return verificationMarkdown(note, args), nil
+		return verificationView(note, args), nil
 	case "section":
 		heading := strings.TrimSpace(args.String("section"))
 		if !strings.HasPrefix(heading, "#") {
@@ -75,10 +76,13 @@ func printableMarkdown(record resolvedRecord, args Args) (string, error) {
 }
 
 func printMode(args Args) string {
-	for _, candidate := range []string{"capsule", "acceptance", "evidence", "verification", "full"} {
+	for _, candidate := range []string{"evidence", "verification", "full"} {
 		if args.Bool(candidate) {
 			return candidate
 		}
+	}
+	if args.Bool("capsule") || args.Bool("acceptance") {
+		return "ticket"
 	}
 	if strings.TrimSpace(args.String("section")) != "" {
 		return "section"
@@ -93,38 +97,6 @@ func noteSectionMarkdown(note Note, heading string) string {
 		content = fmt.Sprintf("_No %s section._", title)
 	}
 	return "## " + title + "\n\n" + content + "\n"
-}
-
-func verificationMarkdown(note Note, args Args) string {
-	var lines []string
-	if summary := strings.TrimSpace(stringField(note.Data, "verification_summary")); summary != "" {
-		lines = append(lines, "- Verification: "+summary)
-	}
-	if by := strings.TrimSpace(stringField(note.Data, "verified_by")); by != "" {
-		lines = append(lines, "- Verified by: "+by)
-	}
-	if at := strings.TrimSpace(stringField(note.Data, "verified_at")); at != "" {
-		lines = append(lines, "- Verified at: "+at)
-	}
-	if summary := strings.TrimSpace(stringField(note.Data, "close_summary")); summary != "" {
-		lines = append(lines, "- Close: "+summary)
-	}
-	if by := strings.TrimSpace(stringField(note.Data, "closed_by")); by != "" {
-		lines = append(lines, "- Closed by: "+by)
-	}
-	if content := strings.TrimSpace(sectionContent(note.Body, "## Verification log")); content != "" {
-		limit := atoiSafe(args.String("lines"))
-		if limit <= 0 {
-			limit = 5
-		}
-		logLines, total := boundedNonEmptyTail(content, limit)
-		lines = append(lines, "", fmt.Sprintf("Verification log: last %d of %d entries", len(logLines), total))
-		lines = append(lines, logLines...)
-	}
-	if len(lines) == 0 {
-		lines = append(lines, "_No verification summary or log._")
-	}
-	return "## Verification\n\n" + strings.Join(lines, "\n") + "\n"
 }
 
 func renderTerminalMarkdown(markdown string, args Args) (string, error) {

@@ -27,7 +27,19 @@ import (
 const defaultServeAddr = "127.0.0.1:7420"
 const serveSnapshotRunCap = 1000
 
+// serveSnapshotLogging gates the per-build timing line. It is off for every
+// CLI read (those lines landed in agents' context) and on for the long-running
+// server, or anywhere with TUSKER_DEBUG=1.
+var serveSnapshotLogging = false
+
+func serveSnapshotLogf(format string, v ...any) {
+	if serveSnapshotLogging || (os.Getenv("TUSKER_DEBUG") != "" && os.Getenv("TUSKER_DEBUG") != "0") {
+		log.Printf(format, v...)
+	}
+}
+
 func serveCmd(args Args) error {
+	serveSnapshotLogging = true
 	if deferred, err := serveDeferToIncumbentDaemon(args, DefaultStateRoot()); deferred || err != nil {
 		return err
 	}
@@ -488,6 +500,10 @@ func (s *serveServer) handleAPI(w http.ResponseWriter, r *http.Request) {
 		serveJSON(w, http.StatusNotFound, map[string]any{"error": "execution endpoint not found"})
 	case strings.HasPrefix(path, "/api/runs/"):
 		s.handleRun(w, r, strings.TrimPrefix(path, "/api/runs/"))
+	case path == "/api/now":
+		s.handleNow(w, r)
+	case strings.HasPrefix(path, "/api/now/"):
+		s.handleNowUnit(w, r, strings.TrimPrefix(path, "/api/now/"))
 	case path == "/api/epics":
 		s.handleEpics(w, r)
 	case path == "/api/waves":
@@ -1129,7 +1145,7 @@ func (s *serveServer) buildSnapshotForProject(project RegisteredProject, include
 	contentsStarted := time.Now()
 	loaded, err := loadProjectContents(s.store, project, true)
 	if err != nil {
-		log.Printf("serve snapshot build: project=%s phase=load_contents duration=%s error=%v", projectLabel, time.Since(contentsStarted), err)
+		serveSnapshotLogf("serve snapshot build: project=%s phase=load_contents duration=%s error=%v", projectLabel, time.Since(contentsStarted), err)
 		return serveSnapshot{}, err
 	}
 	contentsDuration := time.Since(contentsStarted)
@@ -1192,10 +1208,10 @@ func (s *serveServer) buildSnapshotForProject(project RegisteredProject, include
 	runsStarted := time.Now()
 	runs, truncated, err := s.store.ListRunsForProjectPage(snap.projectID, serveSnapshotRunCap)
 	if err != nil {
-		log.Printf("serve snapshot build: project=%s phase=list_runs duration=%s error=%v", projectLabel, time.Since(runsStarted), err)
+		serveSnapshotLogf("serve snapshot build: project=%s phase=list_runs duration=%s error=%v", projectLabel, time.Since(runsStarted), err)
 		return serveSnapshot{}, err
 	} else if truncated {
-		log.Printf("serve snapshot build: project=%s phase=list_runs duration=%s error=run_cap_exceeded", projectLabel, time.Since(runsStarted))
+		serveSnapshotLogf("serve snapshot build: project=%s phase=list_runs duration=%s error=run_cap_exceeded", projectLabel, time.Since(runsStarted))
 		return serveSnapshot{}, tuskerError(
 			"RUNTIME_RUN_SNAPSHOT_LIMIT",
 			fmt.Sprintf("project %s exceeds the Serve runtime snapshot limit of %d runs", snap.projectID, serveSnapshotRunCap),
@@ -1214,7 +1230,7 @@ func (s *serveServer) buildSnapshotForProject(project RegisteredProject, include
 	docsStarted := time.Now()
 	snap.docs, err = serveDocList(project.RepoRoot, project.VaultRoot, snap.workflow.Runtime.Serve.DocsDirs)
 	if err != nil {
-		log.Printf("serve snapshot build: project=%s phase=load_docs duration=%s error=%v", projectLabel, time.Since(docsStarted), err)
+		serveSnapshotLogf("serve snapshot build: project=%s phase=load_docs duration=%s error=%v", projectLabel, time.Since(docsStarted), err)
 		return serveSnapshot{}, err
 	}
 	docsDuration := time.Since(docsStarted)
@@ -1227,7 +1243,7 @@ func (s *serveServer) buildSnapshotForProject(project RegisteredProject, include
 		return serveSnapshot{}, err
 	}
 	snap.needs = serveNeeds(snap, s.now())
-	log.Printf(
+	serveSnapshotLogf(
 		"serve snapshot build: project=%s total=%s contents=%s runs=%s queue=%s docs=%s notes=%d tasks=%d runs_count=%d queue_count=%d needs=%d",
 		projectLabel, time.Since(started), contentsDuration, runsDuration, queueDuration, docsDuration,
 		len(notes), len(snap.tasks), len(snap.runs), len(snap.queue), len(snap.needs),
@@ -2139,7 +2155,7 @@ func serveWaveList(snap serveSnapshot, contexts ...*waveMaterialReadContext) []s
 	runs := serveRunsByTask(snap.runs)
 	for _, wave := range snap.waves {
 		members := normalizeList(wave.Data["members"])
-		count, done, review := 0, 0, 0
+		count, done, review, inReview, cancelled := 0, 0, 0, 0, 0
 		live := false
 		for _, id := range members {
 			if task, ok := snap.notesByID[id]; ok && serveNoteKind(task) == "task" {
@@ -2154,6 +2170,12 @@ func serveWaveList(snap serveSnapshot, contexts ...*waveMaterialReadContext) []s
 				if status == "review" || status == "done" || status == "closed" {
 					review++
 				}
+				if status == "review" {
+					inReview++
+				}
+				if status == "cancelled" || status == "superseded" {
+					cancelled++
+				}
 				if run, ok := runs[id]; ok && status != "done" && status != "review" && status != "cancelled" && status != "closed" && status != "superseded" && runConsumesDispatchCapacity(run) {
 					live = true
 				}
@@ -2165,7 +2187,7 @@ func serveWaveList(snap serveSnapshot, contexts ...*waveMaterialReadContext) []s
 			Summary: stringField(wave.Data, "summary"), Status: stringField(wave.Data, "status"),
 			Authorization: auth,
 			LandedAt:      nullIfBlank(stringField(wave.Data, "landed_at")),
-			MemberCount:   count, DoneCount: done, LiveRun: live, ReviewWait: count > 0 && review == count && done < count,
+			MemberCount:   count, DoneCount: done, ReviewCount: inReview, CancelledCount: cancelled, LiveRun: live, ReviewWait: count > 0 && review == count && done < count,
 			State: aggregateWaveState(serveWaveMemberStates(snap, wave)),
 		})
 	}

@@ -691,6 +691,9 @@ func reportV7TaskContract(w io.Writer, id string, task Note, creating bool) {
 	if task.AbsolutePath != "" {
 		vaultPath = filepath.Dir(filepath.Dir(filepath.Dir(task.AbsolutePath)))
 	}
+	for _, warning := range taskQualityWarnings(task.Body) {
+		fmt.Fprintf(w, "%s warning: %s\n", id, warning)
+	}
 	if creating {
 		for _, note := range v7PriorityRiskRuleNotes(task.Data) {
 			fmt.Fprintf(w, "note: %s %s\n", id, note)

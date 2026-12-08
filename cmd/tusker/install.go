@@ -1146,7 +1146,7 @@ func initPathForDisplay(repoRoot, path string) string {
 	return path
 }
 
-const tuskerGitignoreBlock = "# tusker\nconfig.local.yaml\n_system/generated/\n.obsidian/workspace*\n.obsidian/cache\n.trash/\nevents/**/*.json\nattempts/**/*.json\nattempts/**/*.jsonl\nattempts/**/*.log\n_generated/\nscratch/\nworkspaces/\n_runtime/\n_system/locks/\nevidence/**/artifacts/\n"
+const tuskerGitignoreBlock = "# tusker\nconfig.local.yaml\n_system/generated/\n.obsidian/workspace*\n.obsidian/cache\n.trash/\nevents/**/*.json\nattempts/**/*.json\nattempts/**/*.jsonl\nattempts/**/*.log\n_generated/\nscratch/\nverify/\nworkspaces/\n_runtime/\n_system/locks/\nevidence/**/artifacts/\n"
 
 func missingTuskerGitignoreLines(current string) []string {
 	present := map[string]bool{}
@@ -1186,8 +1186,9 @@ func renderTuskerPointerBlock(readmeLink string) string {
 		"",
 		"Use the `tusker` skill for tracked work. Project knowledge lives in `docs/system/`: map `docs/system/INDEX.md`, search `tusker docs find <terms>` (a weak hit prints the docs tree).",
 		"",
-		"- Pick work with `tusker list --next`; read a task with `tusker show <TASK-ID> --capsule`.",
-		"- Implement it yourself and commit, then run `tusker done <TASK-ID> --by agent:<you>`. Run the checks yourself first; `done` reruns nothing, records them as passing at your HEAD and closes the task (or sends it to review when a requirement has no proof). Never launch a daemon or a nested worker.",
+		"- Pick work with `tusker list --next`; read the whole ticket with `tusker show <TASK-ID>`, never through `head` or `tail`: its header counts the rows and checks, and it ends with `end of ticket` or a `+N lines` footer (neither means it was cut; rerun it).",
+		"- Run `tusker start <TASK-ID> --by agent:<you>` when you begin (status views show it as running). Implement it yourself and commit, then run `tusker done <TASK-ID> --by agent:<you>`. Run the checks yourself first; `done` reruns nothing, records them as passing at your HEAD, lists every acceptance row with its proof (an UNPROVEN row is not done) and closes the task (or sends it to review when a requirement has no proof). Never launch a daemon or a nested worker.",
+		"- Handing a task to a subagent: pass the task ID and have it run `tusker show <TASK-ID>` itself and read all of it; never paraphrase the ticket. A report is not the ticket: compare it with the rows `tusker show` prints before you accept the work.",
 		"- A person is needed only for credentials, OAuth or account access, payment, or a destructive external action: add a gate with `tusker new gate --blocks <TASK-ID>` and continue other work.",
 		fmt.Sprintf("- Do not read `%s/events`, `_generated`, `attempts`, `evidence`, `Attachments`, raw logs, or full task files unless the task requires it.", vaultRoot),
 		fmt.Sprintf("- Put noisy logs in `%s/scratch/<TASK-ID>/`; `tusker gc` reclaims a task's scratch %d days after it closes.", vaultRoot, defaultScratchTTLDays),
@@ -1274,11 +1275,33 @@ func repoAgentGuidanceFlatteningWarning(repoPath, vaultArg string, updates []rep
 }
 
 func upsertTuskerPointer(filePath, readmeLink string) (string, error) {
+	if importsAgentsFile(filePath) {
+		return "", nil
+	}
 	change, err := planManagedBlock(filePath, tuskerPointerBegin, tuskerPointerEnd, renderTuskerPointerBlock(readmeLink))
 	if err != nil || change.Action == "unchanged" {
 		return "", err
 	}
 	return change.Action, writeText(filePath, change.next)
+}
+
+// importsAgentsFile reports a CLAUDE.md that pulls in AGENTS.md with an
+// `@AGENTS.md` line and has no Tusker block of its own: the block in
+// AGENTS.md already reaches it, so a second copy would load twice.
+func importsAgentsFile(filePath string) bool {
+	if filepath.Base(filePath) != "CLAUDE.md" {
+		return false
+	}
+	raw, err := os.ReadFile(filePath)
+	if err != nil || strings.Contains(string(raw), tuskerPointerBegin) {
+		return false
+	}
+	for _, line := range strings.Split(string(raw), "\n") {
+		if strings.TrimSpace(line) == "@AGENTS.md" {
+			return true
+		}
+	}
+	return false
 }
 
 func relativeFromRepo(repoPath, vaultPath string) string {

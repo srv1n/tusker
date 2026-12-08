@@ -2095,11 +2095,9 @@ func TestV7SkillKnowledgeEndToEnd(t *testing.T) {
 	}
 	runCLI("new", "task", "--vault", vault, "--epic", "APP", "--title", "Route provider work", "--domains", "providers", "--risk", "low", "--priority", "p2", "--work-level", "standard", "--owned-paths", "src", "--body-file", taskBodyPath)
 	makeV7TaskDispatchableForTest(t, vault, "APP-T-0001")
-	agentPacket := runCLI("show", "APP-T-0001", "--vault", vault, "--packet", "agent")
 	reviewerPacket := runCLI("show", "APP-T-0001", "--vault", vault, "--packet", "reviewer")
 	runCLI("check", "--only", "docs,validate", "--fix", "--vault", vault)
 
-	assertContainsIndexTest(t, agentPacket, "docs/system/domains/providers/00-index.md")
 	assertContainsIndexTest(t, reviewerPacket, "docs/system/domains/providers/00-index.md")
 }
 

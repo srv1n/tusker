@@ -25,18 +25,6 @@ type v7TraceabilityDoc struct {
 	Body string
 }
 
-func v7SpecRefsCapsuleLine(vaultPath string, note Note) string {
-	kind := noteDisplayKind(note.Data)
-	if kind != "task" && kind != "epic" {
-		return ""
-	}
-	refs := normalizeList(note.Data["spec_refs"])
-	if len(refs) == 0 {
-		return ""
-	}
-	return "- Read next spec refs: " + strings.Join(v7SpecRefDisplayTargets(vaultPath, refs), ", ")
-}
-
 func v7SpecRefsPacketSection(vaultPath string, note Note) string {
 	refs := normalizeList(note.Data["spec_refs"])
 	if len(refs) == 0 {

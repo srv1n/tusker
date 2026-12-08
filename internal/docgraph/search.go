@@ -49,6 +49,9 @@ type FindOptions struct {
 	Topic  string
 	Kind   string
 	Status string
+	// AnyTerm ranks documents matching any query term (more terms score
+	// higher) instead of first requiring every term.
+	AnyTerm bool
 }
 
 // Field weights, in the order the fields rank: a term found in the subject
@@ -93,7 +96,8 @@ func Find(corpus Corpus, query string, options FindOptions) FindResult {
 		}
 	}
 
-	scored := scoreDocuments(candidates, terms, true)
+	scored := scoreDocuments(candidates, terms, !options.AnyTerm)
+	result.AnyTerm = options.AnyTerm
 	if len(scored) == 0 && len(terms) > 1 {
 		scored = scoreDocuments(candidates, terms, false)
 		result.AnyTerm = len(scored) > 0

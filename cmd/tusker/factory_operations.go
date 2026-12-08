@@ -430,7 +430,7 @@ func composeFactoryOperations(facts factoryOperationsFacts) factoryOperationsPro
 		case status == "done" || status == "closed":
 			item.State = factoryOperationsDeliveredState(facts, taskID)
 			item.AutomaticNextAction = factoryOperationsDeliveredNextAction(item.State)
-			item.SafeAction = "tusker show " + taskID + " --capsule"
+			item.SafeAction = "tusker show " + taskID
 			projection.Delivered = append(projection.Delivered, item)
 		case runConsumesDispatchCapacity(run) && runFreshness(&run, facts.Now) == "fresh":
 			item.SafeAction = "tusker show " + taskID + " --run --json"
@@ -481,19 +481,19 @@ func composeFactoryOperations(facts factoryOperationsFacts) factoryOperationsPro
 			item.State = "completion_repair"
 			item.Cause = factoryOperationsReviewCause(facts.Completions[taskID])
 			item.AutomaticNextAction = "Tusker will keep this revision out of integration until the bounded completion repair is resolved."
-			item.SafeAction = "tusker show " + taskID + " --capsule"
+			item.SafeAction = "tusker show " + taskID
 			projection.Blocked = append(projection.Blocked, item)
 		case status == "review":
 			item.State = "in_review"
 			item.Cause = factoryOperationsReviewCause(facts.Completions[taskID])
 			item.AutomaticNextAction = "Tusker will complete objective review or deterministic integration without asking for a product decision."
-			item.SafeAction = "tusker show " + taskID + " --capsule"
+			item.SafeAction = "tusker show " + taskID
 			projection.ReviewOrRework = append(projection.ReviewOrRework, item)
 		case status == "rework":
 			item.State = "rework"
 			item.Cause = safePacketText(firstNonEmpty(stringField(task.Data, "next_action"), run.LastError, "Objective review requested machine-addressable changes."), 320)
 			item.AutomaticNextAction = "Tusker will claim the recorded rework when authorization, capacity, and resources permit."
-			item.SafeAction = "tusker show " + taskID + " --capsule"
+			item.SafeAction = "tusker show " + taskID
 			projection.ReviewOrRework = append(projection.ReviewOrRework, item)
 		default:
 			state, cause, automatic, action, blocked := factoryOperationsFrontierState(facts, task, heldResources, projection.Capacity)
@@ -695,28 +695,28 @@ func factoryOperationsFrontierState(facts factoryOperationsFacts, task Note, hel
 	waveID := stringField(task.Data, "wave")
 	if status != "ready" && status != "backlog" && status != "draft" {
 		return "blocked", safePacketText(firstNonEmpty(stringField(task.Data, "next_action"), "Canonical status is "+fallback(status, "unknown")+"."), 320),
-			"Tusker will re-evaluate this item after its canonical task state changes.", "tusker show " + taskID + " --capsule", true
+			"Tusker will re-evaluate this item after its canonical task state changes.", "tusker show " + taskID, true
 	}
 	if readiness != "ready" && status == "ready" {
 		return "blocked", safePacketText(firstNonEmpty(stringField(task.Data, "next_action"), "Canonical readiness is "+fallback(readiness, "missing")+"."), 320),
-			"Tusker will re-evaluate the affected dependency and gate closure after canonical proof changes.", "tusker show " + taskID + " --capsule", true
+			"Tusker will re-evaluate the affected dependency and gate closure after canonical proof changes.", "tusker show " + taskID, true
 	}
 	if edge, waiting := v7BlockingDependencyForReadiness(task, facts.Index); waiting {
 		return "blocked", "Dependency " + edge.ID + " has not satisfied its canonical proof contract.",
-			"Tusker will re-evaluate this downstream closure automatically when the dependency becomes green.", "tusker show " + edge.ID + " --capsule", true
+			"Tusker will re-evaluate this downstream closure automatically when the dependency becomes green.", "tusker show " + edge.ID, true
 	}
 	if gateID, gate, found := factoryOperationsBlockingGate(facts.Index, task); found {
 		return "blocked", safePacketText("Gate "+gateID+" is open; owner "+fallback(stringField(gate.Data, "owner"), "unknown")+" must satisfy its recorded proof contract.", 320),
-			"Tusker will re-evaluate the affected closure automatically after the gate record changes.", "tusker show " + gateID + " --capsule", true
+			"Tusker will re-evaluate the affected closure automatically after the gate record changes.", "tusker show " + gateID, true
 	}
 	if status == "backlog" || status == "draft" {
 		return "blocked", safePacketText(firstNonEmpty(stringField(task.Data, "next_action"), "The task is not admitted to the ready frontier."), 320),
-			"Tusker will leave backlog work idle until its canonical status becomes ready.", "tusker show " + taskID + " --capsule", true
+			"Tusker will leave backlog work idle until its canonical status becomes ready.", "tusker show " + taskID, true
 	}
 	nextOwner := stringField(task.Data, "next_owner")
 	if nextOwner != "agent" && !strings.HasPrefix(nextOwner, "agent:") {
 		return "blocked", "Canonical next owner is " + fallback(nextOwner, "missing") + ", but no valid human decision gate owns this work.",
-			"Tusker will keep the task out of machine dispatch until its canonical ownership contract is repaired.", "tusker show " + taskID + " --capsule", true
+			"Tusker will keep the task out of machine dispatch until its canonical ownership contract is repaired.", "tusker show " + taskID, true
 	}
 	if !facts.Project.Enabled {
 		return "idle", "The project is not registered and enabled for background pickup.",
@@ -727,7 +727,7 @@ func factoryOperationsFrontierState(facts factoryOperationsFacts, task Note, hel
 			"Tusker will keep background pickup stopped until the project registry is healthy.", "tusker list projects --json", true
 	}
 	if strings.EqualFold(stringField(task.Data, "risk"), "critical") && !factoryOperationsCriticalRiskAuthorized(facts, task) {
-		action := "tusker show " + taskID + " --capsule"
+		action := "tusker show " + taskID
 		if waveID != "" {
 			action = factoryOperationsWaveSafeAction(waveID, facts.WaveFacts[waveID].State)
 		}
@@ -740,7 +740,7 @@ func factoryOperationsFrontierState(facts factoryOperationsFacts, task Note, hel
 		waveFact, ok := facts.WaveFacts[waveID]
 		if !ok || waveID == "" {
 			return "disarmed", "Dispatch scope requires membership in a currently armed wave.",
-				"Tusker will not make a background claim until a valid wave authorization admits this task.", "tusker show " + taskID + " --capsule", true
+				"Tusker will not make a background claim until a valid wave authorization admits this task.", "tusker show " + taskID, true
 		}
 		if waveFact.Stale || waveFact.State == "stale" {
 			return "stale_authorization", "The wave material no longer matches its armed fingerprint.",

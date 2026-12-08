@@ -323,6 +323,14 @@ export const useWaves = (projectId?: string) =>
 export const useWaveList = (projectId: string) =>
   useQuery({ queryKey: qk.waveList(projectId), queryFn: () => api.waveList(projectId), refetchInterval: useLiveRefetchInterval() });
 
+// The Now reads sit under the "tasks" key so every task, wave and run refresh
+// the stream announces (including a claim or a done) invalidates them.
+export const useNow = (projectId: string) =>
+  useQuery({ queryKey: ["tasks", projectId, "now"], queryFn: () => api.now(projectId), refetchInterval: useLiveRefetchInterval() });
+
+export const useNowUnit = (projectId: string, unitId: string) =>
+  useQuery({ queryKey: ["tasks", projectId, "now", unitId], queryFn: () => api.nowUnit(projectId, unitId), refetchInterval: useLiveRefetchInterval() });
+
 export const useWave = (projectId: string, waveId: string) =>
   useQuery({ queryKey: qk.wave(projectId, waveId), queryFn: () => api.wave(projectId, waveId), refetchInterval: useLiveRefetchInterval() });
 

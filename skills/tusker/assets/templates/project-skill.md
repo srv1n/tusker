@@ -17,7 +17,7 @@ task lifecycle, proof, gates, and CLI procedures.
 
 ## Find the relevant canon
 
-For tracked implementation, read `tusker show <TASK-ID> --packet agent` and its
+For tracked implementation, read the whole ticket with `tusker show <TASK-ID>` and its
 governing sections; retain the complete acceptance and ownership contract.
 An exact document reference can be read directly. Otherwise choose the
 narrowest domain below: its `INDEX.md` locates the owning `CANON.md` section
