@@ -277,6 +277,7 @@ routine routing so unused profiles do not consume context.
   decisions, docs and proposals with `read_when`, plus the findings page) and,
   when `.tusker/docs.yaml` lists domains, `docs/system/<domain>/INDEX.md` with
   every document grouped by topic.
+<!-- docs-check: ignore-path .tusker/docs.yaml -->
 - `tusker check --only docs` is the docs lint. It exits nonzero on errors and
   ends with one line such as `docs: 0 errors, 13 stale, 2 long`. With
   `.tusker/docs.yaml` present, Markdown outside `docs/system` fails unless

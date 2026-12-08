@@ -106,6 +106,7 @@ graph TD
   n_completion_and_integrated_acceptance["Completion semantics and integrated acceptance"]
   n_coordinator_batch_mode["Coordinator batch mode"]
   n_coordinator_batches["Coordinator batches"]
+  n_decision_drift_evaluation["decision-drift-evaluation"]
   n_decisions_2026_09_07_work_area_redesign_grill["Work-area redesign discussion record"]
   n_delivery_and_waves["Tasks and waves"]
   n_direct_wave_authoring["Direct task and wave authoring"]
@@ -156,8 +157,14 @@ graph TD
   n_ui_reset["ui-reset"]
   n_work_area_build_packets["Parallel build packets for the Tusker work experience"]
   n_work_area_redesign["Tusker work experience — implementation specification"]
+  n_work_benchmark_cases["work-benchmark-cases"]
   n_work_experience_map["Find the everyday Tusker work experience"]
+  n_work_experiment_protocol["work-experiment-protocol"]
   n_work_knowledge_and_retention["Project knowledge, model choices and lightweight evidence"]
+  n_work_measurement["work-measurement"]
+  n_work_measurement_and_improvement["Learning from completed work"]
+  n_work_measurement_baseline["Real-work baseline and first capture correction"]
+  n_work_measurement_pilot["work-measurement-pilot"]
   n_workspace_modes_and_landing["Workspace modes and landing: shared checkout or worktrees, merged as soon as done"]
   n_2026_09_10_agent_coordination_grill -->|decides for| n_agent_coordination
   n_2026_09_10_agent_coordination_grill -->|link| n_agent_coordination
@@ -201,6 +208,9 @@ graph TD
   n_coordinator_batch_mode -->|link| n_coordinator_batches
   n_coordinator_batch_mode -->|part of| n_orchestration
   n_coordinator_batches -->|part of| n_orchestration
+  n_decision_drift_evaluation -->|part of| n_overview
+  n_decision_drift_evaluation -->|source| n_work_measurement_and_improvement
+  n_decision_drift_evaluation -->|updates| n_work_measurement_and_improvement
   n_decisions_2026_09_07_work_area_redesign_grill -->|link| n_full_height_workspace
   n_decisions_2026_09_07_work_area_redesign_grill -->|link| n_model_level_configuration
   n_decisions_2026_09_07_work_area_redesign_grill -->|link| n_planning_handoff_and_agent_entry
@@ -383,6 +393,7 @@ graph TD
   n_work_area_redesign -->|source| n_decisions_2026_09_07_work_area_redesign_grill
   n_work_area_redesign -->|source| n_work_area_build_packets
   n_work_area_redesign -->|updates| n_serve_ui
+  n_work_benchmark_cases -->|part of| n_overview
   n_work_experience_map -->|link| n_decisions_2026_09_07_work_area_redesign_grill
   n_work_experience_map -->|link| n_repeatable_work_testing
   n_work_experience_map -->|link| n_work_area_build_packets
@@ -390,10 +401,30 @@ graph TD
   n_work_experience_map -->|link| n_work_knowledge_and_retention
   n_work_experience_map -->|part of| n_work_area_redesign
   n_work_experience_map -->|source| n_work_area_redesign
+  n_work_experiment_protocol -->|part of| n_overview
   n_work_knowledge_and_retention -->|link| n_repeatable_work_testing
   n_work_knowledge_and_retention -->|part of| n_work_area_redesign
   n_work_knowledge_and_retention -->|source| n_decisions_2026_09_07_work_area_redesign_grill
   n_work_knowledge_and_retention -->|source| n_work_area_redesign
+  n_work_measurement -->|link| n_work_measurement_and_improvement
+  n_work_measurement -->|part of| n_overview
+  n_work_measurement_and_improvement -->|link| n_coordinator_batch_mode
+  n_work_measurement_and_improvement -->|link| n_execution_observability_system
+  n_work_measurement_and_improvement -->|link| n_knowledge_and_feedback
+  n_work_measurement_and_improvement -->|link| n_work_measurement_pilot
+  n_work_measurement_and_improvement -->|part of| n_overview
+  n_work_measurement_and_improvement -->|source| n_coordinator_batch_mode
+  n_work_measurement_and_improvement -->|source| n_execution_observability_system
+  n_work_measurement_and_improvement -->|source| n_knowledge_and_feedback
+  n_work_measurement_and_improvement -->|updates| n_execution_observability_system
+  n_work_measurement_and_improvement -->|updates| n_knowledge_and_feedback
+  n_work_measurement_and_improvement -->|updates| n_serve_ui
+  n_work_measurement_baseline -->|part of| n_overview
+  n_work_measurement_baseline -->|source| n_work_measurement_and_improvement
+  n_work_measurement_baseline -->|updates| n_work_measurement_and_improvement
+  n_work_measurement_pilot -->|part of| n_overview
+  n_work_measurement_pilot -->|source| n_work_measurement_and_improvement
+  n_work_measurement_pilot -->|updates| n_work_measurement_and_improvement
   n_workspace_modes_and_landing -->|part of| n_overview
   n_workspace_modes_and_landing -->|updates| n_direct_wave_authoring
   n_workspace_modes_and_landing -->|updates| n_event_driven_daemon

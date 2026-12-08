@@ -64,6 +64,13 @@
       "status": "current"
     },
     {
+      "subject": "decision-drift-evaluation",
+      "kind": "proposal",
+      "path": "docs/system/proposals/decision-drift-evaluation.md",
+      "title": "",
+      "status": "proposed"
+    },
+    {
       "subject": "decisions/2026-09-07-work-area-redesign-grill",
       "kind": "spec",
       "path": ".tusker/specs/decisions-2026-09-07-work-area-redesign-grill.md",
@@ -414,6 +421,13 @@
       "status": "canonical"
     },
     {
+      "subject": "work-benchmark-cases",
+      "kind": "proposal",
+      "path": "docs/system/proposals/work-benchmark-cases.md",
+      "title": "",
+      "status": "proposed"
+    },
+    {
       "subject": "work-experience-map",
       "kind": "spec",
       "path": ".tusker/specs/work-experience-map.md",
@@ -421,11 +435,46 @@
       "status": "canonical"
     },
     {
+      "subject": "work-experiment-protocol",
+      "kind": "proposal",
+      "path": "docs/system/proposals/work-experiment-protocol.md",
+      "title": "",
+      "status": "proposed"
+    },
+    {
       "subject": "work-knowledge-and-retention",
       "kind": "spec",
       "path": ".tusker/specs/work-knowledge-and-retention.md",
       "title": "Project knowledge, model choices and lightweight evidence",
       "status": "canonical"
+    },
+    {
+      "subject": "work-measurement",
+      "kind": "doc",
+      "path": "docs/system/work-measurement.md",
+      "title": "",
+      "status": "current"
+    },
+    {
+      "subject": "work-measurement-and-improvement",
+      "kind": "proposal",
+      "path": "docs/system/proposals/work-measurement-and-improvement.md",
+      "title": "Learning from completed work",
+      "status": "accepted"
+    },
+    {
+      "subject": "work-measurement-baseline",
+      "kind": "proposal",
+      "path": "docs/system/proposals/work-measurement-baseline.md",
+      "title": "Real-work baseline and first capture correction",
+      "status": "proposed"
+    },
+    {
+      "subject": "work-measurement-pilot",
+      "kind": "proposal",
+      "path": "docs/system/proposals/work-measurement-pilot.md",
+      "title": "",
+      "status": "proposed"
     },
     {
       "subject": "workspace-modes-and-landing",
@@ -645,6 +694,21 @@
       "from": "coordinator-batches",
       "to": "orchestration",
       "kind": "part_of"
+    },
+    {
+      "from": "decision-drift-evaluation",
+      "to": "overview",
+      "kind": "part_of"
+    },
+    {
+      "from": "decision-drift-evaluation",
+      "to": "work-measurement-and-improvement",
+      "kind": "source"
+    },
+    {
+      "from": "decision-drift-evaluation",
+      "to": "work-measurement-and-improvement",
+      "kind": "updates"
     },
     {
       "from": "decisions/2026-09-07-work-area-redesign-grill",
@@ -1557,6 +1621,11 @@
       "kind": "updates"
     },
     {
+      "from": "work-benchmark-cases",
+      "to": "overview",
+      "kind": "part_of"
+    },
+    {
       "from": "work-experience-map",
       "to": "decisions/2026-09-07-work-area-redesign-grill",
       "kind": "link"
@@ -1592,6 +1661,11 @@
       "kind": "source"
     },
     {
+      "from": "work-experiment-protocol",
+      "to": "overview",
+      "kind": "part_of"
+    },
+    {
       "from": "work-knowledge-and-retention",
       "to": "repeatable-work-testing",
       "kind": "link"
@@ -1610,6 +1684,101 @@
       "from": "work-knowledge-and-retention",
       "to": "work-area-redesign",
       "kind": "source"
+    },
+    {
+      "from": "work-measurement",
+      "to": "work-measurement-and-improvement",
+      "kind": "link"
+    },
+    {
+      "from": "work-measurement",
+      "to": "overview",
+      "kind": "part_of"
+    },
+    {
+      "from": "work-measurement-and-improvement",
+      "to": "coordinator-batch-mode",
+      "kind": "link"
+    },
+    {
+      "from": "work-measurement-and-improvement",
+      "to": "execution-observability-system",
+      "kind": "link"
+    },
+    {
+      "from": "work-measurement-and-improvement",
+      "to": "knowledge-and-feedback",
+      "kind": "link"
+    },
+    {
+      "from": "work-measurement-and-improvement",
+      "to": "work-measurement-pilot",
+      "kind": "link"
+    },
+    {
+      "from": "work-measurement-and-improvement",
+      "to": "overview",
+      "kind": "part_of"
+    },
+    {
+      "from": "work-measurement-and-improvement",
+      "to": "coordinator-batch-mode",
+      "kind": "source"
+    },
+    {
+      "from": "work-measurement-and-improvement",
+      "to": "execution-observability-system",
+      "kind": "source"
+    },
+    {
+      "from": "work-measurement-and-improvement",
+      "to": "knowledge-and-feedback",
+      "kind": "source"
+    },
+    {
+      "from": "work-measurement-and-improvement",
+      "to": "execution-observability-system",
+      "kind": "updates"
+    },
+    {
+      "from": "work-measurement-and-improvement",
+      "to": "knowledge-and-feedback",
+      "kind": "updates"
+    },
+    {
+      "from": "work-measurement-and-improvement",
+      "to": "serve-ui",
+      "kind": "updates"
+    },
+    {
+      "from": "work-measurement-baseline",
+      "to": "overview",
+      "kind": "part_of"
+    },
+    {
+      "from": "work-measurement-baseline",
+      "to": "work-measurement-and-improvement",
+      "kind": "source"
+    },
+    {
+      "from": "work-measurement-baseline",
+      "to": "work-measurement-and-improvement",
+      "kind": "updates"
+    },
+    {
+      "from": "work-measurement-pilot",
+      "to": "overview",
+      "kind": "part_of"
+    },
+    {
+      "from": "work-measurement-pilot",
+      "to": "work-measurement-and-improvement",
+      "kind": "source"
+    },
+    {
+      "from": "work-measurement-pilot",
+      "to": "work-measurement-and-improvement",
+      "kind": "updates"
     },
     {
       "from": "workspace-modes-and-landing",
