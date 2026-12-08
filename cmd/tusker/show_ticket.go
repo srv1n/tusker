@@ -42,10 +42,19 @@ func renderTicket(note Note, vaultPath string, idx v7Index) string {
 			rest = append(rest, section)
 		}
 	}
-	budget := showTicketLineBudget - len(out)
+	total := len(out)
+	for _, section := range rest {
+		total += len(section.Lines)
+		if section.Heading != "" {
+			total++
+		}
+	}
+	// One line is kept for the end marker of an uncut view.
+	budget := showTicketLineBudget - len(out) - 1
 	if budget < 15 {
 		budget = 15
 	}
+	cut := false
 	for i, section := range rest {
 		block := section.Lines
 		if section.Heading != "" {
@@ -72,9 +81,46 @@ func renderTicket(note Note, vaultPath string, idx v7Index) string {
 			footer += " (then " + strings.Join(later, ", ") + ")"
 		}
 		out = append(out, footer)
+		cut = true
 		break
 	}
+	if isTask {
+		out[0] += ticketSizeSuffix(note.Body, len(out), total, cut)
+		if !cut {
+			out = append(out, ticketEndLine(note.Body))
+		}
+	}
 	return strings.Join(out, "\n") + "\n"
+}
+
+// ticketSizeSuffix ends the header line with how big the ticket is, so a view
+// piped through head or tail still shows how many rows and checks it holds.
+func ticketSizeSuffix(body string, shown, total int, cut bool) string {
+	lines := fmt.Sprintf("%d lines", total+1) // the end marker is the last
+	if cut {
+		lines = fmt.Sprintf("%d of %d lines", shown, total)
+	}
+	n := len(parseV7VerificationRows(body))
+	return fmt.Sprintf("  [%s, %d check%s, %s]", ticketRowsPhrase(body), n, plural(n), lines)
+}
+
+// ticketRowsPhrase is "10 rows A1-A10", or "no acceptance rows".
+func ticketRowsPhrase(body string) string {
+	ids := v7AcceptanceIDs(body)
+	switch len(ids) {
+	case 0:
+		return "no acceptance rows"
+	case 1:
+		return "1 row " + ids[0]
+	}
+	return fmt.Sprintf("%d rows %s-%s", len(ids), ids[0], ids[len(ids)-1])
+}
+
+// ticketEndLine closes an uncut view. A view without it, or without the "+N
+// lines" footer, was cut off by whatever read it.
+func ticketEndLine(body string) string {
+	n := len(parseV7VerificationRows(body))
+	return fmt.Sprintf("end of ticket: %s, %d check%s", ticketRowsPhrase(body), n, plural(n))
 }
 
 func ticketHeaderLine(note Note) string {

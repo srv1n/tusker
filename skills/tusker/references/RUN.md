@@ -17,11 +17,15 @@ Read the acceptance, dependencies, owned paths and any `spec_refs` before
 editing. Resolve routine implementation choices yourself. A conflict with a
 settled decision goes back to the decision document, not into the code.
 
+A subagent gets the task ID and runs `tusker show <ID>` itself; never paraphrase a
+ticket to it, and check its report against the rows before accepting the work.
+
 `done` trusts you. It runs no checks: every `command:` row is recorded as
 passing, reported by you at the HEAD of the checkout you run it from (a linked
 worktree counts). `--log` names where your passing run is kept, such as a
 build-box log or a gate log. So only run `done` after the checks really passed;
-a failing check is fixed, not reported.
+a failing check is fixed, not reported. It prints each acceptance row as `pass`
+or `UNPROVEN`: compare that list with what you built.
 
 `start` and `done` never refuse live work. An open gate, an unfinished
 dependency, overlapping owners and uncommitted files print as `note:` lines;

@@ -95,12 +95,15 @@ func thinDone(vault string, ids []string, actor string, opts thinDoneOptions) er
 	}
 	var refused []string
 	for _, id := range ids {
-		result, err := thinDoneOne(vault, repo, head, id, actor, opts.Log)
+		result, criteria, err := thinDoneOne(vault, repo, head, id, actor, opts.Log)
 		if err != nil {
 			result = "refused: " + err.Error()
 			refused = append(refused, id+": "+err.Error())
 		}
 		fmt.Printf("%-12s %s\n", id, result)
+		if criteria != "" {
+			fmt.Print(criteria)
+		}
 	}
 	if len(refused) > 0 {
 		return afterResultEmitted(tuskerError(errorInvalidArg, "not recorded:\n"+strings.Join(refused, "\n")))
@@ -108,20 +111,20 @@ func thinDone(vault string, ids []string, actor string, opts thinDoneOptions) er
 	return nil
 }
 
-func thinDoneOne(vault, repo, head, id, actor, logPath string) (string, error) {
+func thinDoneOne(vault, repo, head, id, actor, logPath string) (string, string, error) {
 	idx, err := loadV7Index(vault)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	task, ok := idx.Tasks[id]
 	if !ok {
-		return "", fmt.Errorf("task not found")
+		return "", "", fmt.Errorf("task not found")
 	}
 	switch status := thinStatus(task); status {
 	case "done":
-		return "already done", nil
+		return "already done", "", nil
 	case "cancelled", "superseded":
-		return "", fmt.Errorf("task is %s", status)
+		return "", "", fmt.Errorf("task is %s", status)
 	}
 	notes := thinBlockerNotes(idx, task, id)
 	if owned := normalizeList(task.Data["owned_paths"]); len(owned) > 0 {
@@ -159,7 +162,7 @@ func thinDoneOne(vault, repo, head, id, actor, logPath string) (string, error) {
 		return data, body, true, nil
 	})
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	for _, note := range notes {
 		fmt.Printf("note: %s: %s\n", id, note)
@@ -172,7 +175,7 @@ func thinDoneOne(vault, repo, head, id, actor, logPath string) (string, error) {
 		kind, result = "review_requested", "review: needs proof for "+strings.Join(unproven, "; ")
 	}
 	if err := emitV7Event(vault, id, "task", kind, actor, map[string]any{"commit": head}); err != nil {
-		return "", err
+		return "", "", err
 	}
 	if affected, err := v7TaskIDsForTaskControl(vault, id); err == nil {
 		_, _ = reconcileV7ControlProjections(vault, affected, actor, "done:"+id)
@@ -184,7 +187,7 @@ func thinDoneOne(vault, repo, head, id, actor, logPath string) (string, error) {
 			return data, body, true, nil
 		})
 	}
-	return result, nil
+	return result, thinCriteriaBlock(task.Body, unproven), nil
 }
 
 // thinUnproven names requirements that nothing proves: an acceptance ID no

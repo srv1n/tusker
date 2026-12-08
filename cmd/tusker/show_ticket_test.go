@@ -18,13 +18,14 @@ func TestShowTicketPrintsTheWholeContractInOrder(t *testing.T) {
 		}
 	})
 	want := []string{
-		"APP-T-0001  backlog", "  p1  Direct APP-T-0001  (epic APP)\n",
+		"APP-T-0001  backlog", "  p1  Direct APP-T-0001  (epic APP)  [1 row A1, 1 check, 12 lines]\n",
 		"## Acceptance", "A1  Retries back off",
 		"## Checks", "A1  pass  go test ./runner -run Backoff",
 		"Owned: runner",
 		"## Intent", "Make retries back off.",
 		"Specs: ",
 		"## Notes", "Keep it small.",
+		"end of ticket: 1 row A1, 1 check",
 	}
 	at := 0
 	for _, line := range want {
@@ -83,6 +84,9 @@ func TestShowTicketCapsLongBodiesWithTheSectionCommand(t *testing.T) {
 	}
 	if !strings.Contains(view, "A1  done") || !strings.Contains(view, "background line 49") {
 		t.Fatalf("view lost acceptance or a section that fits:\n%s", view)
+	}
+	if !strings.Contains(lines[0], "[1 row A1, 0 checks, ") || !strings.Contains(lines[0], " of ") || strings.Contains(view, "end of ticket") {
+		t.Fatalf("a cut view must say how big the ticket is and carry no end marker: %q", lines[0])
 	}
 	footer := lines[len(lines)-1]
 	if !strings.HasPrefix(footer, "+") || !strings.Contains(footer, `tusker show APP-T-0009 --section "Change"`) {

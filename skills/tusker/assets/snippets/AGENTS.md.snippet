@@ -3,13 +3,20 @@
 Use the `tusker` skill for tracked work and canonical repo-knowledge lookup.
 Load the guide for the current task stage; a status question needs no more.
 
-- Read the whole ticket with `tusker show <TASK-ID>`; inspect more with
-  `tusker list` or `tusker list --grep`.
+- Read the whole ticket with `tusker show <TASK-ID>`, without `head` or `tail`:
+  its header counts the rows, checks and lines, and it ends with `end of ticket`
+  or a `+N lines` footer; if you see neither, something cut it, so rerun it.
+  Inspect more with `tusker list` or `tusker list --grep`.
+- Handing a task to a subagent: pass the task ID and have it run
+  `tusker show <ID>` itself and read all of it; never paraphrase the ticket. A
+  report is not the ticket: before you accept the work, compare it with the rows
+  `tusker show <ID>` prints.
 - Create records with `tusker new epic|task|gate|decision`. Use the CLI, not
   direct markdown edits, for tracker records.
 - Implement the task yourself: optionally `tusker start <ID> --by <you>`, commit,
   then `tusker done <IDs>|--since <ref> --by <you>`. Run the checks yourself
-  first; `done` reruns nothing and records them as passing at your HEAD. Never launch a daemon or a
+  first; `done` reruns nothing, records them as passing at your HEAD and lists
+  every acceptance row with its proof (an UNPROVEN row is not done). Never launch a daemon or a
   nested worker.
 - A person is needed only for credentials, OAuth or account access, payment,
   or a destructive external action: add a gate with `tusker new gate --blocks

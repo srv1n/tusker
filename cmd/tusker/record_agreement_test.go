@@ -46,7 +46,7 @@ func TestRecordAgreementTicketDerivesReadinessFromLiveDependencies(t *testing.T)
 	}}
 	idx := v7Index{Tasks: map[string]Note{"APP-T-0010": dep, "APP-T-0012": task}}
 	view := renderTicket(task, "", idx)
-	if !strings.HasPrefix(view, "APP-T-0012  ready  Dependent\n") || strings.Contains(view, "blocked") {
+	if !strings.HasPrefix(view, "APP-T-0012  ready  Dependent  [") || strings.Contains(view, "blocked") {
 		t.Fatalf("ticket repeated a stale dependency wait:\n%s", view)
 	}
 }

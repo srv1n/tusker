@@ -66,6 +66,10 @@ func TestThinDoneUnprovenRequirementGoesToReview(t *testing.T) {
 	if err != nil || thinStatus(task) != "review" || !strings.Contains(out, "A2 (no check)") {
 		t.Fatalf("want review naming A2: %v %s\n%s", err, thinStatus(task), out)
 	}
+	// The criteria print again at completion: A1 pass, A2 still visible as unproven.
+	if !strings.Contains(out, "  A1    pass      builds") || !strings.Contains(out, "  A2    UNPROVEN  build1 timing measured") {
+		t.Fatalf("done did not print each acceptance row with its proof state:\n%s", out)
+	}
 	if !strings.Contains(stringField(task.Data, "next_action"), "A2") {
 		t.Fatalf("next_action does not name A2: %q", stringField(task.Data, "next_action"))
 	}
