@@ -15,6 +15,8 @@ import (
 	"sync"
 	"syscall"
 	"time"
+
+	"tusker/internal/docgraph"
 )
 
 // tusker verify: a fresh agent reads a closed task, the commits that name
@@ -72,6 +74,11 @@ type verifyVerdict struct {
 	Missing    []string    `json:"missing"`
 	Question   string      `json:"question"`
 	Confidence string      `json:"confidence"`
+	// RulingsChecked names the decisions the verifier weighed; an
+	// escalation must list them.
+	RulingsChecked []string `json:"rulings_checked"`
+	// supplied are the rulings verifyInput put in front of the verifier.
+	supplied []string
 }
 
 type verifyOptions struct {
@@ -251,7 +258,7 @@ func verifyOne(opts verifyOptions, id string) (verifyVerdict, string, error) {
 			_ = os.WriteFile(filepath.Join(dir, stamp+".input.txt"), input, 0o644)
 		}
 	} else {
-		input, err := verifyInput(opts.Repo, task)
+		input, supplied, err := verifyInput(opts.Vault, opts.Repo, task)
 		if err != nil {
 			return verifyVerdict{}, "", err
 		}
@@ -261,26 +268,35 @@ func verifyOne(opts verifyOptions, id string) (verifyVerdict, string, error) {
 		if output, err = runVerifier(opts.Config, opts.Repo, verifyPrompt+"\n---\n\n"+input, transcript, filepath.Join(dir, stamp+".stderr")); err != nil {
 			return verifyVerdict{}, transcript, fmt.Errorf("%w (transcript %s)", err, verifyDisplayPath(opts.Repo, transcript))
 		}
+		return verifyParse(opts, output, transcript, supplied)
 	}
+	return verifyParse(opts, output, transcript, nil)
+}
+
+func verifyParse(opts verifyOptions, output []byte, transcript string, supplied []string) (verifyVerdict, string, error) {
 	verdict, ok := extractVerifyVerdict(output)
 	if !ok {
 		return verifyVerdict{}, transcript, fmt.Errorf("no verdict JSON in the verifier output (transcript %s)", verifyDisplayPath(opts.Repo, transcript))
 	}
+	verdict.supplied = supplied
 	return verdict, transcript, nil
 }
 
-// verifyInput is what the pilot fed the verifier: the task file as `tusker
-// show --full` prints it (minus an earlier verdict, so each run judges
-// afresh), the commits whose message names the task, and closed_commit.
-func verifyInput(repo string, task Note) (string, error) {
+// verifyInput is what the verifier reads: the task file as `tusker show
+// --full` prints it (minus an earlier verdict, so each run judges afresh),
+// the commits whose message names the task, closed_commit, the rulings that
+// govern it, and the open tasks that may already track a gap. Without the
+// rulings the pilot escalated gaps a decision had already settled. It returns
+// the subjects of the rulings it supplied.
+func verifyInput(vault, repo string, task Note) (string, []string, error) {
 	raw, err := readText(task.AbsolutePath)
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	id := stringField(task.Data, "id")
 	commits, err := gitOutputTrim(repo, "log", "--extended-regexp", "--grep="+id+"([^0-9]|$)", "--format=%h %ad %s", "--date=short")
 	if err != nil {
-		return "", fmt.Errorf("git log for %s: %w", id, err)
+		return "", nil, fmt.Errorf("git log for %s: %w", id, err)
 	}
 	var b strings.Builder
 	b.WriteString(strings.TrimRight(stripVerifierSection(raw), "\n"))
@@ -289,7 +305,155 @@ func verifyInput(repo string, task Note) (string, error) {
 		b.WriteString(commits + "\n")
 	}
 	b.WriteString("closed_commit: " + stringField(task.Data, "closed_commit") + "\n")
-	return b.String(), nil
+	rulings, supplied := verifyRulings(repo, task)
+	b.WriteString(rulings)
+	if idx, err := loadV7Index(vault); err == nil {
+		b.WriteString(verifyOpenTasks(idx, task))
+	}
+	return b.String(), supplied, nil
+}
+
+const (
+	verifyRulingDocs  = 3    // accepted decisions found from the title, beyond spec_refs
+	verifyRulingChars = 6000 // per document
+)
+
+// verifyRulings renders the task's spec_refs (found by subject when the path
+// moved) and the top accepted decisions `tusker docs find` returns for the
+// task title. A decision contributes its rules sections when it has them.
+func verifyRulings(repo string, task Note) (string, []string) {
+	corpus, _, err := docgraph.LoadRepository(repo)
+	if err != nil {
+		return "", nil
+	}
+	bySubject, byPath := map[string]docgraph.Document{}, map[string]docgraph.Document{}
+	for _, doc := range corpus.Documents {
+		bySubject[strings.ToLower(doc.Subject)] = doc
+		byPath[filepath.ToSlash(doc.Path)] = doc
+	}
+	var docs []docgraph.Document
+	seen := map[string]bool{}
+	add := func(doc docgraph.Document) {
+		if key := strings.ToLower(doc.Subject + "|" + doc.Path); !seen[key] {
+			seen[key] = true
+			docs = append(docs, doc)
+		}
+	}
+	var missingRefs []string
+	for _, ref := range normalizeList(task.Data["spec_refs"]) {
+		ref = filepath.ToSlash(strings.TrimPrefix(ref, "./"))
+		if doc, ok := byPath[ref]; ok {
+			add(doc)
+		} else if doc, ok := bySubject[strings.ToLower(strings.TrimSuffix(filepath.Base(ref), ".md"))]; ok {
+			add(doc)
+		} else if body, err := readText(filepath.Join(repo, ref)); err == nil {
+			add(docgraph.Document{Path: ref, Subject: strings.TrimSuffix(filepath.Base(ref), ".md"), Body: body})
+		} else {
+			missingRefs = append(missingRefs, ref)
+		}
+	}
+	found := docgraph.Find(corpus, verifyQuery(stringField(task.Data, "title")), docgraph.FindOptions{Kind: "decision", Status: "accepted", AnyTerm: true, Limit: verifyRulingDocs + len(docs)})
+	extra := 0
+	for _, match := range found.Matches {
+		doc, ok := byPath[filepath.ToSlash(match.Path)]
+		if !ok || seen[strings.ToLower(doc.Subject+"|"+doc.Path)] || extra == verifyRulingDocs {
+			continue
+		}
+		add(doc)
+		extra++
+	}
+	if len(docs) == 0 && len(missingRefs) == 0 {
+		return "", nil
+	}
+	var b strings.Builder
+	var subjects []string
+	b.WriteString("\n## Rulings and specs that govern this task\n")
+	b.WriteString("The ticket's spec_refs and the closest accepted decisions (rules sections when the doc has them; read the path for the rest).\n")
+	for _, ref := range missingRefs {
+		b.WriteString("\nspec_ref " + ref + " is not in the repo; search with `tusker docs find`.\n")
+	}
+	for _, doc := range docs {
+		subjects = append(subjects, doc.Subject)
+		fmt.Fprintf(&b, "\n### %s (%s, %s) %s\n\n%s\n", doc.Subject, fallback(string(doc.Kind), "doc"), fallback(doc.Status, "no status"), doc.Path, verifyRulingText(doc.Body))
+	}
+	return b.String(), subjects
+}
+
+// verifyQuery keeps the title's content words: docs find ranks by every term.
+func verifyQuery(title string) string {
+	stop := map[string]bool{"the": true, "and": true, "for": true, "are": true, "not": true, "from": true, "with": true, "into": true, "its": true, "every": true, "one": true, "that": true, "this": true, "of": true, "a": true, "an": true, "to": true, "in": true, "on": true, "is": true}
+	var terms []string
+	for _, word := range strings.FieldsFunc(strings.ToLower(title), func(r rune) bool {
+		return !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '-' || r == '_')
+	}) {
+		if len(word) > 2 && !stop[word] {
+			terms = append(terms, word)
+		}
+	}
+	return strings.Join(terms, " ")
+}
+
+// verifyRulingText returns the doc's rule and decision sections (including
+// "what this does not decide") when it has any, else the whole body, capped.
+func verifyRulingText(body string) string {
+	var picked []string
+	lines := strings.Split(body, "\n")
+	for i := 0; i < len(lines); i++ {
+		heading := strings.ToLower(strings.TrimSpace(lines[i]))
+		if !strings.HasPrefix(heading, "## ") || !(strings.Contains(heading, "rule") || strings.Contains(heading, "decision") || strings.Contains(heading, "ruling") || strings.Contains(heading, "decide")) {
+			continue
+		}
+		end := len(lines)
+		for j := i + 1; j < len(lines); j++ {
+			if strings.HasPrefix(lines[j], "## ") || strings.HasPrefix(lines[j], "# ") {
+				end = j
+				break
+			}
+		}
+		picked = append(picked, strings.Join(lines[i:end], "\n"))
+		i = end - 1
+	}
+	text := strings.TrimSpace(body)
+	if len(picked) > 0 {
+		text = strings.TrimSpace(strings.Join(picked, "\n\n"))
+	}
+	if len(text) > verifyRulingChars {
+		text = strings.TrimSpace(text[:verifyRulingChars]) + "\n[truncated]"
+	}
+	return text
+}
+
+// verifyOpenTasks lists open tasks that may already track a gap: the task's
+// dependencies, tasks that name it, and the rest of its epic.
+func verifyOpenTasks(idx v7Index, task Note) string {
+	id := stringField(task.Data, "id")
+	epic := fallback(stringField(task.Data, "epic"), v7EpicFromTaskID(id))
+	deps := map[string]bool{}
+	for _, dep := range normalizeList(task.Data["dependencies"]) {
+		deps[strings.SplitN(dep, ":", 2)[0]] = true
+	}
+	var first, rest []string
+	for _, other := range sortedV7Tasks(idx) {
+		otherID := stringField(other.Data, "id")
+		if otherID == id || v7TaskTerminal(other) {
+			continue
+		}
+		line := fmt.Sprintf("- %s (%s) %s", otherID, thinStatus(other), stringField(other.Data, "title"))
+		switch {
+		case deps[otherID] || strings.Contains(other.Body, id) || stringField(other.Data, "rework_of") == id:
+			first = append(first, line)
+		case stringField(other.Data, "epic") == epic || v7EpicFromTaskID(otherID) == epic:
+			rest = append(rest, line)
+		}
+	}
+	lines := append(first, rest...)
+	if len(lines) == 0 {
+		return ""
+	}
+	if len(lines) > 40 {
+		lines = append(lines[:40], fmt.Sprintf("- ... %d more open tasks in %s (tusker list %s)", len(lines)-40, epic, epic))
+	}
+	return "\n## Open tasks that may already track a gap\nDependencies and tasks naming " + id + " first, then the rest of " + epic + ".\n" + strings.Join(lines, "\n") + "\n"
 }
 
 // runVerifier pipes the prompt and input to the configured command in the
@@ -504,7 +668,7 @@ func recordVerifyVerdict(opts verifyOptions, id string, verdict verifyVerdict, t
 		detail = "--- rework task " + followup + "\n" + body
 	case "escalate":
 		question := verifyOneLine(fallback(verdict.Question, "The verifier could not settle "+id+": "+firstOr(missing, "see its verifier notes")+". How should it proceed?"))
-		followup, err = createVerifyGate(opts, id, question)
+		followup, err = createVerifyGate(opts, id, question, verifyRulingsChecked(verdict))
 		if err != nil {
 			return "", "", err
 		}
@@ -512,7 +676,7 @@ func recordVerifyVerdict(opts verifyOptions, id string, verdict verifyVerdict, t
 		if note != "" {
 			line = fmt.Sprintf("%s → %s (%s): %s", prefix, followup, note, question)
 		}
-		detail = "--- gate " + followup + " for human:" + defaultActorName() + ": " + question
+		detail = "--- gate " + followup + " for human:" + defaultActorName() + ": " + question + "\n    rulings checked: " + verifyRulingsChecked(verdict)
 	}
 	now := time.Now().UTC()
 	head, _ := gitOutputTrim(opts.Repo, "rev-parse", "HEAD")
@@ -637,7 +801,7 @@ func createVerifyRework(opts verifyOptions, idx v7Index, id string, task Note, b
 
 // createVerifyGate opens a non-blocking decision gate for the owner. It
 // blocks nothing (the task is done) but lists on the human-actions dashboard.
-func createVerifyGate(opts verifyOptions, id, question string) (string, error) {
+func createVerifyGate(opts verifyOptions, id, question, rulings string) (string, error) {
 	epic := v7EpicFromTaskID(id)
 	gateID := fmt.Sprintf("%s-G-%s", epic, padNumber(nextV7Sequence(opts.Vault, epic, "gate")))
 	if opts.DryRun {
@@ -646,11 +810,30 @@ func createVerifyGate(opts verifyOptions, id, question string) (string, error) {
 	err := newV7Gate(Args{
 		"vault": opts.Vault, "by": verifyActor, "quiet": "true", "id": gateID, "blocks": id, "kind": "decision",
 		"owner": "human:" + defaultActorName(), "non-blocking": "true", "priority": "p1",
-		"title":        verifyTruncate("Verifier: "+question, 80),
-		"action":       question,
-		"verification": "The ruling is recorded on this gate (tusker edit " + gateID + " --status satisfied --evidence <ruling>); then tusker verify " + id + " runs again.",
+		"title":            verifyTruncate("Verifier: "+question, 80),
+		"action":           question,
+		"why-agent-cannot": "No ruling or open task settles it. Rulings checked: " + rulings,
+		"verification":     "The ruling is recorded on this gate (tusker edit " + gateID + " --status satisfied --evidence <ruling>); then tusker verify " + id + " runs again.",
 	})
 	return gateID, err
+}
+
+// verifyRulingsChecked names the rulings behind an escalation: the
+// verifier's own list, else the ones it was given.
+func verifyRulingsChecked(verdict verifyVerdict) string {
+	var names []string
+	for _, name := range verdict.RulingsChecked {
+		if name = verifyOneLine(name); name != "" {
+			names = append(names, name)
+		}
+	}
+	if len(names) > 0 {
+		return strings.Join(names, ", ")
+	}
+	if len(verdict.supplied) > 0 {
+		return strings.Join(verdict.supplied, ", ") + " (supplied; the verifier listed none)"
+	}
+	return "none found"
 }
 
 func verifierSection(at time.Time, verdict verifyVerdict, outcome, followup, note, head, model, transcript string) string {
@@ -676,6 +859,9 @@ func verifierSection(at time.Time, verdict verifyVerdict, outcome, followup, not
 	}
 	if q := verifyOneLine(verdict.Question); q != "" && outcome == "escalate" {
 		b.WriteString("\nQuestion: " + q + "\n")
+	}
+	if outcome == "escalate" {
+		b.WriteString("\nRulings checked: " + verifyRulingsChecked(verdict) + "\n")
 	}
 	b.WriteString("\nTranscript: " + transcript + "\n")
 	return b.String()

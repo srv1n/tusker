@@ -58,7 +58,7 @@ func TestVerifyOutcomes(t *testing.T) {
 	}
 	t.Setenv("TUSKER_CONFIG", config)
 	answer := func(id, verdict string) {
-		out := `{"type":"result","result":"Checked.\n{\"task\":\"` + id + `\",\"verdict\":\"` + verdict + `\",\"rows\":[{\"id\":\"A1\",\"status\":\"PARTIAL\",\"proof_quality\":\"hollow\",\"why\":\"src/f.txt:1 only says new\"}],\"missing\":[\"Make src/f.txt say newer\",\"Test | the pipe\"],\"question\":\"Should src be newer or newest?\",\"confidence\":\"high\"}"}`
+		out := `{"type":"result","result":"Checked.\n{\"task\":\"` + id + `\",\"verdict\":\"` + verdict + `\",\"rows\":[{\"id\":\"A1\",\"status\":\"PARTIAL\",\"proof_quality\":\"hollow\",\"why\":\"src/f.txt:1 only says new\"}],\"missing\":[\"Make src/f.txt say newer\",\"Test | the pipe\"],\"question\":\"Should src be newer or newest?\",\"rulings_checked\":[\"src-floor-ruling\"],\"confidence\":\"high\"}"}`
 		if err := os.WriteFile(filepath.Join(fake, "out"), []byte(out+"\n"), 0o644); err != nil {
 			t.Fatal(err)
 		}
@@ -92,6 +92,19 @@ func TestVerifyOutcomes(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
+	ruling := "---\nkind: decision\nsubject: src-floor-ruling\ndomain: indexing\ntopics: [quality]\nstatus: accepted\nread_when: \"Changing src\"\nskip_when: \"Never\"\ncreated: 2026-12-01\ndecided_by: \"Owner\"\n---\n\n# Src floor\n\n## Context\nbackground noise\n\n## Rules\nSrc stays new until the owner rules otherwise.\n"
+	if err := writeText(filepath.Join(repo, "docs", "system", "indexing", "src-floor-ruling.md"), ruling); err != nil {
+		t.Fatal(err)
+	}
+	otherBody := filepath.Join(t.TempDir(), "other.md")
+	if err := writeText(otherBody, "## Intent\nFollow up on VRF-T-0001.\n\n## Acceptance\n| ID | Outcome | Proof |\n| --- | --- | --- |\n| A1 | later | Verification A1 |\n\n## Verification\n| Covers | Check | Result | Notes |\n|---|---|---|---|\n| A1 | command: true | pending | - |\n"); err != nil {
+		t.Fatal(err)
+	}
+	captureStdout(t, func() {
+		if err := newCmd(Args{"vault": vault, "_pos0": "task", "title": "Later src work", "work-level": "light", "body-file": otherBody, "epic": "OTH", "by": "agent:a"}); err != nil {
+			t.Fatal(err)
+		}
+	})
 	runGitDir(t, repo, "add", "-A")
 	runGitDir(t, repo, "commit", "-q", "-m", "Update src (VRF-T-0001)")
 	done("VRF-T-0001")
@@ -104,6 +117,12 @@ func TestVerifyOutcomes(t *testing.T) {
 	env, _ := os.ReadFile(filepath.Join(fake, "env"))
 	if !strings.Contains(string(stdin), "You are the verifier") || !strings.Contains(string(stdin), "Update src (VRF-T-0001)") || !strings.Contains(string(stdin), "closed_commit: ") {
 		t.Fatalf("verifier input lacks prompt, commits or closed_commit:\n%s", stdin)
+	}
+	if !strings.Contains(string(stdin), "### src-floor-ruling (decision, accepted)") || !strings.Contains(string(stdin), "Src stays new until") || strings.Contains(string(stdin), "background noise") {
+		t.Fatalf("verifier input lacks the ruling's rules section:\n%s", stdin)
+	}
+	if !strings.Contains(string(stdin), "## Open tasks that may already track a gap") || !strings.Contains(string(stdin), "- OTH-T-0001 (backlog) Later src work") {
+		t.Fatalf("verifier input lacks the open task naming it:\n%s", stdin)
 	}
 	if strings.TrimSpace(string(env)) != "key=unset" {
 		t.Fatalf("API key reached the verifier: %s", env)
@@ -140,6 +159,12 @@ func TestVerifyOutcomes(t *testing.T) {
 	gate, _, err := parseFrontmatterMustRead(filepath.Join(vault, "work", "gates", "VRF-G-0001.md"))
 	if err != nil || stringField(gate, "owner") != "human:owner" || stringField(gate, "status") != "open" || boolField(gate, "blocking") {
 		t.Fatalf("gate: %v %v", gate, err)
+	}
+	if why := stringField(gate, "why_agent_cannot"); !strings.Contains(why, "Rulings checked: src-floor-ruling") {
+		t.Fatalf("escalation does not name the rulings it checked: %q", why)
+	}
+	if escalated := walkthroughNote(t, vault, "VRF-T-0003"); !strings.Contains(escalated.Body, "Rulings checked: src-floor-ruling") {
+		t.Fatalf("verifier section lacks rulings checked:\n%s", escalated.Body)
 	}
 	if !strings.Contains(v7HumanActionsDashboard(mustLoadV7Index(t, vault)), "VRF-G-0001") {
 		t.Fatal("escalation gate missing from the human-actions dashboard")
