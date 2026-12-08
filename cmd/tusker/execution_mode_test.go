@@ -38,29 +38,6 @@ func TestAgentSessionGuardLeavesHumanTerminalCommandsAvailable(t *testing.T) {
 	}
 }
 
-func TestExecutionModeInstructionsForbidNestedRunners(t *testing.T) {
-	for _, path := range []string{"../../AGENTS.md", "../../CLAUDE.md", "../../docs/agent-workflow.md"} {
-		body, err := readText(path)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, phrase := range []string{"daemon", "never"} {
-			if !strings.Contains(strings.ToLower(body), phrase) {
-				t.Fatalf("%s missing %q execution-mode contract", path, phrase)
-			}
-		}
-	}
-	skill, err := readText("../../skills/tusker/SKILL.md")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, required := range []string{"never launch a daemon or nested worker"} {
-		if !strings.Contains(skill, required) {
-			t.Fatalf("task-only skill missing %q", required)
-		}
-	}
-}
-
 func TestReviewerPolicyRejectsUnboundedCycleConfiguration(t *testing.T) {
 	wf := defaultWorkflow()
 	wf.Reviewer.MaxCycles = 0

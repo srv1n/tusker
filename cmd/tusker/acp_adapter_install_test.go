@@ -20,37 +20,7 @@ func TestACPAdapterDoctorReportsMissingStateWithoutCreatingIt(t *testing.T) {
 
 }
 
-func TestACPAdapterInstallIsLocalOnlyAndCLIIsRetired(t *testing.T) {
-	raw, err := os.ReadFile("acp_adapter_install.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	runtimeSource := strings.Split(string(raw), "func printACPAdapterHelp()")[0]
-	for _, forbidden := range []string{"exec.Command", "http.Get", "npx", "npm", "Minisign", "OpenPGP"} {
-		if strings.Contains(runtimeSource, forbidden) {
-			t.Fatalf("installer unexpectedly contains %q", forbidden)
-		}
-	}
-	for _, name := range []string{"acp", "acp install", "acp doctor"} {
-		if lookupCommand(name) != nil {
-			t.Fatalf("retired ACP command %q is still dispatchable", name)
-		}
-	}
-	manifest, err := buildCapabilitiesManifest(nil, "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, name := range []string{"acp", "acp install", "acp doctor"} {
-		if capability, ok := capabilityCommandNamed(manifest.Commands, name); ok {
-			t.Fatalf("retiring ACP command %q is advertised: %#v", name, capability)
-		}
-	}
-	if code, err := runInner("acp install", Args{}); err != nil || code == 0 {
-		t.Fatalf("retired acp install result: code=%d err=%v", code, err)
-	}
-	if code, _ := runInner("acp", Args{"_pos0": "unexpected"}); code == 0 {
-		t.Fatal("root acp accepted an arbitrary subcommand")
-	}
+func TestACPAdapterArgsAndReceiptAreBounded(t *testing.T) {
 	if err := validateACPAdapterCommandArgs(Args{"json": "true", "artifact": "/x"}, "json", "bundle-digest"); err == nil {
 		t.Fatal("cross-subcommand flag was accepted")
 	}

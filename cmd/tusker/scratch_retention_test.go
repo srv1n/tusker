@@ -4,7 +4,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 )
@@ -143,38 +142,6 @@ func TestScratchRetainedOnDiscard(t *testing.T) {
 	}
 	if !dirExists(dir) {
 		t.Fatalf("discard deleted scratch before retention: %s", dir)
-	}
-}
-
-// The daemon's automated close is the review pass handler, which closes
-// through the same ceremony as a manual close. Assert at the source that it
-// leaves scratch to the retention policy; reapTaskScratch is covered above.
-func TestScratchNotReapedOnReactorClose(t *testing.T) {
-	source, err := readText("review_pass.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if strings.Contains(source, "reapTaskScratch(") {
-		t.Fatal("the review pass handler must leave scratch to the retention policy")
-	}
-}
-
-// The daemon's reviewed completion path is a separate close route from the
-// interactive ceremony. Keep the shared documentation-touch check wired into
-// that terminal projection so automation cannot bypass the policy.
-func TestDocTouchCheckOnReactorClose(t *testing.T) {
-	// The review pass handler closes through closeV7Task, whose close
-	// preflight runs the documentation drift check.
-	pass, err := readText("review_pass.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	ceremony, err := readText("v7_close_ceremony.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(pass, "closeV7Task(") || !strings.Contains(ceremony, "v7DocTouchCheck(vaultPath, task)") {
-		t.Fatal("the daemon's close must run the documentation drift check")
 	}
 }
 

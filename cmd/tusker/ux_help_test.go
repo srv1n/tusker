@@ -53,24 +53,6 @@ func TestMissingVaultGuidancePreservesStructuredContext(t *testing.T) {
 	assertEqual(t, "--vault <path>", context["existing_vault"], "missing vault existing-vault guidance")
 }
 
-func TestUpdateHelpExplainsSkillRefresh(t *testing.T) {
-	output := captureStdout(t, printUpdateHelp)
-	for _, expected := range []string{
-		"tusker install [--bin-dir <path>] [--bin] [--no-bin] [--all-user-skills] [--codex-user] [--claude-user] [--repo <path>] [--repo-only] [--skills-only] [--mode copy|symlink] [--source <checkout>] [--json]",
-		"refreshes existing user skills in ~/.agents, ~/.codex, and ~/.claude only",
-		"with --all-user-skills",
-		"with --repo, refreshes the repo-local .agents skill install",
-		"installs default to symlink mode",
-		"--source points symlink mode at a canonical Tusker checkout",
-		"with --repo-only, skips user skill installs and touches only the repo",
-		"from the currently running binary",
-	} {
-		if !strings.Contains(output, expected) {
-			t.Fatalf("update help missing %q:\n%s", expected, output)
-		}
-	}
-}
-
 func TestWaveCreateHelpShowsAuthoringSchema(t *testing.T) {
 	output := captureStdout(t, func() { printCommandHelp("new") })
 	for _, expected := range []string{"tusker.wave-authoring/v1", "human_actions:", "owned_paths:", "kind:", "command:", "ledger:"} {

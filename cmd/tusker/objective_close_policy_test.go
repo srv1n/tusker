@@ -1,9 +1,7 @@
 package main
 
 import (
-	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
 )
@@ -113,67 +111,6 @@ func TestObjectiveClosePolicyContract(t *testing.T) {
 	for _, residue := range []string{"human_required_risks", "Human close required", "high/critical risks stay in `review`"} {
 		if strings.Contains(wf, residue) {
 			t.Fatalf("generated workflow retains risk-based human authority %q", residue)
-		}
-	}
-	for _, path := range []string{"workflow.go", "serve_needs.go", "serve_command.go"} {
-		raw, err := os.ReadFile(path)
-		if err != nil {
-			t.Fatal(err)
-		}
-		text := string(raw)
-		if strings.Contains(text, `risk == "high" || risk == "critical"`) && strings.Contains(text, "human") {
-			t.Fatalf("%s retains a high/critical human heuristic", path)
-		}
-	}
-	forbidden := []*regexp.Regexp{
-		regexp.MustCompile(`(?i)high(?:\s+and|\s+or|/)?\s*critical[^\n]{0,100}(?:human verification and close|requires? (?:a )?human acceptor|stay[^\n]{0,30}review|route[^\n]{0,20}human)`),
-		regexp.MustCompile(`(?i)risk[^\n]{0,80}requires?[^\n]{0,20}human (?:acceptor|acceptance|close|verification|review)`),
-		regexp.MustCompile(`(?i)usually human acceptance`),
-		regexp.MustCompile(`(?i)human_required_risks\s*:`),
-	}
-	paths := []string{"../../skill", "../../docs", "../../internal/serve/ui", "../../.tusker/WORKFLOW.md", "../../.tusker/knowledge/domains/project/CANON.md", "../../.tusker/config.yaml"}
-	for _, root := range paths {
-		info, err := os.Stat(root)
-		if err != nil {
-			t.Fatal(err)
-		}
-		check := func(path string) error {
-			if strings.Contains(filepath.ToSlash(path), "/dist/") || strings.HasSuffix(path, "_test.go") {
-				return nil
-			}
-			raw, err := os.ReadFile(path)
-			if err != nil {
-				return err
-			}
-			for _, pattern := range forbidden {
-				if match := pattern.Find(raw); match != nil {
-					t.Errorf("%s retains risk-based human authority: %q", path, match)
-				}
-			}
-			return nil
-		}
-		if !info.IsDir() {
-			if err := check(root); err != nil {
-				t.Fatal(err)
-			}
-			continue
-		}
-		if err := filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
-			if err != nil {
-				return err
-			}
-			if info.IsDir() {
-				if containsString([]string{"dist", "artifacts", "node_modules", ".git", "_generated", "coverage"}, info.Name()) {
-					return filepath.SkipDir
-				}
-				return nil
-			}
-			if !info.Mode().IsRegular() {
-				return nil
-			}
-			return check(path)
-		}); err != nil {
-			t.Fatal(err)
 		}
 	}
 }

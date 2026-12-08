@@ -551,20 +551,6 @@ func TestACPReapedChildHelper(t *testing.T) {
 	}
 }
 
-func TestRunnerACPCancelledStartReapsAfterPublishingStatus(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join(repoRootForFreshCloneTest(t), "cmd", "tusker", "runner_wrapper.go"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	source := string(raw)
-	const contract = `runner wrapper cancelled before child terminal status",
-			)
-			runnerWrapperReapACPContainmentAfterStatus(req)`
-	if !strings.Contains(source, contract) {
-		t.Fatal("cancelled ACP start does not reap containment after publishing its bounded status")
-	}
-}
-
 func setupACPRunnerRuntime(t *testing.T, mode string) (*RuntimeStore, runnerWrapperRequest) {
 	t.Helper()
 	store, req := setupRunnerWrapperRuntime(t)

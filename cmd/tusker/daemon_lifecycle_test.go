@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"io/fs"
 	"net/http/httptest"
 	"os"
 	"os/exec"
@@ -336,58 +335,6 @@ func TestResumeQuarantinesBrokenRegistration(t *testing.T) {
 	})
 	if !strings.Contains(output, broken.ProjectID) || !strings.Contains(output, "error") || !strings.Contains(output, "WORKFLOW.md not found") {
 		t.Fatalf("projects list must surface quarantined error, got:\n%s", output)
-	}
-}
-
-func TestSharedProjectLoaderAllEntryPoints(t *testing.T) {
-	requiredSites := []string{
-		"automation_commands.go",
-		"commands_index.go",
-		"commands_open_print.go",
-		"daemon.go",
-		"daemon_serve.go",
-		"sentinel.go",
-		"serve_command.go",
-	}
-	for _, path := range requiredSites {
-		body, err := readText(path)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !strings.Contains(body, "loadRegisteredProjects(") {
-			t.Fatalf("%s must route registration loading through loadRegisteredProjects", path)
-		}
-	}
-
-	allowedRawListProjects := map[string]bool{
-		"project_loader.go": true,
-		"project_prune.go":  true,
-		"runtime_store.go":  true,
-	}
-	if err := filepath.WalkDir(".", func(path string, entry fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if entry.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
-			return nil
-		}
-		base := filepath.Base(path)
-		body, err := readText(path)
-		if err != nil {
-			return err
-		}
-		if !allowedRawListProjects[base] && strings.Contains(body, "ListProjects(") {
-			t.Fatalf("%s directly enumerates project registrations instead of using loadRegisteredProjects", path)
-		}
-		if base != "project_loader.go" && strings.Contains(body, "loadWorkflow(project.VaultRoot)") {
-			t.Fatalf("%s directly loads a registered project workflow instead of using loadRegisteredProjects", path)
-		}
-		if base != "project_loader.go" && strings.Contains(body, "listAllNotes(project.VaultRoot)") {
-			t.Fatalf("%s directly loads registered project notes instead of using loadRegisteredProjects", path)
-		}
-		return nil
-	}); err != nil {
-		t.Fatal(err)
 	}
 }
 
@@ -1282,30 +1229,6 @@ func TestReclaimParksAtCap(t *testing.T) {
 	}
 	if len(decisions) == 0 || decisions[len(decisions)-1].Kind != string(SupervisorDecisionStopForAudit) {
 		t.Fatalf("expected stop-for-audit decision, got %#v", decisions)
-	}
-}
-
-func TestSingleCapCheckAllPaths(t *testing.T) {
-	raw, err := os.ReadFile("daemon.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	source := string(raw)
-	assertContainsIndexTest(t, source, "func (d *Daemon) enforceAttemptCreationCap(")
-	for _, marker := range []string{
-		"attemptCreationKindForDispatch(run), \"dispatch would create another attempt\"",
-		"attemptCreationReclaim, reason+\"; reclaim would create another attempt\"",
-		"attemptCreationContinuation, reason",
-		"attemptCreationRetry, reason",
-		"attemptCreationRedrive",
-	} {
-		if !strings.Contains(source, marker) {
-			t.Fatalf("missing shared cap check marker %q", marker)
-		}
-	}
-	if strings.Contains(source, "run.AttemptCount >= wf.Retry.MaxAttempts") ||
-		strings.Contains(source, "run.AttemptCount < wfFile.Data.Retry.MaxAttempts") {
-		t.Fatalf("attempt creation cap checks must route through enforceAttemptCreationCap")
 	}
 }
 

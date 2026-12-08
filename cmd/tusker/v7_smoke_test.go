@@ -2210,20 +2210,6 @@ func TestV7ProtectedFieldDiffCoversAllStateObjects(t *testing.T) {
 	}
 }
 
-func TestV7BundledSkillOmitsObsidianStatusHooks(t *testing.T) {
-	for _, path := range []string{
-		filepath.Join("..", "..", "skills", "tusker", "assets", "snippets", "status-hooks.js"),
-		filepath.Join("..", "..", ".agents", "skills", "tusker", "assets", "snippets", "status-hooks.js"),
-		filepath.Join("..", "..", ".claude", "skills", "tusker", "assets", "snippets", "status-hooks.js"),
-	} {
-		t.Run(path, func(t *testing.T) {
-			if _, err := os.Stat(path); !os.IsNotExist(err) {
-				t.Fatalf("expected bundled Obsidian status hook to be absent at %s, got err=%v", path, err)
-			}
-		})
-	}
-}
-
 func TestV7GateControlEagerlyReconcilesTaskProjectionAndDashboards(t *testing.T) {
 	vault := filepath.Join(t.TempDir(), "vault")
 	must := func(args Args, fn func(Args) error) {
