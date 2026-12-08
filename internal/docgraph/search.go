@@ -3,6 +3,7 @@ package docgraph
 import (
 	"sort"
 	"strings"
+	"unicode"
 )
 
 // Match is one row of a docs find answer: the document that satisfied the
@@ -71,13 +72,24 @@ const (
 	weightBody         = 1
 )
 
+// WeakScorePerTerm is the per-term score below which a best hit is weak: under
+// it, the average term reached no keyword, title or subject (read_when,
+// question, verdict or body only). Chosen on rzn (1,063 docs): on-topic
+// queries score 5 to 10 per term ("flaky tests" 5, "backup restore" 8);
+// misses score 1 to 4.5 ("kubernetes" 1, "disk space" 4 on the wrong doc,
+// "prompt injection" 4 on a credential-injection survey).
+const WeakScorePerTerm = 5
+
 // Find runs a deterministic, bounded full-text search over subject, title,
 // keywords, read_when, question, verdict and body. Each query term scores the
-// weight of the best field it appears in; a document's score is the sum.
-// Multi-word queries require every term; when that yields nothing the search
-// falls back to any term. Ties break by kind (doc, proposal, decision,
-// evidence), then hub documents, then path. skip_when is guidance only and
-// never a positive match.
+// weight of the best field it appears in, by its exact text or by its word
+// stem (publish matches publication, expiry matches expire); a document's
+// score is the sum. Multi-word queries require every term; when that yields
+// nothing, or only weak hits (best score under WeakScorePerTerm per term), the
+// search falls back to any term and ranks by score, best first. Ties break by
+// terms matched, kind (doc, proposal, decision, evidence), then hub
+// documents, then path. skip_when is guidance only and never a positive
+// match.
 //
 // Options filter by domain, topic, kind and status; a non-positive limit uses
 // DefaultFindLimit so no caller turns a worker-facing query into a tree dump.
@@ -99,9 +111,11 @@ func Find(corpus Corpus, query string, options FindOptions) FindResult {
 	}
 
 	scored := scoreDocuments(candidates, terms, !options.AnyTerm)
-	result.AnyTerm = options.AnyTerm
-	if len(scored) == 0 && len(terms) > 1 {
+	if len(terms) > 1 && !options.AnyTerm && (len(scored) == 0 || bestScore(scored) < WeakScorePerTerm*len(terms)) {
 		scored = scoreDocuments(candidates, terms, false)
+	}
+	result.AnyTerm = len(scored) > 0 && len(terms) > 1 && coveredTerms(scored) < len(terms)
+	if options.AnyTerm {
 		result.AnyTerm = len(scored) > 0
 	}
 	if len(scored) == 0 {
@@ -118,6 +132,9 @@ func Find(corpus Corpus, query string, options FindOptions) FindResult {
 	sort.SliceStable(scored, func(i, j int) bool {
 		if scored[i].score != scored[j].score {
 			return scored[i].score > scored[j].score
+		}
+		if scored[i].matched != scored[j].matched {
+			return scored[i].matched > scored[j].matched
 		}
 		if ki, kj := kindRank(scored[i].doc.Kind), kindRank(scored[j].doc.Kind); ki != kj {
 			return ki < kj
@@ -207,8 +224,30 @@ func isSuperseded(doc Document) bool {
 }
 
 type scoredDoc struct {
-	doc   Document
-	score int
+	doc     Document
+	score   int
+	matched int
+}
+
+func bestScore(scored []scoredDoc) int {
+	best := 0
+	for _, hit := range scored {
+		if hit.score > best {
+			best = hit.score
+		}
+	}
+	return best
+}
+
+// coveredTerms is the most query terms any one scored document holds.
+func coveredTerms(scored []scoredDoc) int {
+	best := 0
+	for _, hit := range scored {
+		if hit.matched > best {
+			best = hit.matched
+		}
+	}
+	return best
 }
 
 func scoreDocuments(corpus Corpus, terms []string, requireAll bool) []scoredDoc {
@@ -225,19 +264,21 @@ func scoreDocuments(corpus Corpus, terms []string, requireAll bool) []scoredDoc 
 		if total == 0 || (requireAll && matchedTerms < len(terms)) {
 			continue
 		}
-		scored = append(scored, scoredDoc{doc: doc, score: total})
+		scored = append(scored, scoredDoc{doc: doc, score: total, matched: matchedTerms})
 	}
 	return scored
 }
 
-// searchFields holds a document's lower-cased searchable text.
+// searchFields holds a document's lower-cased searchable text and, built on
+// first use, the word stems of each field.
 type searchFields struct {
 	subject, title, readWhen, question, verdict, body string
 	keywords                                          []string
+	stems                                             map[string]map[string]bool
 }
 
-func searchFieldsOf(doc Document) searchFields {
-	fields := searchFields{
+func searchFieldsOf(doc Document) *searchFields {
+	fields := &searchFields{
 		subject:  strings.ToLower(strings.TrimSpace(doc.Subject)),
 		title:    strings.ToLower(describeTitle(doc)),
 		readWhen: strings.ToLower(discoveryText(doc, "read_when")),
@@ -253,7 +294,26 @@ func searchFieldsOf(doc Document) searchFields {
 	return fields
 }
 
-func (f searchFields) score(term string) int {
+// bodyRepeats is how often a term must recur in the body for a body-only hit
+// to score weightBody+1: a document that keeps returning to a term outranks
+// one that mentions it once.
+const bodyRepeats = 5
+
+func (f *searchFields) score(term string) int {
+	exact := f.exactScore(term)
+	if exact >= weightKeyword {
+		return exact
+	}
+	if stemmed := f.stemScore(StemWord(term)); stemmed > exact {
+		return stemmed
+	}
+	if exact == weightBody && strings.Count(f.body, term) >= bodyRepeats {
+		return weightBody + 1
+	}
+	return exact
+}
+
+func (f *searchFields) exactScore(term string) int {
 	if f.subject == term {
 		return weightSubjectExact
 	}
@@ -284,6 +344,97 @@ func (f searchFields) score(term string) int {
 		return weightBody
 	}
 	return 0
+}
+
+// stemScore is the weight of the best field holding a word with the given
+// stem. A word's stem is a prefix of the word, so a field without the stem as
+// text is skipped without tokenizing it.
+func (f *searchFields) stemScore(stem string) int {
+	if len(stem) < minStem {
+		return 0
+	}
+	if f.stemIn("subject", f.subject, stem) {
+		return weightSubject
+	}
+	if f.stemIn("title", f.title, stem) {
+		return weightTitle
+	}
+	for _, keyword := range f.keywords {
+		if f.stemIn("keyword:"+keyword, keyword, stem) {
+			return weightKeyword
+		}
+	}
+	for _, field := range []struct {
+		name, text string
+		weight     int
+	}{{"read_when", f.readWhen, weightReadWhen}, {"question", f.question, weightQuestion}, {"verdict", f.verdict, weightVerdict}, {"body", f.body, weightBody}} {
+		if f.stemIn(field.name, field.text, stem) {
+			return field.weight
+		}
+	}
+	return 0
+}
+
+func (f *searchFields) stemIn(name, text, stem string) bool {
+	if !strings.Contains(text, stem) {
+		return false
+	}
+	set, ok := f.stems[name]
+	if !ok {
+		set = map[string]bool{}
+		for _, word := range strings.FieldsFunc(text, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }) {
+			set[StemWord(word)] = true
+		}
+		if f.stems == nil {
+			f.stems = map[string]map[string]bool{}
+		}
+		f.stems[name] = set
+	}
+	return set[stem]
+}
+
+// minStem is the shortest stem the stemmer returns; a shorter root would
+// match unrelated words.
+const minStem = 4
+
+var (
+	inflectionSuffixes = []string{"ing", "ed", "es", "s"}
+	derivationSuffixes = []string{"ication", "ations", "ation", "ments", "ment", "ness", "ity", "ency", "ence", "ancy", "ance", "ent", "ant", "ish", "ion", "ers", "er", "ly", "y", "e"}
+)
+
+// StemWord reduces a lower-case word to a rough root by stripping common
+// inflection and derivation suffixes, so publish, publishes and publication
+// meet at "publ", expire, expiry and expiration at "expir", and concurrent and
+// concurrency at "concurr". It is deliberately small: a stem is never shorter
+// than minStem characters, so short words stay whole.
+func StemWord(word string) string {
+	word = strings.ToLower(word)
+	if len(word) <= minStem {
+		return word
+	}
+	if strings.HasSuffix(word, "ies") && len(word)-3+1 >= minStem {
+		word = word[:len(word)-3] + "y"
+	} else if !strings.HasSuffix(word, "ss") && !strings.HasSuffix(word, "us") && !strings.HasSuffix(word, "is") {
+		word = stripFirst(word, inflectionSuffixes)
+	}
+	for pass := 0; pass < 2; pass++ {
+		word = stripFirst(word, derivationSuffixes)
+	}
+	if len(word) >= minStem+2 && strings.HasSuffix(word, "at") {
+		word = word[:len(word)-2]
+	}
+	return word
+}
+
+// stripFirst removes the first listed suffix that leaves at least minStem
+// characters.
+func stripFirst(word string, suffixes []string) string {
+	for _, suffix := range suffixes {
+		if strings.HasSuffix(word, suffix) && len(word)-len(suffix) >= minStem {
+			return word[:len(word)-len(suffix)]
+		}
+	}
+	return word
 }
 
 // describeTitle is the front-matter title or the first heading.

@@ -25,16 +25,16 @@ func TestDocsFindOutputIncludesDiscoveryGuidance(t *testing.T) {
 	result.Matches[0].Line = strings.Repeat("long line ", 30)
 	readable := renderDocsFind(result, nil)
 	lines := strings.Split(strings.TrimSpace(readable), "\n")
-	if len(lines) != 2 || lines[0] != "docs/system/storage.md:42  doc/current" {
-		t.Fatalf("a hit is two lines, path:line then kind/status: %q", readable)
+	if len(lines) != 3 || lines[0] != "1 document" || lines[1] != "docs/system/storage.md:42  doc/current" {
+		t.Fatalf("the first line is the hit count, then a hit is two lines, path:line then kind/status: %q", readable)
 	}
 	for _, want := range []string{"latency cost tradeoff", "skip: only when changing the login UI", " · > long line"} {
-		if !strings.Contains(lines[1], want) {
-			t.Fatalf("second line missing %q: %q", want, lines[1])
+		if !strings.Contains(lines[2], want) {
+			t.Fatalf("second line missing %q: %q", want, lines[2])
 		}
 	}
-	if i := strings.Index(lines[1], "> "); len([]rune(lines[1][i+2:])) > 120 {
-		t.Fatalf("best line exceeds 120 characters: %q", lines[1])
+	if i := strings.Index(lines[2], "> "); len([]rune(lines[2][i+2:])) > 120 {
+		t.Fatalf("best line exceeds 120 characters: %q", lines[2])
 	}
 	stock := renderDocsFind(result, map[string]bool{"only when changing the login UI": true})
 	if strings.Contains(stock, "skip:") {
@@ -44,7 +44,15 @@ func TestDocsFindOutputIncludesDiscoveryGuidance(t *testing.T) {
 	if more := renderDocsFind(result, nil); !strings.Contains(more, "+8 more: tusker docs find \"latency\" --limit 9") {
 		t.Fatalf("a truncated answer names the command for the rest: %q", more)
 	}
+	if head := strings.SplitN(renderDocsFind(result, nil), "\n", 2)[0]; head != "9 documents" {
+		t.Fatalf("the first line counts every match, not only the printed ones: %q", head)
+	}
 	result.Truncated = false
+	result.AnyTerm = true
+	if head := strings.SplitN(renderDocsFind(result, nil), "\n", 2)[0]; head != "9 documents; none holds every term, best first" {
+		t.Fatalf("an any-term answer says so on the first line: %q", head)
+	}
+	result.AnyTerm = false
 
 	encoded, err := json.Marshal(result)
 	if err != nil {

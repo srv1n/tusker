@@ -408,14 +408,6 @@ func scalarString(value any) string {
 	return ""
 }
 
-// docsFindWeakScore is the per-term score below which the best hit is weak:
-// under it, the average term reached no keyword, title or subject (read_when,
-// question, verdict or body only). Chosen on rzn (1,063 docs): on-topic
-// queries score 5 to 10 per term ("flaky tests" 5, "backup restore" 8);
-// misses score 1 to 4.5 ("kubernetes" 1, "disk space" 4 on the wrong doc,
-// "prompt injection" 4 on a credential-injection survey).
-const docsFindWeakScore = 5
-
 // docsFindWeak reports a miss worth showing the tree for: nothing matched,
 // only some terms matched anywhere, or the best hit is a body scrape.
 func docsFindWeak(result docgraph.FindResult) bool {
@@ -426,7 +418,7 @@ func docsFindWeak(result docgraph.FindResult) bool {
 	if terms == 0 {
 		terms = 1
 	}
-	return result.Matches[0].Score < docsFindWeakScore*terms
+	return result.Matches[0].Score < docgraph.WeakScorePerTerm*terms
 }
 
 func docsTreeCmd(args Args) error {
@@ -473,7 +465,7 @@ func docsTreeCmd(args Args) error {
 func renderDocsFind(result docgraph.FindResult, stockSkip map[string]bool) string {
 	var builder strings.Builder
 	if len(result.Matches) == 0 {
-		fmt.Fprintf(&builder, "No document matches %q.\n", result.Query)
+		fmt.Fprintf(&builder, "0 documents match %q.\n", result.Query)
 		if len(result.Suggestions) > 0 {
 			builder.WriteString("Closest subjects:\n")
 			for _, suggestion := range result.Suggestions {
@@ -481,6 +473,19 @@ func renderDocsFind(result docgraph.FindResult, stockSkip map[string]bool) strin
 			}
 		}
 		return builder.String()
+	}
+	total := result.TotalMatches
+	if total < len(result.Matches) {
+		total = len(result.Matches)
+	}
+	noun := "documents"
+	if total == 1 {
+		noun = "document"
+	}
+	if result.AnyTerm {
+		fmt.Fprintf(&builder, "%d %s; none holds every term, best first\n", total, noun)
+	} else {
+		fmt.Fprintf(&builder, "%d %s\n", total, noun)
 	}
 	for _, match := range result.Matches {
 		head := match.Path

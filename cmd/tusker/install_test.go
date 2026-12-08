@@ -394,6 +394,7 @@ func TestUpdateCommandRefreshesRepoSkills(t *testing.T) {
 	assertContainsIndexTest(t, agents, "Use the `tusker` skill for tracked work.")
 	assertContainsIndexTest(t, agents, "`tusker done <TASK-ID> --by agent:<you>`")
 	assertContainsIndexTest(t, agents, "map `docs/system/INDEX.md`, search `tusker docs find <terms>`")
+	assertContainsIndexTest(t, agents, "## Tusker\n\nBefore answering how or why, run `tusker docs find <2-4 keywords>` and read the hit before grepping code.\n")
 	assertContainsIndexTest(t, agents, "`tusker list --next`")
 	assertContainsIndexTest(t, agents, "read the whole ticket with `tusker show <TASK-ID>`")
 	assertContainsIndexTest(t, agents, "Do not read `.tusker/events`, `_generated`, `attempts`, `evidence`, `Attachments`, raw logs, or full task files")
@@ -703,4 +704,44 @@ func installSkillPayload(destination string) error {
 
 func installSkillPayloadCopy(destination string) error {
 	return installSkillPayloadCopyFrom(destination, "")
+}
+
+func TestRepoOnlyUpdateReplacesTheOldPointerBlockAndKeepsClaudeImport(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	repo := t.TempDir()
+	old := strings.Join([]string{
+		tuskerPointerBegin,
+		"## Tusker",
+		"",
+		"Use the `tusker` skill for tracked work. Project knowledge starts at `.tusker/SKILL.md`.",
+		"",
+		"- Put noisy logs in `.tusker/scratch/<TASK-ID>/`; scratch is deleted when the task closes.",
+		tuskerPointerEnd,
+	}, "\n")
+	if err := writeText(filepath.Join(repo, "AGENTS.md"), "Rule one.\n\n"+old+"\n"); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeText(filepath.Join(repo, "CLAUDE.md"), "@AGENTS.md\n\nClaude rule.\n"); err != nil {
+		t.Fatal(err)
+	}
+	if err := updateCmd(Args{"repo": repo, "repo-only": "true", "no-bin": "true", "quiet": "true"}); err != nil {
+		t.Fatal(err)
+	}
+	agents, err := readText(filepath.Join(repo, "AGENTS.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertContainsIndexTest(t, agents, "Rule one.")
+	assertContainsIndexTest(t, agents, "## Tusker\n\nBefore answering how or why, run `tusker docs find <2-4 keywords>` and read the hit before grepping code.\n")
+	assertNotContainsIndexTest(t, agents, "starts at `.tusker/SKILL.md`")
+	if count := strings.Count(agents, tuskerPointerBegin); count != 1 {
+		t.Fatalf("the old block must be replaced in place, got %d blocks:\n%s", count, agents)
+	}
+	claude, err := readText(filepath.Join(repo, "CLAUDE.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertNotContainsIndexTest(t, claude, tuskerPointerBegin)
 }

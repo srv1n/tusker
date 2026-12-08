@@ -1184,6 +1184,8 @@ func renderTuskerPointerBlock(readmeLink string) string {
 		tuskerPointerBegin,
 		"## Tusker",
 		"",
+		"Before answering how or why, run `tusker docs find <2-4 keywords>` and read the hit before grepping code.",
+		"",
 		"Use the `tusker` skill for tracked work. Project knowledge lives in `docs/system/`: map `docs/system/INDEX.md`, search `tusker docs find <terms>` (a weak hit prints the docs tree).",
 		"",
 		"- Pick work with `tusker list --next`; read the whole ticket with `tusker show <TASK-ID>`, never through `head` or `tail`: its header counts the rows and checks, and it ends with `end of ticket` or a `+N lines` footer (neither means it was cut; rerun it).",
