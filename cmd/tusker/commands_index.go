@@ -906,6 +906,11 @@ func listNotesCmd(args Args) error {
 	taskCounts := taskCountsByScopedRecords(records)
 	waveMembers := listWaveMemberKeys(records, waveID)
 	hiddenClosed := map[string]int{}
+	// Bare `list tasks` in text mode shows what can be picked up now: ready,
+	// review and rework, by priority. Everything else is counted in the footer.
+	actionable := noteType == "task" && args["_implicit_open"] != "" && !args.Bool("json") && format == "table" &&
+		epic == "" && waveID == "" && status == "" && assignee == "" && owner == "" && !runnableOnly && !runningOnly && !mineOnly
+	hiddenOpen := map[string]int{}
 	var rows []listRecord
 	for _, record := range records {
 		note := record.Note
@@ -946,6 +951,10 @@ func listNotesCmd(args Args) error {
 		if closedOnly && isOpenWorkStatus(stringField(note.Data, "status")) {
 			continue
 		}
+		if actionable && !listActionableStatus(stringField(note.Data, "status")) {
+			hiddenOpen[strings.ToLower(strings.TrimSpace(stringField(note.Data, "status")))]++
+			continue
+		}
 		if runnableOnly && !isV7RunnableAgentTask(note) {
 			continue
 		}
@@ -964,10 +973,21 @@ func listNotesCmd(args Args) error {
 		rows = append(rows, record)
 	}
 	sortListRecords(rows)
+	if actionable {
+		sortActionableRows(rows)
+	}
 	totalRows := len(rows)
 	truncated := 0
+	// Text lists of tasks stop at 20 rows unless --limit says otherwise; JSON
+	// and --format ids stay unbounded by default.
+	capHit := false
+	if _, given := args["limit"]; !given && limit == 0 && noteType != "epic" && !args.Bool("json") && format == "table" {
+		limit, capHit = 20, true
+	}
+	var cutRows []listRecord
 	if limit > 0 && len(rows) > limit {
 		truncated = len(rows) - limit
+		cutRows = rows[limit:]
 		rows = rows[:limit]
 	}
 	if args.Bool("json") {
@@ -1028,7 +1048,7 @@ func listNotesCmd(args Args) error {
 		return nil
 	}
 	if len(rows) > 0 {
-		fmt.Print(renderListTable(rows, taskCounts, args))
+		fmt.Print(renderListRows(rows, taskCounts, args))
 	}
 	if len(rows) == 0 && !args.Bool("quiet") {
 		if args.String("type") == "" && noteType == "epic" && epic == "" && args.String("project") == "" {
@@ -1037,13 +1057,75 @@ func listNotesCmd(args Args) error {
 			fmt.Println("(no matches)")
 		}
 	}
-	if truncated > 0 && !args.Bool("quiet") {
-		fmt.Printf("(...and %d more; use a narrower filter or a higher --limit)\n", truncated)
-	}
-	if note := hiddenClosedFooter(hiddenClosed); note != "" && !args.Bool("quiet") {
-		fmt.Println(note)
+	if !args.Bool("quiet") {
+		if note := listMoreFooter(cutRows, hiddenOpen, capHit || actionable); note != "" {
+			fmt.Println(note)
+		}
+		if !actionable {
+			if note := hiddenClosedFooter(hiddenClosed); note != "" {
+				fmt.Println(note)
+			}
+		}
 	}
 	return nil
+}
+
+func listActionableStatus(status string) bool {
+	switch strings.ToLower(strings.TrimSpace(status)) {
+	case "ready", "review", "rework":
+		return true
+	}
+	return false
+}
+
+// sortActionableRows orders the default task view by priority, then review
+// before rework before ready, then ID.
+func sortActionableRows(rows []listRecord) {
+	sort.SliceStable(rows, func(i, j int) bool {
+		left, right := rows[i].Note, rows[j].Note
+		if lp, rp := priorityRank(stringField(left.Data, "priority")), priorityRank(stringField(right.Data, "priority")); lp != rp {
+			return lp < rp
+		}
+		if ls, rs := listStatusRank(stringField(left.Data, "status")), listStatusRank(stringField(right.Data, "status")); ls != rs {
+			return ls < rs
+		}
+		return stringField(left.Data, "id") < stringField(right.Data, "id")
+	})
+}
+
+// listMoreFooter names what a list left out, by status, and the exact flags
+// that show it: `+104 ready, 291 backlog, 12 idea: --status <s> --limit <n>`.
+func listMoreFooter(cut []listRecord, hidden map[string]int, tasks bool) string {
+	counts := map[string]int{}
+	for _, row := range cut {
+		counts[strings.ToLower(strings.TrimSpace(stringField(row.Note.Data, "status")))]++
+	}
+	for status, n := range hidden {
+		counts[status] += n
+	}
+	if len(counts) == 0 {
+		return ""
+	}
+	var statuses []string
+	for status := range counts {
+		statuses = append(statuses, status)
+	}
+	sort.Slice(statuses, func(i, j int) bool {
+		li, lj := listStatusRank(statuses[i]), listStatusRank(statuses[j])
+		if li != lj {
+			return li < lj
+		}
+		return statuses[i] < statuses[j]
+	})
+	parts := make([]string, 0, len(statuses))
+	for _, status := range statuses {
+		parts = append(parts, fmt.Sprintf("%d %s", counts[status], fallback(status, "-")))
+	}
+	flags := "--status <s> --limit <n>"
+	if !tasks {
+		flags = "--limit <n>"
+	}
+	return "+" + strings.Join(parts, ", ") + ": " + flags
 }
 
 // hiddenClosedFooter says how many closed tasks the default open-only view
@@ -1059,60 +1141,6 @@ func hiddenClosedFooter(hidden map[string]int) string {
 		return ""
 	}
 	return strings.Join(parts, ", ") + " hidden, --all to show"
-}
-
-type listTableColumn struct {
-	Header       string
-	Min          int
-	Max          int
-	Shrink       bool
-	DropPriority int
-}
-
-func renderListTable(rows []listRecord, taskCounts map[string]map[string]int, args Args) string {
-	if len(rows) == 0 {
-		return ""
-	}
-	if allListRowsAreKind(rows, "epic") {
-		return renderEpicListTable(rows, taskCounts, args)
-	}
-	return renderWorkListTable(rows, args)
-}
-
-func renderEpicListTable(rows []listRecord, taskCounts map[string]map[string]int, args Args) string {
-	showProject := args.Bool("all-projects")
-	columns := []listTableColumn{}
-	if showProject {
-		columns = append(columns, listTableColumn{Header: "Project", Min: 7, Max: 14, Shrink: true, DropPriority: 60})
-	}
-	columns = append(columns,
-		listTableColumn{Header: "ID", Min: 4, Max: 8},
-		listTableColumn{Header: "Status", Min: 6, Max: 10},
-		listTableColumn{Header: "Open", Min: 4, Max: 5},
-		listTableColumn{Header: "Done", Min: 4, Max: 5, DropPriority: 70},
-		listTableColumn{Header: "Title", Min: 16, Max: 34, Shrink: true},
-		listTableColumn{Header: "Summary", Min: 20, Max: 64, Shrink: true, DropPriority: 100},
-	)
-	tableRows := make([][]string, 0, len(rows))
-	for _, row := range rows {
-		note := row.Note
-		id := stringField(note.Data, "id")
-		counts := epicTaskCount(taskCounts, scopedEpicKey(row.Project, id))
-		cells := []string{}
-		if showProject {
-			cells = append(cells, row.Project)
-		}
-		cells = append(cells,
-			id,
-			fallback(stringField(note.Data, "status"), "-"),
-			strconv.Itoa(counts["open"]),
-			strconv.Itoa(counts["done"]),
-			stringField(note.Data, "title"),
-			listEpicSummary(note),
-		)
-		tableRows = append(tableRows, cells)
-	}
-	return renderASCIIListTable(columns, tableRows, terminalOutputWidth(args))
 }
 
 func listEpicSummary(note Note) string {
@@ -1140,273 +1168,36 @@ func firstListParagraph(value string) string {
 	return strings.Join(lines, " ")
 }
 
-func renderWorkListTable(rows []listRecord, args Args) string {
+// renderListRows prints one row per record, single-spaced and unpadded:
+// `ID status prio title` for tasks and `ACR n open/n done title` for epics.
+// Titles are never shortened.
+func renderListRows(rows []listRecord, taskCounts map[string]map[string]int, args Args) string {
+	var out strings.Builder
 	showProject := args.Bool("all-projects")
-	columns := []listTableColumn{}
-	if showProject {
-		columns = append(columns, listTableColumn{Header: "Project", Min: 7, Max: 14, Shrink: true, DropPriority: 60})
-	}
-	columns = append(columns,
-		listTableColumn{Header: "ID", Min: 10, Max: 14, Shrink: true},
-		listTableColumn{Header: "Type", Min: 4, Max: 6, DropPriority: 90},
-		listTableColumn{Header: "Status", Min: 6, Max: 10},
-		listTableColumn{Header: "Ready", Min: 5, Max: 16, Shrink: true, DropPriority: 70},
-		listTableColumn{Header: "Owner", Min: 8, Max: 18, Shrink: true, DropPriority: 80},
-		listTableColumn{Header: "Run", Min: 3, Max: 16, Shrink: true, DropPriority: 100},
-		listTableColumn{Header: "Title", Min: 16, Max: 64, Shrink: true},
-	)
-	tableRows := make([][]string, 0, len(rows))
 	for _, row := range rows {
 		note := row.Note
-		cells := []string{}
-		if showProject {
+		id := stringField(note.Data, "id")
+		var cells []string
+		if showProject && row.Project != "" {
 			cells = append(cells, row.Project)
 		}
-		cells = append(cells,
-			stringField(note.Data, "id"),
-			noteListKind(note.Data),
-			fallback(stringField(note.Data, "status"), "-"),
-			listReadinessLabel(note.Data),
-			listOwnerLabel(note.Data),
-			listRunningLabel(row),
-			stringField(note.Data, "title"),
-		)
-		tableRows = append(tableRows, cells)
-	}
-	return renderASCIIListTable(columns, tableRows, terminalOutputWidth(args))
-}
-
-func allListRowsAreKind(rows []listRecord, kind string) bool {
-	for _, row := range rows {
-		if noteListKind(row.Note.Data) != kind {
-			return false
-		}
-	}
-	return true
-}
-
-func listReadinessLabel(data map[string]any) string {
-	switch value := strings.TrimSpace(stringField(data, "readiness")); value {
-	case "":
-		return "-"
-	case "waiting_on_review":
-		return "review"
-	case "waiting_on_human":
-		return "human"
-	case "waiting_on_dependency":
-		return "blocked"
-	default:
-		return value
-	}
-}
-
-func listOwnerLabel(data map[string]any) string {
-	return fallback(firstNonEmpty(stringField(data, "next_owner"), stringField(data, "assignee")), "-")
-}
-
-func listRunningLabel(row listRecord) string {
-	if row.ActiveLease == nil {
-		return "-"
-	}
-	return fallback(row.ActiveLease.Owner, "active")
-}
-
-func renderASCIIListTable(columns []listTableColumn, rows [][]string, maxWidth int) string {
-	maxWidth = clampTerminalWidth(maxWidth)
-	cleanRows := make([][]string, len(rows))
-	for rowIndex, row := range rows {
-		cleanRows[rowIndex] = make([]string, len(row))
-		for cellIndex, cell := range row {
-			cleanRows[rowIndex][cellIndex] = compactListCell(cell)
-		}
-	}
-	columns, cleanRows = fitListTableColumns(columns, cleanRows, maxWidth)
-	widths := listTableWidths(columns, cleanRows, maxWidth)
-	var out []string
-	out = append(out, renderListTableLine(listTableHeaders(columns), widths))
-	out = append(out, renderListTableDivider(widths))
-	for _, row := range cleanRows {
-		out = append(out, renderListTableLine(row, widths))
-	}
-	return strings.Join(out, "\n") + "\n"
-}
-
-func fitListTableColumns(columns []listTableColumn, rows [][]string, maxWidth int) ([]listTableColumn, [][]string) {
-	for listTableMinimumTotalWidth(columns) > maxWidth {
-		dropIndex := -1
-		for i, column := range columns {
-			if column.DropPriority <= 0 {
-				continue
+		if noteListKind(note.Data) == "epic" {
+			counts := epicTaskCount(taskCounts, scopedEpicKey(row.Project, id))
+			cells = append(cells, id, fmt.Sprintf("%d open/%d done", counts["open"], counts["done"]))
+			if status := strings.TrimSpace(stringField(note.Data, "status")); status != "" && status != "ready" {
+				cells = append(cells, "["+status+"]")
 			}
-			if dropIndex < 0 || column.DropPriority > columns[dropIndex].DropPriority {
-				dropIndex = i
+		} else {
+			cells = append(cells, id, fallback(stringField(note.Data, "status"), "-"), fallback(stringField(note.Data, "priority"), "-"))
+			if row.ActiveLease != nil {
+				cells = append(cells, "running:"+fallback(row.ActiveLease.Owner, "active"))
 			}
 		}
-		if dropIndex < 0 {
-			break
-		}
-		columns = append(append([]listTableColumn{}, columns[:dropIndex]...), columns[dropIndex+1:]...)
-		for i, row := range rows {
-			if dropIndex >= len(row) {
-				continue
-			}
-			rows[i] = append(append([]string{}, row[:dropIndex]...), row[dropIndex+1:]...)
-		}
-	}
-	return columns, rows
-}
-
-func listTableMinimumTotalWidth(columns []listTableColumn) int {
-	widths := make([]int, 0, len(columns))
-	for _, column := range columns {
-		widths = append(widths, clampInt(listCellWidth(column.Header), column.Min, column.Max))
-	}
-	return listTableTotalWidth(widths)
-}
-
-func listTableHeaders(columns []listTableColumn) []string {
-	headers := make([]string, 0, len(columns))
-	for _, column := range columns {
-		headers = append(headers, column.Header)
-	}
-	return headers
-}
-
-func listTableWidths(columns []listTableColumn, rows [][]string, maxWidth int) []int {
-	widths := make([]int, len(columns))
-	for i, column := range columns {
-		widths[i] = clampInt(listCellWidth(column.Header), column.Min, column.Max)
-	}
-	for _, row := range rows {
-		for i, cell := range row {
-			if i >= len(widths) {
-				continue
-			}
-			widths[i] = clampInt(maxInt(widths[i], listCellWidth(cell)), columns[i].Min, columns[i].Max)
-		}
-	}
-	total := listTableTotalWidth(widths)
-	for total > maxWidth {
-		changed := false
-		for i := len(widths) - 1; i >= 0 && total > maxWidth; i-- {
-			if !columns[i].Shrink || widths[i] <= columns[i].Min {
-				continue
-			}
-			delta := minInt(widths[i]-columns[i].Min, total-maxWidth)
-			widths[i] -= delta
-			total -= delta
-			changed = true
-		}
-		if changed {
-			continue
-		}
-		for i := len(widths) - 1; i >= 0 && total > maxWidth; i-- {
-			if widths[i] <= columns[i].Min {
-				continue
-			}
-			delta := minInt(widths[i]-columns[i].Min, total-maxWidth)
-			widths[i] -= delta
-			total -= delta
-			changed = true
-		}
-		if !changed {
-			break
-		}
-	}
-	return widths
-}
-
-func listTableTotalWidth(widths []int) int {
-	total := 0
-	for _, width := range widths {
-		total += width
-	}
-	if len(widths) > 1 {
-		total += (len(widths) - 1) * 2
-	}
-	return total
-}
-
-func renderListTableDivider(widths []int) string {
-	cells := make([]string, 0, len(widths))
-	for _, width := range widths {
-		cells = append(cells, strings.Repeat("-", width))
-	}
-	return strings.TrimRight(strings.Join(cells, "  "), " ")
-}
-
-func renderListTableLine(cells []string, widths []int) string {
-	out := make([]string, 0, len(widths))
-	for i, width := range widths {
-		cell := ""
-		if i < len(cells) {
-			cell = cells[i]
-		}
-		out = append(out, padListCell(truncateListCell(cell, width), width))
-	}
-	return strings.TrimRight(strings.Join(out, "  "), " ")
-}
-
-func compactListCell(value string) string {
-	return strings.Join(strings.Fields(value), " ")
-}
-
-func truncateListCell(value string, width int) string {
-	if width <= 0 {
-		return ""
-	}
-	if listCellWidth(value) <= width {
-		return value
-	}
-	marker := "..."
-	markerWidth := listCellWidth(marker)
-	if width <= markerWidth {
-		return strings.Repeat(".", width)
-	}
-	return truncateListCellToWidth(value, width-markerWidth) + marker
-}
-
-func truncateListCellToWidth(value string, width int) string {
-	if width <= 0 {
-		return ""
-	}
-	var out strings.Builder
-	used := 0
-	for _, r := range value {
-		part := string(r)
-		partWidth := listCellWidth(part)
-		if used+partWidth > width {
-			break
-		}
-		out.WriteRune(r)
-		used += partWidth
+		cells = append(cells, strings.Join(strings.Fields(stringField(note.Data, "title")), " "))
+		out.WriteString(strings.Join(cells, " "))
+		out.WriteByte('\n')
 	}
 	return out.String()
-}
-
-func padListCell(value string, width int) string {
-	padding := width - listCellWidth(value)
-	if padding <= 0 {
-		return value
-	}
-	return value + strings.Repeat(" ", padding)
-}
-
-func listCellWidth(value string) int {
-	return displayCellWidth(value)
-}
-
-func clampInt(value, min, max int) int {
-	if max < min {
-		max = min
-	}
-	if value < min {
-		return min
-	}
-	if value > max {
-		return max
-	}
-	return value
 }
 
 func minInt(left, right int) int {

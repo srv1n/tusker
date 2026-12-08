@@ -49,7 +49,7 @@ Knowledge outside `docs/system/` is not referenceable until migrated; follow
 to documentation; work decisions stay with the tracker.
 
 Record source-backed facts in `docs/system/` and track work as tasks
-(`references/TRACK.md`). Run `tusker list docs --unbuilt`: every decision marked
+(`references/TRACK.md`). Run `tusker docs status --unbuilt`: every decision marked
 `drift` or `partial` needs an owning task.
 
 ## Validate

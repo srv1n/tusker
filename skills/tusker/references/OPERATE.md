@@ -8,7 +8,7 @@ tusker show <TASK-ID> --why              # first blocking cause and next action
 tusker show <TASK-ID> --proof            # acceptance rows without a passing check
 tusker show <TASK-ID> --closeout --json  # the gate and action a person owes
 tusker check                             # vault, docs and decision-ledger health
-tusker list docs --unbuilt               # decisions marked drift/partial and their owners
+tusker docs status --unbuilt              # decisions marked drift/partial and their owners
 ```
 
 The smallest command that names the task, its status, the open gate or the

@@ -272,7 +272,7 @@ routine routing so unused profiles do not consume context.
   and `--status` (`all` includes superseded; the default hides them and resolves
   a superseded hit forward) narrow it. Each hit prints subject, kind, status,
   path, `read_when` and the best matching line; JSON also reports
-  `total_matches` and `truncated`. `tusker list docs --grep` is the same search.
+  `total_matches` and `truncated`. `tusker docs find` is the search.
   A weak result (no hit, only some terms found, or a best score under 5 per
   term) prints the docs tree after the hits under "No strong match. Docs are
   organised as:"; `--tree` always prints it, and JSON carries `weak`, `score`
@@ -325,7 +325,7 @@ routine routing so unused profiles do not consume context.
 - `.tusker/` holds tracker state and thin pointers only; product decisions
   move to documentation while work and lifecycle decisions stay with the
   tracker.
-- `tusker list docs --dir [<managed-directory>] [--limit <n>] [--json]` returns one
+- `tusker docs browse [<managed-directory>] [--limit <n>] [--json]` returns one
   bounded directory level. It defaults to `docs/system`, accepts `--limit` up
   to 200, and includes folder summaries plus file discovery metadata.
 - `tusker show <subject-or-path> [--section <heading>] [--current]
@@ -343,7 +343,7 @@ routine routing so unused profiles do not consume context.
 - `tusker check --fix` rebuilds the index and graph from the same resolver. It
   includes metadata relationships, Markdown/Obsidian links, backlinks, and
   supersession edges; broken managed routes fail validation.
-- `tusker list docs --stale [--strict] [--json]` reports freshness. A doc
+- `tusker docs status --stale [--strict] [--json]` reports freshness. A doc
   is `stale` when commits touched its `describes` paths after its
   `last_verified` commit; `--stale` lists only those, and `--strict`
   exits nonzero with `DOCS_STALE` when any exist.

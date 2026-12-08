@@ -31,7 +31,7 @@ func TestTrustCliGuideUsesExecutorRecordedCommandProof(t *testing.T) {
 	for _, want := range []string{
 		"tusker init --yes",
 		"tusker new doc auth --kind proposal",
-		"tusker list docs --unbuilt",
+		"tusker docs status --unbuilt",
 	} {
 		if !strings.Contains(string(onboarding), want) {
 			t.Fatalf("onboarding omits actionable downstream remedy %q", want)

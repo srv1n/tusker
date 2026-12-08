@@ -39,7 +39,7 @@ tusker show <TASK-ID>
 tusker edit <TASK-ID> --covers A1 --check "command: <check>" --result pending
 tusker start <TASK-ID> --by <you>
 tusker done <TASK-ID> --by <you>
-tusker list docs --unbuilt
+tusker docs status --unbuilt
 tusker check
 ```
 

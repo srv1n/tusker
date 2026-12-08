@@ -20,16 +20,12 @@ func TestDocsBrowse(t *testing.T) {
 	writeDocsFixture(t, repoRoot, "docs/system/architecture/guide.md", "---\nsubject: guide\npart_of: architecture\nread_when: changing the guide\nstatus: canonical\n---\n# Guide\n")
 	writeDocsFixture(t, repoRoot, "docs/system/zeta.md", "---\nsubject: zeta\npart_of: overview\nstatus: canonical\n---\n# Zeta\n")
 
-	command, parsed := parseCLI([]string{"tusker", "list", "docs", "--dir", "docs/system", "--limit", "2", "--json"})
-	if command != "list" || parsed.String("_pos0") != "docs" || parsed.String("dir") != "docs/system" {
-		t.Fatalf("list docs --dir parse = %q %#v", command, parsed)
-	}
 	before, err := os.ReadFile(filepath.Join(repoRoot, "docs/system/zeta.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	output := captureStdout(t, func() {
-		if err := listCmd(Args{"vault": vault, "_pos": "docs", "_pos0": "docs", "dir": "docs/system", "limit": "2", "json": "true"}); err != nil {
+		if err := docsBrowseCmd(Args{"vault": vault, "_pos": "docs/system", "_pos0": "docs/system", "limit": "2", "json": "true"}); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -112,7 +108,6 @@ func TestDocsCommandRoutes(t *testing.T) {
 		argv []string
 		want string
 	}{
-		{[]string{"tusker", "list", "docs", "--dir", "docs/system"}, "list"},
 		{[]string{"tusker", "show", "overview", "--section", "Intro"}, "show"},
 		{[]string{"tusker", "show", "overview", "--backlinks", "--limit", "4"}, "show"},
 		{[]string{"tusker", "check", "--only", "docs", "--json"}, "check"},
@@ -128,7 +123,7 @@ func TestDocsCommandRoutes(t *testing.T) {
 	}
 	help := captureStdout(t, printDocsHelp)
 	for _, want := range []string{
-		"tusker list docs --dir [<managed-directory>] [--limit <n>] [--json]",
+		"tusker docs browse [<managed-directory>] [--limit <n>] [--json]",
 		"tusker show <subject-or-path> [--section <heading>] [--current] [--json]",
 		"tusker show <subject-or-path> --backlinks [--limit <n>] [--json]",
 		"tusker check --only docs [--staged] [--init-baseline|--update-baseline] [--strict] [--json]",

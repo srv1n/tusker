@@ -54,7 +54,7 @@ backlinks point at the files that actually exist. A spec's `sources` may point
 to a managed document and appears as a `source` edge; external source records
 remain provenance without becoming governing documents.
 
-Agents can use `tusker list docs --dir` for one bounded folder level, `tusker docs
+Agents can use `tusker docs browse` for one bounded folder level, `tusker docs
 read` for one document or exact Markdown section, and `tusker docs backlinks`
 for incoming relationships. `tusker check --only docs` reports metadata and managed
 link defects with repair guidance. These reads do not write the corpus; use

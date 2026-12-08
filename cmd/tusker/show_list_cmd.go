@@ -342,7 +342,6 @@ var listKinds = map[string]func(Args) error{
 	"tasks": listTasksOrEpics("task"),
 	"epics": listTasksOrEpics("epic"),
 	"waves": waveListCmd,
-	"docs":  listDocsCmd,
 	"runs":  runsListCmd,
 	"executions": func(a Args) error {
 		if a.Bool("unbound") {
@@ -363,6 +362,9 @@ var listKinds = map[string]func(Args) error{
 // not a kind keeps its old meaning (an epic acronym).
 func listCmd(args Args) error {
 	kind := strings.TrimSpace(args.String("_pos0"))
+	if kind == "docs" || kind == "doc" {
+		return tuskerError(errorInvalidArg, "list docs is gone", withHint("browse with `tusker docs tree`, search with `tusker docs find <terms>`, lint and staleness with `tusker check --only docs [--stale]`, unbuilt decisions with `tusker docs status --unbuilt`"))
+	}
 	handler, ok := listKinds[kind]
 	if !ok {
 		handler, ok = listKinds[kind+"s"]
@@ -378,8 +380,8 @@ func listCmd(args Args) error {
 		}
 		return nextCmd(args)
 	}
-	if args.String("grep") != "" && kind != "" && kind != "tasks" && kind != "task" && kind != "epics" && kind != "epic" && kind != "docs" && kind != "doc" {
-		return tuskerError(errorInvalidArg, "--grep applies to tasks, epics, docs, or all notes")
+	if args.String("grep") != "" && kind != "" && kind != "tasks" && kind != "task" && kind != "epics" && kind != "epic" {
+		return tuskerError(errorInvalidArg, "--grep applies to tasks, epics, or all notes", withHint("search docs with `tusker docs find <terms>`"))
 	}
 	return handler(args)
 }
@@ -398,27 +400,13 @@ func listTasksOrEpics(noteType string) func(Args) error {
 		}
 		args["type"] = noteType
 		if noteType == "task" && args.String("status") == "" && !args.Bool("closed") && !args.Bool("all") {
+			if !args.Bool("open") {
+				args["_implicit_open"] = "true"
+			}
 			args["open"] = "true"
 		}
 		return listNotesCmd(args)
 	}
-}
-
-func listDocsCmd(args Args) error {
-	setPhrase := func(value string) {
-		args["_pos"], args["_pos0"] = value, value
-	}
-	switch {
-	case strings.TrimSpace(args.String("grep")) != "":
-		setPhrase(args.String("grep"))
-		return docsFindCmd(args)
-	case args.String("dir") != "":
-		if dir := args.String("dir"); dir != "true" {
-			setPhrase(dir)
-		}
-		return docsBrowseCmd(args)
-	}
-	return docsStatusCmd(args)
 }
 
 func listMessagesCmd(args Args) error {

@@ -354,11 +354,10 @@ Examples:
 func printDocsHelp() {
 	fmt.Println(`Documentation graph commands:
   tusker docs find <query> [--domain <d>] [--topic <t>] [--kind doc|decision|proposal|evidence] [--status <s>|all] [--limit <n>] [--tree] [--json]
-  tusker list docs --grep <query>       (same search as docs find)
   tusker docs tree [--domain <d> [--topic <t>]] [--json]
   tusker docs map [--dry-run] [--json]
   tusker docs map --staged [--json]
-  tusker list docs --dir [<managed-directory>] [--limit <n>] [--json]
+  tusker docs browse [<managed-directory>] [--limit <n>] [--json]
   tusker show <subject-or-path> [--section <heading>] [--current] [--json]
   tusker show <subject-or-path> --backlinks [--limit <n>] [--json]
   tusker check --only docs [--staged] [--init-baseline|--update-baseline] [--strict] [--json]
@@ -368,7 +367,8 @@ func printDocsHelp() {
       decision: --decided-by <who> [--decides-for <subject>]; evidence: --question <q> --verdict <v> [--date YYYY-MM-DD] [--raw <csv>]
   tusker new doc <subject> --read-when <line> --skip-when <line> [--kind doc|proposal|decision] [--domain <name>] [--index] [--decides-for <subject>]   (no docs.yaml domains: legacy layout)
   tusker check --fix
-  tusker list docs --stale [--stale [--strict]] [--json]
+  tusker check --only docs --stale [--strict]
+  tusker docs status [--stale] [--unbuilt] [--json]
   tusker docs verify <subject>
   tusker docs adopt [--dry-run] [--json]
   tusker docs adopt --migration [--dry-run] [--json]
