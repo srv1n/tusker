@@ -1,59 +1,26 @@
-# Working in Tusker
+# Tusker — agent bootstrap
 
-## Scope and context
+Map: `docs/system/INDEX.md`. Search: `tusker docs find <terms>`. Current behaviour lives in
+`docs/system/` (proposals and decisions in `docs/system/proposals` and `docs/system/decisions`;
+older specs in `.tusker/specs/`).
 
-Implement the requested outcome directly. Preserve existing user changes and
-stay within the requested files and behavior. Read the source and documentation
-needed for the task; a small edit does not require a repository-wide audit.
+## Ownership
+- The shipped skill is `skills/tusker/`; `.agents/skills/tusker` and `.claude/skills/tusker` link to it.
+- Managed instruction blocks in other repos come from the generator here (`tusker install`): change the
+  generator, then reinstall; never hand-edit a block's content.
 
-- Skill authoring: edit `skills/tusker/`, the canonical shipped package.
-  `.agents/skills/tusker` and `.claude/skills/tusker` point to it.
-- Repo knowledge: use an exact governing reference, or `tusker docs find <query>`
-  to locate the relevant section. Current behavior lives in `docs/system/`;
-  proposals and decisions live in `.tusker/specs/`.
-- Tracked work: use the Tusker skill for contracts, dependencies, proof, gates,
-  review, and lifecycle. A capsule answers status; implementation needs the
-  complete task packet.
-
-## Completion
-
-For documentation or skill wording changes, edit the text and finish. Do not
-run tests, builds, installations, or regenerate outputs unless requested.
-For code changes, use the affected existing checks and fix failures caused by
-the change; broaden verification only for an unresolved concern. Follow the
-user's explicit testing instructions.
-
-Continue routine authorized work without repeated permission requests. Pause
-only work that depends on missing authority, a material decision, or an explicit
-human gate. Report the completed result and any remaining blocker concisely.
-Use `rtk` for noisy shell output when available.
-
-## Tests
-
-Every Go test run takes the host lock, so one run uses the machine at a time:
-`lockf /tmp/tusker-go-test.lock env GOMAXPROCS=4 go test -p 2 <packages>`. The
-make targets take it themselves. The default gate is `make test-fast` (`-short`)
-plus the packages you touched; run `make test-full` only before a push or
-release. A test that needs real git repos, subprocesses, daemons or waits
-starts with `slowTest(t)`, which keeps it in `test-full` only.
-
-## Execution modes
-
-Interactive sessions implement the user's work themselves. Never start
-`tusker daemon run`, invoke `tusker automation dispatch`, or launch nested
-`codex exec`/`claude -p` workers. Recording tasks is inert; automation settings
-change only within the user's request.
-
-Background execution belongs to an independently running resident daemon with
-project automation enabled. `tusker automation plan` is read-only. A worker
-with `TUSKER_ATTEMPT_ID` follows its existing claim and works only that task;
-it does not spawn another runner or daemon.
-
-## Commit authorship
-
-Commit as the configured Git user with local credentials. Never add AI
-attribution: no agent co-author trailers, generated-by lines, or agent names in
-commit messages, PR bodies, or authorship metadata.
+## Builds and tests
+- Every Go test run takes the host lock (one run per machine at a time):
+  `lockf /tmp/tusker-go-test.lock env GOMAXPROCS=4 go test -p 2 <packages>`; Make targets take it
+  themselves. Default gate: `make test-fast` (`-short`) plus the packages you touched;
+  `make test-full` only before a push or release.
+- A test that needs real git repos, subprocesses, daemons or waits starts with `slowTest(t)`, which
+  keeps it in `test-full` only.
+- `dist/tusker` is the live binary on PATH for every repo on this Mac. Rebuild it beside and swap:
+  `V=$(git describe --tags --always) && go build -trimpath -ldflags "-s -w -X main.buildVersion=$V"
+  -o dist/tusker.new ./cmd/tusker && mv dist/tusker.new dist/tusker`.
+- Documentation and skill wording changes: edit the text and finish; no tests or regeneration
+  unless asked.
 
 <!-- tusker:epic-index:begin -->
 ## Tusker
