@@ -94,7 +94,7 @@ func commandRows() []cliCommand {
 			Summary: "Show any record by ID: task, wave, batch, execution, message, escalation, or doc.",
 			Use:     "Use when you need one record. A task prints the whole ticket (header, acceptance, checks, owned paths, dependencies, Intent, then notes capped with a `+N lines` pointer); several IDs print in turn. Other views: --full (raw file), --section <heading>, --verification, --evidence, --packet worker|reviewer, --why (diagnosis, readiness, dispatch plan; exit 0 healthy, 1 fault, 2 unavailable), --progress, --lease, --proof, --route, --run, --logs, --events, --traces, --closeout, --styled. A wave shows members, start readiness, and results.",
 			Avoid:   "Not for listing or searching; use `tusker list`. Not for vault-wide health; use `tusker check`.",
-			Usage:   "tusker show <ID> [<ID>...] [--evidence|--verification [--lines <n>]|--full|--section <heading>] [--json]\ntusker show <TASK-ID> --styled [--plain] | --packet worker|reviewer|integrator|explainer [--routing] [--write] | --why [--output <new-path>] | --progress | --lease | --proof [--verbose] | --route [execute|review] | --run | --logs [--follow] [--lines <n>] | --events [--follow] | --traces | --trace <TRACE-ID> | --closeout\ntusker show <W-ID> [--check] [--why] [--json]\ntusker show <B-…|exec_…|msg-…|ESC-…> [--json]\ntusker show <doc-subject|docs/path.md> [--section <heading>] [--backlinks] [--current]",
+			Usage:   "tusker show <ID> [<ID>...] [--evidence|--verification [--lines <n>]|--full|--section <heading>] [--json]\ntusker show <TASK-ID> --styled [--plain] | --packet worker|reviewer|integrator|explainer [--routing] [--write] | --why [--output <new-path>] | --progress | --lease | --proof [--verbose] | --route [execute|review] | --run | --logs [--follow] [--lines <n>] | --events [--follow] | --traces | --trace <TRACE-ID> | --closeout\ntusker show <W-ID> [--check] [--why] [--json]\ntusker show <B-…|exec_…|msg-…|ESC-…> [--json]\ntusker show <doc-subject|docs/path.md> [--outline | --section <heading> | --backlinks] [--current]",
 			Run:     showRun},
 		{Name: "list", Group: "find",
 			Summary: "List records of one kind, with filters, text search, and the next pickable task.",
@@ -303,8 +303,8 @@ func commandRows() []cliCommand {
 
 		// docs
 		{Name: "docs find", Group: "docs",
-			Summary: "Search repository docs by full text; prints subject, kind, status, path, read_when, best line.",
-			Use:     "Use when you need the document about a topic, name or result. --domain, --topic, --kind, --status narrow; superseded docs are hidden unless --status names them or all. A weak or empty result prints the docs tree after it; --tree forces it.",
+			Summary: "Search docs by full text: two lines per hit, path:line kind/status, then read_when and the best line.",
+			Use:     "Use when you need the document about a topic, name or result. --domain, --topic, --kind, --status narrow; superseded docs are hidden unless --status names them or all. A weak or empty result ends with one line of domains to try; --tree forces it.",
 			Avoid:   "Not for tasks or epics — use `tusker list --grep`. Not for browsing a folder — use `tusker docs browse`.",
 			Ref:     printDocsHelp, Run: docs("find")},
 		{Name: "docs tree", Group: "docs",

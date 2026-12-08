@@ -64,6 +64,9 @@ func docsReadCmd(args Args) error {
 	if err != nil {
 		return docsDiscoveryError(err)
 	}
+	if args.Bool("outline") {
+		return docsOutlineCmd(args, doc)
+	}
 	detail, err := docsBuildReadResult(corpus, resolver, doc, resolvedFrom, raw)
 	if err != nil {
 		return err
@@ -97,6 +100,24 @@ func docsReadCmd(args Args) error {
 	fmt.Print(strings.TrimSpace(detail.Body) + "\n")
 	if detail.Successor != nil {
 		fmt.Printf("\nSuccessor: %s (%s)\n", detail.Successor.Subject, detail.Successor.Path)
+	}
+	return nil
+}
+
+// docsOutlineCmd is `tusker show <doc> --outline`: every heading with its
+// file lines and section size, so the next read is one `sed -n <a>,<b>p`.
+func docsOutlineCmd(args Args, doc docgraph.Document) error {
+	entries, total := docgraph.Outline(doc)
+	if args.Bool("json") {
+		emitJSON(map[string]any{"schema": "tusker.docs-outline/v1", "path": doc.Path, "lines": total, "headings": entries})
+		return nil
+	}
+	fmt.Printf("%s  %d lines\n", doc.Path, total)
+	if len(entries) == 0 {
+		fmt.Println("(no headings)")
+	}
+	for _, entry := range entries {
+		fmt.Printf("%d-%d  %s  (%d lines)\n", entry.Line, entry.EndLine, entry.Heading, entry.Lines)
 	}
 	return nil
 }

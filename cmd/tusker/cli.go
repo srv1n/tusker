@@ -342,7 +342,7 @@ func printDocsHelp() {
   tusker docs map [--dry-run] [--json]
   tusker docs map --staged [--json]
   tusker docs browse [<managed-directory>] [--limit <n>] [--json]
-  tusker show <subject-or-path> [--section <heading>] [--current] [--json]
+  tusker show <subject-or-path> [--outline|--section <heading>] [--current] [--json]
   tusker show <subject-or-path> --backlinks [--limit <n>] [--json]
   tusker check --only docs [--staged] [--init-baseline|--update-baseline] [--strict] [--json]
   tusker check --only docs --since <ref> [--waive <subject>]... [--json]
@@ -378,11 +378,13 @@ review. --apply and --yes are not accepted aliases.
 docs find searches subject, title, keywords, read_when, question, verdict and
 body, weighted in that order. Superseded documents are hidden (a superseded hit
 resolves forward to its successor) unless --status names a status or all. Each
-hit prints subject, kind, status, path, read_when and the best matching line.
+hit is two lines: path:line and kind/status, then read_when and the best matching
+line (cut at 120 characters; skip_when only when it is not a shared stock line).
 When the result is weak (no hit, only some terms found, or the best hit
-scores under 5 per term: on average no term hit a subject, title or keyword), the
-docs tree follows under "No strong match. Docs are organised as:"; --tree
-always prints it. --json carries it in "tree" and the verdict in "weak".
+scores under 5 per term: on average no term hit a subject, title or keyword), one
+line lists the domains to try with --domain; --tree always prints it. --json
+carries the full tree in "tree" and the verdict in "weak".
+tusker show <subject-or-path> --outline lists headings with file lines and sizes.
 
 docs tree prints one line per domain: doc count and the covers line from
 .tusker/docs.yaml (or its busiest topics). --domain <d> expands one domain:

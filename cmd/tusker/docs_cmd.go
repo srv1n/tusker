@@ -365,16 +365,47 @@ func docsFindCmd(args Args) error {
 		}{result, weak, tree})
 		return nil
 	}
-	fmt.Print(renderDocsFind(result))
+	fmt.Print(renderDocsFind(result, docsStockSkipLines(corpus)))
 	if tree != nil {
-		if weak {
-			fmt.Print("\nNo strong match. Docs are organised as:\n")
-		} else {
-			fmt.Print("\nDocs are organised as:\n")
+		names := make([]string, 0, len(tree.Domains))
+		for _, domain := range tree.Domains {
+			names = append(names, domain.Name)
 		}
-		fmt.Print(tree.Render())
+		lead := "try --domain"
+		if weak {
+			lead = "No strong match; try --domain"
+		}
+		fmt.Printf("%s: %s (tusker docs tree --domain <name>)\n", lead, strings.Join(names, ", "))
 	}
 	return nil
+}
+
+// docsStockSkipMinimum is how many documents must share a skip_when for it to
+// count as boilerplate; a stock line tells a reader nothing and is not printed.
+const docsStockSkipMinimum = 10
+
+// docsStockSkipLines returns the skip_when texts shared by many documents.
+func docsStockSkipLines(corpus docgraph.Corpus) map[string]bool {
+	counts := map[string]int{}
+	for _, doc := range corpus.Documents {
+		if text := strings.Join(strings.Fields(scalarString(doc.Raw["skip_when"])), " "); text != "" {
+			counts[text]++
+		}
+	}
+	stock := map[string]bool{}
+	for text, n := range counts {
+		if n >= docsStockSkipMinimum {
+			stock[text] = true
+		}
+	}
+	return stock
+}
+
+func scalarString(value any) string {
+	if text, ok := value.(string); ok {
+		return text
+	}
+	return ""
 }
 
 // docsFindWeakScore is the per-term score below which the best hit is weak:
@@ -435,7 +466,11 @@ func docsTreeCmd(args Args) error {
 	return nil
 }
 
-func renderDocsFind(result docgraph.FindResult) string {
+// renderDocsFind prints two lines per hit: `path:line  kind/status`, then
+// `  read_when · > best line`. skip_when appears only when it is not a stock
+// line shared by many documents. A truncated answer ends with the exact
+// command that shows the rest.
+func renderDocsFind(result docgraph.FindResult, stockSkip map[string]bool) string {
 	var builder strings.Builder
 	if len(result.Matches) == 0 {
 		fmt.Fprintf(&builder, "No document matches %q.\n", result.Query)
@@ -448,26 +483,39 @@ func renderDocsFind(result docgraph.FindResult) string {
 		return builder.String()
 	}
 	for _, match := range result.Matches {
+		head := match.Path
+		if match.LineNumber > 0 {
+			head += ":" + strconv.Itoa(match.LineNumber)
+		}
 		kind := string(match.Kind)
 		if match.Status != "" {
-			kind += ", " + match.Status
+			kind += "/" + match.Status
 		}
-		fmt.Fprintf(&builder, "%s (%s) %s\n", firstNonEmpty(match.Subject, match.Description), kind, match.Path)
-		if match.ReadWhen != "" {
-			fmt.Fprintf(&builder, "  read when: %s\n", match.ReadWhen)
-		}
-		if match.SkipWhen != "" {
-			fmt.Fprintf(&builder, "  skip when: %s\n", match.SkipWhen)
-		}
-		if match.Line != "" {
-			fmt.Fprintf(&builder, "  > %s\n", match.Line)
-		}
+		head += "  " + kind
 		if match.ResolvedFrom != "" {
-			fmt.Fprintf(&builder, "  resolved forward from superseded %q\n", match.ResolvedFrom)
+			head += "  (was " + match.ResolvedFrom + ")"
+		}
+		builder.WriteString(head + "\n")
+		var parts []string
+		if match.ReadWhen != "" {
+			parts = append(parts, match.ReadWhen)
+		}
+		if match.SkipWhen != "" && !stockSkip[match.SkipWhen] {
+			parts = append(parts, "skip: "+match.SkipWhen)
+		}
+		line := strings.Join(parts, " · ")
+		if match.Line != "" {
+			if line != "" {
+				line += " · "
+			}
+			line += "> " + clipLine(match.Line, 120)
+		}
+		if line != "" {
+			fmt.Fprintf(&builder, "  %s\n", line)
 		}
 	}
 	if result.Truncated {
-		fmt.Fprintf(&builder, "Showing %d of %d matches; narrow with --domain, --topic, --kind or --status, or raise --limit.\n", len(result.Matches), result.TotalMatches)
+		fmt.Fprintf(&builder, "+%d more: tusker docs find %s --limit %d (or narrow with --domain, --topic, --kind, --status)\n", result.TotalMatches-len(result.Matches), strconv.Quote(result.Query), result.TotalMatches)
 	}
 	return builder.String()
 }

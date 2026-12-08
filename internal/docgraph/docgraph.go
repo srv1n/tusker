@@ -78,6 +78,9 @@ type Document struct {
 	LastVerified    string
 	Raw             map[string]any
 	Body            string
+	// BodyLine is the 1-based line of the file where Body starts, so a line
+	// found in the body can be cited as path:line.
+	BodyLine int
 }
 
 // IsCanonicalFamily reports whether the kind belongs to the current-knowledge
@@ -164,7 +167,9 @@ func ParseDocHeaders(path string, content []byte) (Document, error) {
 			source = KindSourceExplicit
 		}
 	}
+	normalized := strings.ReplaceAll(string(content), "\r\n", "\n")
 	doc := Document{
+		BodyLine:        strings.Count(normalized[:len(normalized)-len(body)], "\n") + 1,
 		Path:            rel,
 		Kind:            kind,
 		KindSource:      source,

@@ -20,6 +20,8 @@ type Match struct {
 	ReadWhen     string `json:"read_when"`
 	SkipWhen     string `json:"skip_when"`
 	Line         string `json:"line,omitempty"`
+	// LineNumber is the 1-based file line of Line, 0 when there is none.
+	LineNumber int `json:"line_number,omitempty"`
 	// Score is the summed field weight of the query terms (see the weight
 	// constants); a body-only hit scores one per term.
 	Score int `json:"score"`
@@ -152,6 +154,11 @@ func Find(corpus Corpus, query string, options FindOptions) FindResult {
 		if len(result.Matches) >= limit {
 			continue
 		}
+		bestLineText, bestLineIndex := bestLineAt(doc.Body, terms)
+		bestLineNumber := 0
+		if bestLineIndex >= 0 && doc.BodyLine > 0 {
+			bestLineNumber = doc.BodyLine + bestLineIndex
+		}
 		result.Matches = append(result.Matches, Match{
 			Path:         doc.Path,
 			Subject:      doc.Subject,
@@ -162,7 +169,8 @@ func Find(corpus Corpus, query string, options FindOptions) FindResult {
 			Domain:       DeclaredDomain(doc),
 			ReadWhen:     compactDiscoveryText(doc, "read_when"),
 			SkipWhen:     compactDiscoveryText(doc, "skip_when"),
-			Line:         bestLine(doc.Body, terms),
+			Line:         bestLineText,
+			LineNumber:   bestLineNumber,
 			Score:        hit.score,
 		})
 	}
@@ -288,8 +296,15 @@ func describeTitle(doc Document) string {
 
 // bestLine returns the body line holding the most query terms, trimmed.
 func bestLine(body string, terms []string) string {
-	best, bestCount := "", 0
-	for _, line := range strings.Split(body, "\n") {
+	text, _ := bestLineAt(body, terms)
+	return text
+}
+
+// bestLineAt is bestLine plus the 0-based index of the line within body, or
+// -1 when no line holds a term.
+func bestLineAt(body string, terms []string) (string, int) {
+	best, bestCount, bestIndex := "", 0, -1
+	for index, line := range strings.Split(body, "\n") {
 		trimmed := strings.TrimSpace(line)
 		lower := strings.ToLower(trimmed)
 		count := 0
@@ -299,7 +314,7 @@ func bestLine(body string, terms []string) string {
 			}
 		}
 		if count > bestCount {
-			best, bestCount = trimmed, count
+			best, bestCount, bestIndex = trimmed, count, index
 			if count == len(terms) {
 				break
 			}
@@ -308,7 +323,7 @@ func bestLine(body string, terms []string) string {
 	if runes := []rune(best); len(runes) > 200 {
 		best = string(runes[:200]) + "…"
 	}
-	return best
+	return best, bestIndex
 }
 
 func describe(doc Document) string {

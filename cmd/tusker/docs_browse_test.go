@@ -124,7 +124,7 @@ func TestDocsCommandRoutes(t *testing.T) {
 	help := captureStdout(t, printDocsHelp)
 	for _, want := range []string{
 		"tusker docs browse [<managed-directory>] [--limit <n>] [--json]",
-		"tusker show <subject-or-path> [--section <heading>] [--current] [--json]",
+		"tusker show <subject-or-path> [--outline|--section <heading>] [--current] [--json]",
 		"tusker show <subject-or-path> --backlinks [--limit <n>] [--json]",
 		"tusker check --only docs [--staged] [--init-baseline|--update-baseline] [--strict] [--json]",
 		"tusker docs find <query>",

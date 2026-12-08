@@ -20,15 +20,31 @@ func TestDocsFindOutputIncludesDiscoveryGuidance(t *testing.T) {
 		}},
 	}
 
-	readable := renderDocsFind(result)
-	for _, want := range []string{
-		"read when: latency cost tradeoff",
-		"skip when: only when changing the login UI",
-	} {
-		if !strings.Contains(readable, want) {
-			t.Fatalf("readable output missing %q: %q", want, readable)
+	result.Matches[0].Kind, result.Matches[0].Status = docgraph.KindDoc, "current"
+	result.Matches[0].LineNumber = 42
+	result.Matches[0].Line = strings.Repeat("long line ", 30)
+	readable := renderDocsFind(result, nil)
+	lines := strings.Split(strings.TrimSpace(readable), "\n")
+	if len(lines) != 2 || lines[0] != "docs/system/storage.md:42  doc/current" {
+		t.Fatalf("a hit is two lines, path:line then kind/status: %q", readable)
+	}
+	for _, want := range []string{"latency cost tradeoff", "skip: only when changing the login UI", " · > long line"} {
+		if !strings.Contains(lines[1], want) {
+			t.Fatalf("second line missing %q: %q", want, lines[1])
 		}
 	}
+	if i := strings.Index(lines[1], "> "); len([]rune(lines[1][i+2:])) > 120 {
+		t.Fatalf("best line exceeds 120 characters: %q", lines[1])
+	}
+	stock := renderDocsFind(result, map[string]bool{"only when changing the login UI": true})
+	if strings.Contains(stock, "skip:") {
+		t.Fatalf("a stock skip_when is not printed: %q", stock)
+	}
+	result.Truncated, result.TotalMatches = true, 9
+	if more := renderDocsFind(result, nil); !strings.Contains(more, "+8 more: tusker docs find \"latency\" --limit 9") {
+		t.Fatalf("a truncated answer names the command for the rest: %q", more)
+	}
+	result.Truncated = false
 
 	encoded, err := json.Marshal(result)
 	if err != nil {

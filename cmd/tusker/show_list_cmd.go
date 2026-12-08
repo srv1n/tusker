@@ -18,7 +18,7 @@ var (
 
 // showBoolFlags are flags that take no value. parseArgs gives a bare flag
 // "true", so `tusker show --why APP-T-0001` would otherwise swallow the ID.
-var showBoolFlags = []string{"why", "progress", "lease", "proof", "run", "logs", "events", "traces", "closeout", "styled", "follow", "check", "backlinks", "capsule", "acceptance", "evidence", "verification", "full", "json", "plain", "routing", "write", "force", "verbose", "quiet", "current"}
+var showBoolFlags = []string{"why", "progress", "lease", "proof", "run", "logs", "events", "traces", "closeout", "styled", "follow", "check", "backlinks", "outline", "capsule", "acceptance", "evidence", "verification", "full", "json", "plain", "routing", "write", "force", "verbose", "quiet", "current"}
 
 type showView struct {
 	flag string

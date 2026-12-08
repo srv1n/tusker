@@ -271,13 +271,18 @@ routine routing so unused profiles do not consume context.
 - Search is full text over subject, title, keywords, `read_when`, `question`,
   `verdict` and body, weighted in that order. `--domain`, `--topic`, `--kind`
   and `--status` (`all` includes superseded; the default hides them and resolves
-  a superseded hit forward) narrow it. Each hit prints subject, kind, status,
-  path, `read_when` and the best matching line; JSON also reports
-  `total_matches` and `truncated`. `tusker docs find` is the search.
+  a superseded hit forward) narrow it. Each hit is two lines:
+  `path:line  kind/status`, then `read_when · > best line` (the line is cut at
+  120 characters, and `skip_when` appears only when it is not a line many
+  documents share). A truncated answer ends with `+N more: <exact command>`.
+  JSON also reports `total_matches`, `truncated` and `line_number`.
   A weak result (no hit, only some terms found, or a best score under 5 per
-  term) prints the docs tree after the hits under "No strong match. Docs are
-  organised as:"; `--tree` always prints it, and JSON carries `weak`, `score`
-  per match and the tree in `tree`.
+  term) ends with one line, `No strong match; try --domain: a, b, c`; `--tree`
+  prints it for any result, and JSON carries `weak`, `score` per match and the
+  full tree in `tree`.
+- `tusker show <doc> --outline` lists a document's headings as
+  `first-last  ## Heading  (N lines)` in file lines, so the next read is one
+  `sed -n first,lastp` or `--section`.
 - `tusker docs tree` prints one line per domain: its doc count and the covers
   line from `.tusker/docs.yaml` (or its busiest topics). `--domain <d>` expands
   one domain: findings page, subfolders, and live docs by first topic with a

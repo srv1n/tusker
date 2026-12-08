@@ -347,3 +347,36 @@ func markdownHeadingLines(lines []string) []markdownHeadingLine {
 	}
 	return result
 }
+
+// OutlineEntry is one heading of a document: its 1-based file line, the
+// last line of its section (nested headings included), and its text.
+type OutlineEntry struct {
+	Line    int    `json:"line"`
+	EndLine int    `json:"end_line"`
+	Lines   int    `json:"lines"`
+	Heading string `json:"heading"`
+}
+
+// Outline lists the headings of a document with their file line numbers and
+// section sizes, so a reader can go straight to `sed -n <line>,<end>p`. Front
+// matter lines are counted; headings inside code fences are skipped.
+func Outline(doc Document) (entries []OutlineEntry, totalLines int) {
+	lines := strings.Split(strings.ReplaceAll(doc.Body, "\r\n", "\n"), "\n")
+	if n := len(lines); n > 0 && lines[n-1] == "" {
+		lines = lines[:n-1]
+	}
+	offset := max(doc.BodyLine, 1) - 1
+	totalLines = offset + len(lines)
+	headings := markdownHeadingLines(lines)
+	for i, h := range headings {
+		end := len(lines)
+		for _, next := range headings[i+1:] {
+			if next.Level <= h.Level {
+				end = next.Index
+				break
+			}
+		}
+		entries = append(entries, OutlineEntry{Line: offset + h.Index + 1, EndLine: offset + end, Lines: end - h.Index, Heading: h.Full})
+	}
+	return entries, totalLines
+}

@@ -117,3 +117,36 @@ func TestFindNoMatchSuggestsClosest(t *testing.T) {
 		}
 	}
 }
+
+func TestFindCitesTheFileLineOfTheBestLine(t *testing.T) {
+	root := t.TempDir()
+	writeDoc(t, root, "docs/system/00-overview.md", "---\nsubject: overview\n---\n# Overview\n")
+	writeDoc(t, root, "docs/system/queue.md", "---\nsubject: queue\npart_of: overview\n---\n# Queue\n\nIntro.\n\nThe wombat lane drains first.\n")
+	result := Find(loadCorpus(t, root), "wombat", FindOptions{})
+	if len(result.Matches) != 1 || result.Matches[0].Line != "The wombat lane drains first." || result.Matches[0].LineNumber != 9 {
+		t.Fatalf("best line must carry its file line (9): %#v", result.Matches)
+	}
+}
+
+func TestOutlineListsHeadingsWithFileLinesAndSectionSizes(t *testing.T) {
+	text := "---\nsubject: guide\n---\n# Guide\nintro\n## One\na\nb\n### Deep\nc\n## Two\n```\n# not a heading\n```\nz\n"
+	doc, err := ParseDocHeaders("docs/system/guide.md", []byte(text))
+	if err != nil {
+		t.Fatal(err)
+	}
+	entries, total := Outline(doc)
+	want := []OutlineEntry{
+		{Line: 4, EndLine: 15, Lines: 12, Heading: "# Guide"},
+		{Line: 6, EndLine: 10, Lines: 5, Heading: "## One"},
+		{Line: 9, EndLine: 10, Lines: 2, Heading: "### Deep"},
+		{Line: 11, EndLine: 15, Lines: 5, Heading: "## Two"},
+	}
+	if total != 15 || len(entries) != len(want) {
+		t.Fatalf("total=%d entries=%#v", total, entries)
+	}
+	for i := range want {
+		if entries[i] != want[i] {
+			t.Fatalf("entry %d = %#v, want %#v", i, entries[i], want[i])
+		}
+	}
+}
