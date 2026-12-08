@@ -248,7 +248,7 @@ func installCodexSleepShimForTest(t *testing.T) string {
 		t.Fatal(err)
 	}
 	shim := filepath.Join(binDir, "codex")
-	if err := writeText(shim, "#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then\n  echo codex-test-shim\n  exit 0\nfi\nexec sleep 5\n"); err != nil {
+	if err := writeText(shim, "#!/bin/sh\ncase \"$1\" in --version) echo codex-test-shim; exit 0;; login) exit 0;; esac\nexec sleep 5\n"); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Chmod(shim, 0o755); err != nil {

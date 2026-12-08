@@ -331,7 +331,7 @@ func acquireV7LandingLock(vaultPath string) (func(), error) {
 			}
 			encodeErr := json.NewEncoder(file).Encode(owner)
 			if encodeErr == nil {
-				encodeErr = file.Sync()
+				encodeErr = durableSync(file)
 			}
 			if closeErr := file.Close(); encodeErr == nil {
 				encodeErr = closeErr
@@ -3288,7 +3288,7 @@ func runV7GateTierOnRefContext(ctx context.Context, vaultPath, repoRoot, ref, pr
 			_ = file.Close()
 			return err
 		}
-		if err := file.Sync(); err != nil {
+		if err := durableSync(file); err != nil {
 			_ = file.Close()
 			return err
 		}
@@ -3300,7 +3300,7 @@ func runV7GateTierOnRefContext(ctx context.Context, vaultPath, repoRoot, ref, pr
 			return err
 		}
 		defer dir.Close()
-		return dir.Sync()
+		return durableSync(dir)
 	}
 	writeFailure := func(detail string) promotionGateExecution {
 		artifactErr := writeArtifact(path, []byte(safePacketText(detail, 4096)+"\n"))

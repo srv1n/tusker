@@ -332,7 +332,7 @@ func writeNewV7EvidenceDocument(path, content string) error {
 	} else if written != len(content) {
 		return fmt.Errorf("write evidence document temporary file: wrote %d of %d bytes", written, len(content))
 	}
-	if err := temp.Sync(); err != nil {
+	if err := durableSync(temp); err != nil {
 		return err
 	}
 	if err := temp.Close(); err != nil {
@@ -526,7 +526,7 @@ func copyV7EvidenceArtifact(source, target string) error {
 	if _, err := io.Copy(temp, in); err != nil {
 		return err
 	}
-	if err := temp.Sync(); err != nil {
+	if err := durableSync(temp); err != nil {
 		return err
 	}
 	if err := temp.Close(); err != nil {

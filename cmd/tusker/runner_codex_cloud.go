@@ -440,7 +440,7 @@ func appendCodexCloudRawLog(path string, output []byte) error {
 		_ = file.Close()
 		return fmt.Errorf("wrote %d of %d bytes: %w", n, len(record), io.ErrShortWrite)
 	}
-	if err := file.Sync(); err != nil {
+	if err := durableSync(file); err != nil {
 		_ = file.Close()
 		return err
 	}

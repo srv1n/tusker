@@ -656,7 +656,7 @@ func runSoftwareFactoryPacketProcess(t *testing.T, stdin io.Reader, argv ...stri
 
 func runSoftwareFactoryPacketProcessAllowFailure(t *testing.T, stdin io.Reader, argv ...string) (string, error) {
 	t.Helper()
-	cmd := exec.Command(demoTestBinary(t), argv...)
+	cmd := exec.Command(tuskerCLIBinary(t), argv...)
 	cmd.Dir = repoRootForTest()
 	cmd.Stdin = stdin
 	output, err := cmd.CombinedOutput()

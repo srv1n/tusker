@@ -352,6 +352,9 @@ func TestRunnerACPWrapperPublishesFailureForReapedChildWithoutStatus(t *testing.
 	_, req := setupRunnerWrapperRuntime(t)
 	req.Runner = string(RunnerACP)
 	req.ContainmentPGID = 0
+	old := acpTerminalStatusGrace
+	acpTerminalStatusGrace = 100 * time.Millisecond
+	t.Cleanup(func() { acpTerminalStatusGrace = old })
 	exe, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)

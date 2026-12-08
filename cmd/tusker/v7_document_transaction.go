@@ -296,7 +296,7 @@ func writeV7DocumentTransactionFilePrepared(path string, content []byte, mode os
 	} else if written != len(content) {
 		return fmt.Errorf("write document transaction temporary file: wrote %d of %d bytes", written, len(content))
 	}
-	if err := temp.Sync(); err != nil {
+	if err := durableSync(temp); err != nil {
 		return err
 	}
 	if err := temp.Close(); err != nil {

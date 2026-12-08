@@ -32,6 +32,9 @@ func TestContractConvergence(t *testing.T) {
 
 	sandbox := t.TempDir()
 	home := filepath.Join(sandbox, "home")
+	// Share the build cache: the sandbox HOME would otherwise force a cold
+	// rebuild of cmd/tusker and its dependencies on every run.
+	buildCache := strings.TrimSpace(commandOutput(t, "", goBinary, "env", "GOCACHE"))
 	stateRoot := filepath.Join(sandbox, "state")
 	tmpRoot := filepath.Join(sandbox, "tmp")
 	for _, path := range []string{home, stateRoot, tmpRoot} {
@@ -85,7 +88,7 @@ func TestContractConvergence(t *testing.T) {
 	defer cancel()
 	cmd := exec.CommandContext(ctx, goBinary, "test", "./cmd/tusker", "-run", pattern, "-count=1", "-parallel", "4", "-v")
 	cmd.Dir = repo
-	cmd.Env = contractTestEnvironment(home, stateRoot, tmpRoot, trapBin, trapLog, moduleCache)
+	cmd.Env = contractTestEnvironment(home, stateRoot, tmpRoot, trapBin, trapLog, moduleCache, buildCache)
 	var output bytes.Buffer
 	cmd.Stdout = &output
 	cmd.Stderr = &output
@@ -197,10 +200,10 @@ func installAuthorityTraps(t *testing.T, root string) (string, string) {
 	return bin, log
 }
 
-func contractTestEnvironment(home, stateRoot, tmpRoot, trapBin, trapLog, moduleCache string) []string {
+func contractTestEnvironment(home, stateRoot, tmpRoot, trapBin, trapLog, moduleCache, buildCache string) []string {
 	blocked := []string{
 		"ANTHROPIC_", "CHATGPT_", "CLAUDE", "CODEX_", "GH_", "GITHUB_",
-		"GOAUTH", "OPENAI_", "TUSKER_ATTEMPT_ID=", "TUSKER_STATE_ROOT=",
+		"GOAUTH", "OPENAI_", "TUSKER_ATTEMPT_ID=", "TUSKER_STATE_ROOT=", "TUSKER_VALIDATION_LOCK_",
 	}
 	env := make([]string, 0, len(os.Environ())+12)
 	for _, entry := range os.Environ() {
@@ -223,6 +226,9 @@ func contractTestEnvironment(home, stateRoot, tmpRoot, trapBin, trapLog, moduleC
 		"TUSKER_CONTRACT_TRAP_LOG="+trapLog,
 		"PATH="+trapBin+string(os.PathListSeparator)+os.Getenv("PATH"),
 		"GIT_CONFIG_GLOBAL="+os.DevNull,
+		// The caller already serializes test runs; a sandbox-local suite lock
+		// keeps the nested run from queueing behind a concurrent cmd/tusker run.
+		"TUSKER_VALIDATION_LOCK_DIR="+filepath.Join(stateRoot, "validation.lock"),
 		"GIT_CONFIG_SYSTEM="+os.DevNull,
 		"GIT_TERMINAL_PROMPT=0",
 		"GCM_INTERACTIVE=Never",
@@ -232,6 +238,7 @@ func contractTestEnvironment(home, stateRoot, tmpRoot, trapBin, trapLog, moduleC
 		"GOPROXY=off",
 		"GOSUMDB=off",
 		"GOVCS=*:off",
+		"GOCACHE="+buildCache,
 	)
 }
 

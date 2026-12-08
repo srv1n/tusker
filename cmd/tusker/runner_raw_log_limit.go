@@ -481,7 +481,7 @@ func writeRunnerStatusFileIfAbsentWithOutcome(path string, exitCode int, outcome
 	if _, err := temp.Write(append(raw, '\n')); err != nil {
 		return false, err
 	}
-	if err := temp.Sync(); err != nil {
+	if err := durableSync(temp); err != nil {
 		return false, err
 	}
 	if err := temp.Close(); err != nil {

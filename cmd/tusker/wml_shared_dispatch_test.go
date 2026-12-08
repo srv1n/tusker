@@ -46,7 +46,7 @@ func sharedDispatchFixture(t *testing.T, owned ...string) (string, RegisteredPro
 	if err := ensureDir(binDir); err != nil {
 		t.Fatal(err)
 	}
-	shim := "#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then\n  echo codex-test-shim\n  exit 0\nfi\npwd -P >> " + cwdLog + "\nexec sleep 5\n"
+	shim := "#!/bin/sh\ncase \"$1\" in --version) echo codex-test-shim; exit 0;; login) exit 0;; esac\npwd -P >> " + cwdLog + "\nexec sleep 5\n"
 	if err := writeText(filepath.Join(binDir, "codex"), shim); err != nil {
 		t.Fatal(err)
 	}

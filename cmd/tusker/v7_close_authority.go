@@ -438,7 +438,7 @@ func writeDeterministicV7CloseEvent(path string, event map[string]any) error {
 		}
 		return fmt.Errorf("write deterministic close event: short write %d of %d", n, len(raw))
 	}
-	if err := temp.Sync(); err != nil {
+	if err := durableSync(temp); err != nil {
 		return err
 	}
 	if err := temp.Close(); err != nil {

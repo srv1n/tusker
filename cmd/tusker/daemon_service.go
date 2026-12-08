@@ -200,7 +200,7 @@ func enforceDaemonServiceLogBound(c daemonServiceConfig) error {
 	if _, err := file.Write(tail); err != nil {
 		return err
 	}
-	return file.Sync()
+	return durableSync(file)
 }
 
 func startDaemonServiceLogBoundGuard(c daemonServiceConfig) func() {
@@ -751,7 +751,7 @@ func installDaemonServiceExecutable(config daemonServiceConfig) error {
 	if _, err := io.Copy(temp, source); err != nil {
 		return fmt.Errorf("copy daemon service executable: %w", err)
 	}
-	if err := temp.Sync(); err != nil {
+	if err := durableSync(temp); err != nil {
 		return fmt.Errorf("sync daemon service executable: %w", err)
 	}
 	if err := temp.Close(); err != nil {
