@@ -330,17 +330,26 @@ func rawFolderIssues(root string, corpus Corpus, cfg Config) ([]Issue, error) {
 
 const scratchPathMarker = ".tusker/scratch/"
 
+// scratchPathPattern matches a concrete scratch path such as
+// .tusker/scratch/IDX-T-0011/run.log. Placeholders (.tusker/scratch/<TASK-ID>/)
+// and the bare folder name describe the rule itself and are not links.
+var scratchPathPattern = regexp.MustCompile(`\.tusker/scratch/[A-Za-z0-9_][^\s` + "`" + `)\]"'<>,;]*`)
+
 // scratchLinkIssues reports documents (front matter included) that name a
-// .tusker/scratch/ path: gc deletes scratch, so the reference will dangle.
+// concrete .tusker/scratch/ path: gc deletes scratch, so the reference will dangle.
 func scratchLinkIssues(root string, documents []Document) []Issue {
 	var issues []Issue
 	for _, doc := range documents {
 		content, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(doc.Path)))
-		if err != nil || !strings.Contains(string(content), scratchPathMarker) {
+		if err != nil {
+			continue
+		}
+		match := scratchPathPattern.Find(content)
+		if match == nil {
 			continue
 		}
 		issues = append(issues, Issue{Code: "DOC_SCRATCH_LINK", Path: doc.Path,
-			Message: "names a " + scratchPathMarker + " path; scratch is disposable, so move the artifact into an evidence doc's raw folder or object storage and link that"})
+			Message: "names " + string(match) + "; scratch is disposable, so move the artifact into an evidence doc's raw folder or object storage and link that"})
 	}
 	return issues
 }

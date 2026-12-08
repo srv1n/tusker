@@ -221,3 +221,13 @@ func TestLintFlagsScratchLinks(t *testing.T) {
 		t.Fatalf("scratch link not reported: %v", codes)
 	}
 }
+
+func TestLintAllowsScratchPlaceholders(t *testing.T) {
+	root := shapedRepo(t)
+	writeDoc(t, root, "docs/system/ops/scratch-rule.md", shapedHeader("decision", "scratch-rule", "ops", "accepted", "decided_by: Sarav\ncreated: 2026-11-01\n")+
+		"# Scratch rule\n\nLogs go in .tusker/scratch/<TASK-ID>/ and nothing durable lives in .tusker/scratch/.\n")
+	_, codes := lintCodes(t, root, nil)
+	if got := codes["docs/system/ops/scratch-rule.md"]; len(got) != 0 {
+		t.Fatalf("scratch placeholder reported as a link: %v", got)
+	}
+}
