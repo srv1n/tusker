@@ -387,6 +387,7 @@ func stopManagedFixture(t *testing.T, stateRoot string, command *exec.Cmd) {
 }
 
 func TestCrashLoopBreakerBlocksDispatchUntilResume(t *testing.T) {
+	slowTest(t)
 	clearAgentSessionEnvForTest(t)
 	vault := automationTestVault(t)
 	mustRunPickupTest(t, Args{"vault": vault, "quiet": "true", "epic": "APP", "title": "Crash loop blocked", "risk": "low", "priority": "p0", "owned-paths": "src", "v7": "true"}, newV7Task)

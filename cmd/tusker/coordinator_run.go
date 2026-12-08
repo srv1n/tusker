@@ -1171,7 +1171,7 @@ func coordinatorExecuteCheck(ctx context.Context, launch coordinatorLaunch, file
 	if err != nil {
 		message = err.Error()
 	}
-	if err := output.Sync(); err != nil {
+	if err := durableSync(output); err != nil {
 		return err
 	}
 	return coordinatorWriteJSON(filepath.Join(launch.Dir, "check-result-"+launch.CheckID+".json"), map[string]string{"error": message})

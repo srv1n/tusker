@@ -153,6 +153,7 @@ func TestServeProjectRegistrationRejectsInvalidPathsWithoutPersisting(t *testing
 }
 
 func TestServeProjectRebindUsesCanonicalCommandAndDefaultsVault(t *testing.T) {
+	slowTest(t)
 	server := newServeEmptyNeedsFixture(t)
 	oldRepo, oldVault := projectRebindFixtureRepo(t, "old")
 	newRepo, _ := projectRebindFixtureRepo(t, "new")
@@ -198,6 +199,7 @@ func TestServeProjectRebindUsesCanonicalCommandAndDefaultsVault(t *testing.T) {
 }
 
 func TestServeProjectRebindRefusesDirtyTargetByDefault(t *testing.T) {
+	slowTest(t)
 	server := newServeEmptyNeedsFixture(t)
 	oldRepo, oldVault := projectRebindFixtureRepo(t, "old")
 	newRepo, _ := projectRebindFixtureRepo(t, "new")

@@ -67,6 +67,7 @@ func walkthroughNote(t *testing.T, vault, id string) Note {
 }
 
 func TestWalkthroughWaveStatusCanonicalRunAndLifecycle(t *testing.T) {
+	slowTest(t)
 	vault, store, project := authorityFixture(t)
 	writeDirectTask(t, vault, "APP-T-0001", "W-0001", nil)
 	writeDirectWave(t, vault, "W-0001", []string{"APP-T-0001"}, nil)
@@ -108,6 +109,7 @@ func TestWalkthroughWaveStatusCanonicalRunAndLifecycle(t *testing.T) {
 }
 
 func TestWalkthroughWaveStatusProofAndReviewPhases(t *testing.T) {
+	slowTest(t)
 	vault, store, project := authorityFixture(t)
 	writeDirectTask(t, vault, "APP-T-0001", "W-0001", nil)
 	writeDirectWave(t, vault, "W-0001", []string{"APP-T-0001"}, nil)
@@ -156,6 +158,7 @@ func TestWalkthroughWaveStatusProofAndReviewPhases(t *testing.T) {
 }
 
 func TestWalkthroughWaveStatusStaleProofAndPausedPartialFailure(t *testing.T) {
+	slowTest(t)
 	vault, store, project := authorityFixture(t)
 	writePendingDirectTask(t, vault, "APP-T-0001", "W-0001", nil)
 	writeDirectTask(t, vault, "APP-T-0002", "W-0001", nil)
@@ -234,6 +237,7 @@ func TestWalkthroughWaveStatusStaleProofAndPausedPartialFailure(t *testing.T) {
 }
 
 func TestWalkthroughWaveStatusCancelledAndRuntimeUnavailable(t *testing.T) {
+	slowTest(t)
 	vault, store, project := authorityFixture(t)
 	writeDirectTask(t, vault, "APP-T-0001", "W-0001", nil)
 	writeDirectWave(t, vault, "W-0001", []string{"APP-T-0001"}, map[string]any{"status": "cancelled"})
@@ -276,6 +280,7 @@ func TestWalkthroughWaveStatusCancelledAndRuntimeUnavailable(t *testing.T) {
 }
 
 func TestWalkthroughWaveStatusArmedTerminalWaveQueuesNothing(t *testing.T) {
+	slowTest(t)
 	vault, store, project := authorityFixture(t)
 	writeDirectTask(t, vault, "APP-T-0001", "W-0001", nil)
 	writeDirectWave(t, vault, "W-0001", []string{"APP-T-0001"}, nil)
@@ -310,6 +315,7 @@ func TestWalkthroughWaveStatusArmedTerminalWaveQueuesNothing(t *testing.T) {
 }
 
 func TestWalkthroughWaveStatusTaskStartRefusesTerminalWave(t *testing.T) {
+	slowTest(t)
 	for _, status := range []string{"cancelled", "superseded"} {
 		t.Run(status, func(t *testing.T) {
 			vault, store, project := authorityFixture(t)
@@ -327,6 +333,7 @@ func TestWalkthroughWaveStatusTaskStartRefusesTerminalWave(t *testing.T) {
 }
 
 func TestWalkthroughWaveStatusQueueOccupancyUsesRecordIdentity(t *testing.T) {
+	slowTest(t)
 	vault, store, project := authorityFixture(t)
 	writeDirectTask(t, vault, "APP-T-0001", "W-0001", map[string]any{"record_id": "record-17"})
 	writeDirectWave(t, vault, "W-0001", []string{"APP-T-0001"}, nil)

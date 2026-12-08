@@ -10,6 +10,7 @@ import (
 )
 
 func TestIntegrationBranchCut(t *testing.T) {
+	slowTest(t)
 	repo, vault := newLandTestRepo(t, 2, "true")
 
 	mainRev := strings.TrimSpace(gitDirOutput(t, repo, "rev-parse", "main"))
@@ -24,6 +25,7 @@ func TestIntegrationBranchCut(t *testing.T) {
 }
 
 func TestWorktreeFromIntegration(t *testing.T) {
+	slowTest(t)
 	repo, vault := newLandTestRepo(t, 2, "test -f sibling.txt")
 	commitLandBranch(t, repo, "task/APP-T-0001", "integration/W-0001", map[string]string{"sibling.txt": "landed sibling\n"})
 	if err := landV7Cmd(Args{"vault": vault, "quiet": "true", "_pos0": "APP-T-0001"}); err != nil {
@@ -45,6 +47,7 @@ func TestWorktreeFromIntegration(t *testing.T) {
 }
 
 func TestReviewWorkspaceIsPinnedToImplementationSource(t *testing.T) {
+	slowTest(t)
 	repo, vault := newLandTestRepo(t, 1, "true")
 	sourceSHA := commitLandBranch(t, repo, "task/APP-T-0001", "integration/W-0001", map[string]string{
 		"artifacts/delivery/APP-T-0001.svg": "review this exact delivery\n",
@@ -88,6 +91,7 @@ func TestSharedReviewWorkspaceDoesNotRequireWorkerOwnedBranch(t *testing.T) {
 }
 
 func TestArmedWaveLanding(t *testing.T) {
+	slowTest(t)
 	repo, vault := newLandTestRepo(t, 2, "test -f a.txt && test -f b.txt")
 	commitLandBranch(t, repo, "task/APP-T-0001", "integration/W-0001", map[string]string{"a.txt": "a\n"})
 	commitLandBranch(t, repo, "task/APP-T-0002", "integration/W-0001", map[string]string{"b.txt": "b\n"})
@@ -118,6 +122,7 @@ func TestArmedWaveLanding(t *testing.T) {
 }
 
 func TestLandTerminalStateMonotonic(t *testing.T) {
+	slowTest(t)
 	repo, vault := newLandTestRepo(t, 1, "true")
 	taskRel := ".tusker/work/tasks/APP-T-0001.md"
 	reviewContent, err := readText(filepath.Join(repo, taskRel))
@@ -154,6 +159,7 @@ func TestLandTerminalStateMonotonic(t *testing.T) {
 }
 
 func TestArmedWaveBisect(t *testing.T) {
+	slowTest(t)
 	repo, vault := newLandTestRepo(t, 2, "if [ -f good.txt ] && [ -f bad.txt ]; then echo semantic conflict; exit 1; fi")
 	commitLandBranch(t, repo, "task/APP-T-0001", "integration/W-0001", map[string]string{"good.txt": "good\n"})
 	commitLandBranch(t, repo, "task/APP-T-0002", "integration/W-0001", map[string]string{"bad.txt": "bad\n"})
@@ -185,6 +191,7 @@ func TestArmedWaveBisect(t *testing.T) {
 }
 
 func TestWaveLandToMain(t *testing.T) {
+	slowTest(t)
 	repo, vault := newLandTestRepo(t, 1, "test -f shipped.txt")
 	commitLandBranch(t, repo, "task/APP-T-0001", "integration/W-0001", map[string]string{"shipped.txt": "shipped\n"})
 	if err := landV7Cmd(Args{"vault": vault, "quiet": "true", "_pos0": "APP-T-0001"}); err != nil {
@@ -209,6 +216,7 @@ func TestWaveLandToMain(t *testing.T) {
 }
 
 func TestWaveLandCheckedOutCleanMainSyncsWorktree(t *testing.T) {
+	slowTest(t)
 	repo, vault := newLandReadyForMainAdvanceTest(t, "checked-out.txt", "checked out\n")
 
 	if err := landV7Cmd(Args{"vault": vault, "quiet": "true", "_pos0": "W-0001"}); err != nil {
@@ -231,6 +239,7 @@ func TestWaveLandCheckedOutCleanMainSyncsWorktree(t *testing.T) {
 }
 
 func TestWaveLandCheckedOutDirtyMainRefusesBeforeMove(t *testing.T) {
+	slowTest(t)
 	repo, vault := newLandReadyForMainAdvanceTest(t, "dirty-main.txt", "dirty main land\n")
 	mainBefore := strings.TrimSpace(gitDirOutput(t, repo, "rev-parse", "main"))
 	if err := writeText(filepath.Join(repo, "operator.txt"), "operator local change\n"); err != nil {
@@ -254,6 +263,7 @@ func TestWaveLandCheckedOutDirtyMainRefusesBeforeMove(t *testing.T) {
 }
 
 func TestWaveLandDefaultBranchNotCheckedOutUsesUpdateRefFastPath(t *testing.T) {
+	slowTest(t)
 	repo, vault := newLandReadyForMainAdvanceTest(t, "fast-path.txt", "fast path\n")
 	runGitDir(t, repo, "checkout", "-b", "operator-work", "main")
 	operatorHead := strings.TrimSpace(gitDirOutput(t, repo, "rev-parse", "HEAD"))
@@ -270,6 +280,7 @@ func TestWaveLandDefaultBranchNotCheckedOutUsesUpdateRefFastPath(t *testing.T) {
 }
 
 func TestWaveLandSummaryStillReportsMainMove(t *testing.T) {
+	slowTest(t)
 	repo, vault := newLandReadyForMainAdvanceTest(t, "summary-main.txt", "summary\n")
 
 	var landErr error
@@ -332,6 +343,7 @@ func yamlQuoteForShellTest(value string) string {
 }
 
 func TestLandIdempotent(t *testing.T) {
+	slowTest(t)
 	repo, vault := newLandTestRepo(t, 1, "test -f shipped.txt")
 	commitLandBranch(t, repo, "task/APP-T-0001", "integration/W-0001", map[string]string{"shipped.txt": "shipped\n"})
 	if err := landV7Cmd(Args{"vault": vault, "quiet": "true", "_pos0": "APP-T-0001"}); err != nil {
@@ -457,6 +469,7 @@ func sharedWaveLandTest(t *testing.T) (string, string) {
 }
 
 func TestWaveLandSharedCheckoutRetryRepairsIndexAfterFailedInstall(t *testing.T) {
+	slowTest(t)
 	for _, revert := range []bool{false, true} {
 		t.Run(fmt.Sprintf("later landing reverts the file=%v", revert), func(t *testing.T) {
 			repo, vault := sharedWaveLandTest(t)
@@ -518,6 +531,7 @@ func TestWaveLandSharedCheckoutRetryRepairsIndexAfterFailedInstall(t *testing.T)
 }
 
 func TestWaveLandSharedCheckoutAdvancesInPlaceAroundOperatorWork(t *testing.T) {
+	slowTest(t)
 	repo, vault := sharedWaveLandTest(t)
 	if shared, err := sharedCheckoutStrategy(vault); err != nil || !shared {
 		t.Fatalf("fixture must use the shared strategy: shared=%v err=%v", shared, err)

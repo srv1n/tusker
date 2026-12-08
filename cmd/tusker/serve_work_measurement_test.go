@@ -116,6 +116,7 @@ func TestServeWorkMeasurementUsesPersistedTaskEvidence(t *testing.T) {
 }
 
 func TestServeWorkMeasurementCalendarBounds(t *testing.T) {
+	slowTest(t)
 	for _, tc := range []struct {
 		name, status, created, closed string
 		known                         bool

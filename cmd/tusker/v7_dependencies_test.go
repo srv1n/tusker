@@ -99,6 +99,7 @@ func TestV7DependencyParseCompat(t *testing.T) {
 }
 
 func TestV7CloseOrderEnforced(t *testing.T) {
+	slowTest(t)
 	vault := pickupV7TestVault(t)
 	mustRunPickupTest(t, Args{"vault": vault, "quiet": "true", "epic": "APP", "title": "Dependency", "risk": "low", "priority": "p0", "owned-paths": "src", "v7": "true"}, newV7Task)
 	mustRunPickupTest(t, Args{"vault": vault, "quiet": "true", "epic": "APP", "title": "Dependent", "risk": "low", "priority": "p0", "dependencies": "APP-T-0001:soft", "owned-paths": "src", "v7": "true"}, newV7Task)

@@ -429,6 +429,7 @@ func TestV7ProofReportKeepsMachineProofMissingActionable(t *testing.T) {
 }
 
 func TestV7CloseoutWritesHumanWaitCheckpoint(t *testing.T) {
+	slowTest(t)
 	vault := filepath.Join(t.TempDir(), "vault")
 	mustV7Proof(t, Args{"vault": vault, "quiet": "true"}, bootstrap)
 	mustV7Proof(t, Args{"vault": vault, "quiet": "true", "acronym": "APP", "title": "App", "summary": "Proof policy.", "v7": "true"}, newV7Epic)
@@ -509,6 +510,7 @@ func TestV7CloseoutStatusStopsForTerminalHumanWaitWithoutCheckpoint(t *testing.T
 }
 
 func TestV7ValidateIgnoresSupersededCloseoutFingerprint(t *testing.T) {
+	slowTest(t)
 	vault := filepath.Join(t.TempDir(), "vault")
 	mustV7Proof(t, Args{"vault": vault, "quiet": "true"}, bootstrap)
 	mustV7Proof(t, Args{"vault": vault, "quiet": "true", "acronym": "APP", "title": "App", "summary": "Proof policy.", "v7": "true"}, newV7Epic)
@@ -602,6 +604,7 @@ func TestV7CloseoutRechecksTerminalStateAfterValidation(t *testing.T) {
 }
 
 func TestV7CloseoutStatusIgnoresStaleCheckpointAgentAction(t *testing.T) {
+	slowTest(t)
 	vault := filepath.Join(t.TempDir(), "vault")
 	mustV7Proof(t, Args{"vault": vault, "quiet": "true"}, bootstrap)
 	mustV7Proof(t, Args{"vault": vault, "quiet": "true", "acronym": "APP", "title": "App", "summary": "Proof policy.", "v7": "true"}, newV7Epic)
@@ -639,6 +642,7 @@ func TestV7CloseoutStatusIgnoresStaleCheckpointAgentAction(t *testing.T) {
 }
 
 func TestV7CloseoutFingerprintInvalidatesGateChange(t *testing.T) {
+	slowTest(t)
 	vault := filepath.Join(t.TempDir(), "vault")
 	mustV7Proof(t, Args{"vault": vault, "quiet": "true"}, bootstrap)
 	mustV7Proof(t, Args{"vault": vault, "quiet": "true", "acronym": "APP", "title": "App", "summary": "Proof policy.", "v7": "true"}, newV7Epic)
@@ -660,6 +664,7 @@ func TestV7CloseoutFingerprintInvalidatesGateChange(t *testing.T) {
 }
 
 func TestV7CloseoutFingerprintHashesDirtyRepoContent(t *testing.T) {
+	slowTest(t)
 	repo := filepath.Join(t.TempDir(), "repo")
 	if err := os.MkdirAll(repo, 0o755); err != nil {
 		t.Fatal(err)

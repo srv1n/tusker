@@ -50,6 +50,7 @@ func TestWorkerSubmitRefusalStillQueuesForOwningDaemon(t *testing.T) {
 // run sat "running" until its lease went dead. Reconciliation must finish the
 // attempt and record why the request was refused.
 func TestRefusedWorkspaceSubmitRequestEndsAttemptWithReason(t *testing.T) {
+	slowTest(t)
 	vault, project := workSessionFixture(t, 1)
 	if err := startWorkSessionTest(t, vault, "APP-T-0001", "agent:worker"); err != nil {
 		t.Fatal(err)

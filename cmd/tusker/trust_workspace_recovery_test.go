@@ -9,6 +9,7 @@ import (
 )
 
 func TestTrustWorkspaceRecovery(t *testing.T) {
+	slowTest(t)
 	t.Run("restart reuses dirty Git workspace", func(t *testing.T) {
 		repo, stateRoot := newWorkspacePrepareGitRepo(t), t.TempDir()
 		req := WorkspacePrepareRequest{ProjectID: "project-1", ProjectKey: "APP", RecordID: "APP-T-0001", ItemID: "APP-T-0001", BranchName: "task/APP-T-0001", BranchBase: "HEAD", RepoRoot: repo, StateRoot: stateRoot, Strategy: WorkspaceStrategyWorktree}

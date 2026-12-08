@@ -16,6 +16,13 @@ RESET := \033[0m
 GO_MAX_PROCS ?= 2
 GO_PACKAGE_PARALLELISM ?= 1
 GO_TEST_PARALLELISM ?= 1
+# Every Go test run on this machine queues on one host-wide lock (lockf on
+# macOS, flock on Linux), so parallel agents wait instead of thrashing.
+GO_TEST_LOCK_FILE ?= /tmp/tusker-go-test.lock
+GO_TEST_LOCK ?= $(shell if command -v lockf >/dev/null 2>&1; then echo "lockf $(GO_TEST_LOCK_FILE)"; elif command -v flock >/dev/null 2>&1; then echo "flock $(GO_TEST_LOCK_FILE)"; fi)
+GO_TEST_MAX_PROCS ?= 4
+GO_TEST_PACKAGES ?= 2
+GO_TEST := $(GO_TEST_LOCK) env GOMAXPROCS=$(GO_TEST_MAX_PROCS) go test -p $(GO_TEST_PACKAGES)
 HOST_OS ?= $(shell uname -s)
 VALIDATION_GATE := sh scripts/with-validation-lock.sh --
 DEMO_REPO ?= /private/tmp/tusker-manual-demo
@@ -30,7 +37,7 @@ clean: ## Remove local build outputs, dependencies, obsolete pnpm, and codebase 
 	rm -f -- tusker cmd/tusker/tusker dist/tusker artifacts/tusker-codebase-*.zip
 
 .NOTPARALLEL: check-unlocked ui-check-unlocked
-.PHONY: help build build-go build-go-unlocked require-macos mac-app mac-install mac-preview-install mac-uninstall mac-open mac-preview ui-install ui-test ui-build ui-check ui-check-unlocked fmt fmt-check test test-unlocked test-fast test-fast-unlocked vet vet-unlocked validate validate-unlocked check check-unlocked check-fast check-fast-unlocked release-test skill-doctor install install-cli install-bin install-user install-repo sync-repo-contract setup-demo demo demo-acceptance release-artifacts tag-release codebasezip codebase zip
+.PHONY: help build build-go build-go-unlocked require-macos mac-app mac-install mac-preview-install mac-uninstall mac-open mac-preview ui-install ui-test ui-build ui-check ui-check-unlocked fmt fmt-check test test-fast test-full vet vet-unlocked validate validate-unlocked check check-unlocked check-fast check-fast-unlocked release-test skill-doctor install install-cli install-bin install-user install-repo sync-repo-contract setup-demo demo demo-acceptance release-artifacts tag-release codebasezip codebase zip
 
 help: ## Show available make targets
 	@awk 'BEGIN {FS = ":.*## "}; /^[a-zA-Z0-9_.-]+:.*## / {printf "\033[36m%-18s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -100,17 +107,13 @@ fmt-check: ## Verify Go source is gofmt-formatted
 		exit 1; \
 	fi
 
-test: ## Run Go tests
-	$(VALIDATION_GATE) $(MAKE) test-unlocked
+test-fast: ## Default agent gate: Go tests in -short mode (skips the long process/e2e tests)
+	$(GO_TEST) -short -timeout=10m ./...
 
-test-unlocked:
-	GOMAXPROCS=$(GO_MAX_PROCS) go test -timeout=20m -p=$(GO_PACKAGE_PARALLELISM) -parallel=$(GO_TEST_PARALLELISM) ./...
+test-full: ## Every Go test including e2e; run before a push or release
+	$(GO_TEST) -timeout=30m ./...
 
-test-fast: ## Run Go tests with t.Parallel-marked unit tests overlapped (Go-only fast loop)
-	$(VALIDATION_GATE) $(MAKE) test-fast-unlocked
-
-test-fast-unlocked:
-	GOMAXPROCS=$(GO_MAX_PROCS) go test -timeout=20m -p=$(GO_PACKAGE_PARALLELISM) -parallel=4 ./...
+test: test-full ## Alias for test-full
 
 vet: ## Run go vet
 	$(VALIDATION_GATE) $(MAKE) vet-unlocked
@@ -131,13 +134,13 @@ check: ## Run the serialized UI + Go release-candidate gate
 	$(VALIDATION_GATE) $(MAKE) check-unlocked
 
 check-unlocked: ui-check-unlocked
-	$(MAKE) fmt-check test-unlocked vet-unlocked validate-unlocked release-test build-go-unlocked
+	$(MAKE) fmt-check test-full vet-unlocked validate-unlocked release-test build-go-unlocked
 
-check-fast: ## Fast Go-only gate: fmt + vet + parallel tests + build (skips UI, validate, release-test; use check for release)
+check-fast: ## Fast Go-only gate: fmt + vet + test-fast + build (skips UI, validate, release-test; use check for release)
 	$(VALIDATION_GATE) $(MAKE) check-fast-unlocked
 
 check-fast-unlocked:
-	$(MAKE) fmt-check vet-unlocked test-fast-unlocked build-go-unlocked
+	$(MAKE) fmt-check vet-unlocked test-fast build-go-unlocked
 
 release-test: ## Run offline release/install integrity fixtures
 	@set -eu; for test_script in scripts/tests/test-release-*.sh scripts/tests/test-mac-atomic-swap.sh; do sh "$$test_script"; done

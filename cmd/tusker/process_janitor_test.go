@@ -48,6 +48,7 @@ func startJanitorTestGroup(t *testing.T) janitorTestProc {
 // A4: three interrupted attempts of one gate never overlap: each new attempt
 // stops the dead starter's copy first. Two gates never share the slot.
 func TestJanitorGateSingleCopy(t *testing.T) {
+	slowTest(t)
 	store := openInventoryTestStore(t)
 	dir := t.TempDir()
 	const owner = "landing_gate:lane-single"
@@ -90,6 +91,7 @@ func mustStart(t *testing.T, pid int) string {
 // A4: watchdog exits while a passed review is landing count toward the
 // crash-loop breaker; once open, the landing pauses with a visible reason.
 func TestCrashLoopBreakerCountsLandingRestarts(t *testing.T) {
+	slowTest(t)
 	env := newReviewPassEnv(t, map[string]string{"reviewed.txt": "reviewed\n"}, []string{"reviewed.txt"})
 	env.submitProposal(t, "pass")
 	t.Setenv(daemonLaunchdEnvKey, "1")

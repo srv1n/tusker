@@ -7,6 +7,7 @@ import (
 )
 
 func TestReworkRedispatchAfterReviewChanges(t *testing.T) {
+	slowTest(t)
 	env := newReviewPassEnv(t, map[string]string{"reviewed.txt": "reviewed\n"}, []string{"reviewed.txt"})
 	env.submitProposal(t, "changes_requested")
 	env.passHandler(t)
@@ -44,6 +45,7 @@ func TestReworkRedispatchAfterReviewChanges(t *testing.T) {
 }
 
 func TestReworkRedispatchKeepsOperatorRelease(t *testing.T) {
+	slowTest(t)
 	env := newReviewPassEnv(t, map[string]string{"reviewed.txt": "reviewed\n"}, []string{"reviewed.txt"})
 	env.submitProposal(t, "changes_requested")
 	env.passHandler(t)

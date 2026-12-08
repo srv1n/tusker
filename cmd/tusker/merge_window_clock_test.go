@@ -98,6 +98,7 @@ func TestMergeWindowNextAcrossMidnight(t *testing.T) {
 }
 
 func TestMergeWindowDaemonOnce(t *testing.T) {
+	slowTest(t)
 	repo := orchestrationGitRepo(t)
 	store, err := OpenRuntimeStore(t.TempDir())
 	if err != nil {

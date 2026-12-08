@@ -70,6 +70,7 @@ func adoptStatus(t *testing.T, vault, taskID string) map[string]any {
 }
 
 func TestAdoptCompletedWorkObjectiveCloseDevinSession(t *testing.T) {
+	slowTest(t)
 	vault, store, project := adoptFixture(t, "APP-T-0001", nil)
 
 	result := adoptRun(t, vault, store, project.ProjectID, "APP-T-0001", "human:sarav")
@@ -107,6 +108,7 @@ func TestAdoptCompletedWorkObjectiveCloseDevinSession(t *testing.T) {
 }
 
 func TestAdoptCompletedWorkIndependentReviewQueued(t *testing.T) {
+	slowTest(t)
 	vault, store, project := adoptFixture(t, "APP-T-0001", map[string]any{
 		"proof_required": []any{"command", "independent_review"},
 	})
@@ -131,6 +133,7 @@ func TestAdoptCompletedWorkIndependentReviewQueued(t *testing.T) {
 }
 
 func TestAdoptCompletedWorkIdempotentReplay(t *testing.T) {
+	slowTest(t)
 	vault, store, project := adoptFixture(t, "APP-T-0001", nil)
 
 	first := adoptRun(t, vault, store, project.ProjectID, "APP-T-0001", "human:sarav")
@@ -160,6 +163,7 @@ func TestAdoptCompletedWorkIdempotentReplay(t *testing.T) {
 }
 
 func TestAdoptCompletedWorkReplayRerunsStaleReceipts(t *testing.T) {
+	slowTest(t)
 	vault, store, project := adoptFixture(t, "APP-T-0001", nil)
 	if first := adoptRun(t, vault, store, project.ProjectID, "APP-T-0001", "agent:devin"); first.Lane != runLaneReview {
 		t.Fatalf("expected review-only adoption, got %+v", first)
@@ -179,6 +183,7 @@ func TestAdoptCompletedWorkReplayRerunsStaleReceipts(t *testing.T) {
 }
 
 func TestCloseRerunsProofThatWentStaleInReview(t *testing.T) {
+	slowTest(t)
 	vault, store, project := adoptFixture(t, "APP-T-0001", nil)
 	if first := adoptRun(t, vault, store, project.ProjectID, "APP-T-0001", "agent:devin"); first.Lane != runLaneReview {
 		t.Fatalf("expected review-only adoption, got %+v", first)
@@ -210,6 +215,7 @@ func TestCloseRerunsProofThatWentStaleInReview(t *testing.T) {
 }
 
 func TestAdoptCompletedWorkAuthorization(t *testing.T) {
+	slowTest(t)
 	t.Run("inert agent stops at review, a person closes", func(t *testing.T) {
 		vault, store, project := adoptFixture(t, "APP-T-0001", nil)
 		result := adoptRun(t, vault, store, project.ProjectID, "APP-T-0001", "agent:devin")
@@ -278,6 +284,7 @@ func TestAdoptCompletedWorkAuthorization(t *testing.T) {
 }
 
 func TestAdoptCompletedWorkDriftAndUnsafeRefusals(t *testing.T) {
+	slowTest(t)
 	t.Run("stale state_rev refuses atomically", func(t *testing.T) {
 		vault, store, project := adoptFixture(t, "APP-T-0001", nil)
 		taskPath := filepath.Join(vault, "work", "tasks", "APP-T-0001.md")
@@ -331,6 +338,7 @@ func TestAdoptCompletedWorkDriftAndUnsafeRefusals(t *testing.T) {
 }
 
 func TestAdoptCompletedWorkFailedVerificationNoTransition(t *testing.T) {
+	slowTest(t)
 	vault, store, project := adoptFixture(t, "APP-T-0001", nil)
 	rewriteTaskFile(t, vault, "APP-T-0001", func(data map[string]any, body string) (map[string]any, string) {
 		rows := parseV7VerificationRows(body)
@@ -353,6 +361,7 @@ func TestAdoptCompletedWorkFailedVerificationNoTransition(t *testing.T) {
 }
 
 func TestAdoptCompletedWorkPostVerificationGateRefusalLeavesNoMarker(t *testing.T) {
+	slowTest(t)
 	vault, store, project := adoptFixture(t, "APP-T-0001", map[string]any{
 		"proof_required": []any{"command", "independent_review"},
 	})
@@ -373,6 +382,7 @@ func TestAdoptCompletedWorkPostVerificationGateRefusalLeavesNoMarker(t *testing.
 }
 
 func TestAdoptCompletedWorkPostVerificationDependencyDriftLeavesNoMarker(t *testing.T) {
+	slowTest(t)
 	vault, store, project := adoptFixture(t, "APP-T-0001", map[string]any{"dependencies": []any{"APP-T-0002:hard"}})
 	writeDirectTask(t, vault, "APP-T-0002", "", map[string]any{"status": "done", "readiness": "done"})
 	adoptCompletedBeforeCommitHook = func() {
@@ -394,6 +404,7 @@ func TestAdoptCompletedWorkPostVerificationDependencyDriftLeavesNoMarker(t *test
 }
 
 func TestAdoptCompletedWorkMaterialMutationAtCommitRollsBack(t *testing.T) {
+	slowTest(t)
 	vault, store, project := adoptFixture(t, "APP-T-0001", nil)
 	adoptCompletedBeforeWriteHook = func() {
 		adoptCompletedBeforeWriteHook = nil
@@ -413,6 +424,7 @@ func TestAdoptCompletedWorkMaterialMutationAtCommitRollsBack(t *testing.T) {
 }
 
 func TestAdoptCompletedWorkReviewProvenanceFence(t *testing.T) {
+	slowTest(t)
 	vault, store, project := adoptFixture(t, "APP-T-0001", map[string]any{
 		"proof_required": []any{"command", "independent_review"},
 	})
@@ -566,6 +578,7 @@ func adoptRefusedClean(t *testing.T, vault, status string, result serveRecoveryR
 }
 
 func TestExternalReviewAdoptionOwnership(t *testing.T) {
+	slowTest(t)
 	t.Run("overlapping owner arriving during verification refuses", func(t *testing.T) {
 		vault, store, project := adoptFixture(t, "APP-T-0001", nil)
 		adoptOwnershipArrivingDuringVerification(t, vault, store, project.ProjectID, "APP-T-0002", []string{"submitted.txt"}, nil)
@@ -665,6 +678,7 @@ func TestExternalReviewAdoptionOwnership(t *testing.T) {
 }
 
 func TestAdoptCompletedWorkClaimedLifecycleUnchanged(t *testing.T) {
+	slowTest(t)
 	// A task in review that was NOT adopted still requires the strict
 	// implementation-revision fence; nothing about rerun_checks/review
 	// loosened for the ordinary claimed lifecycle.

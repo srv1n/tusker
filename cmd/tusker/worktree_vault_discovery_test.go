@@ -8,6 +8,7 @@ import (
 )
 
 func TestLinkedWorktreeUsesRegisteredCanonicalVaultAndRefusesImplicitDuplicate(t *testing.T) {
+	slowTest(t)
 	stateRoot := t.TempDir()
 	t.Setenv("TUSKER_STATE_ROOT", stateRoot)
 	repo := t.TempDir()

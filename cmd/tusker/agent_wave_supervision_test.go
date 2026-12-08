@@ -8,6 +8,7 @@ import (
 )
 
 func TestArchitectWaveSupervisionReports(t *testing.T) {
+	slowTest(t)
 	vault, store, project := authorityFixture(t)
 	project.Enabled, project.Health = true, projectHealthHealthy
 	if err := store.UpsertProject(project); err != nil {

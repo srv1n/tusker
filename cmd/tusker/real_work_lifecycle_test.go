@@ -26,6 +26,7 @@ func mustParseJSONTest(t *testing.T, output string) map[string]any {
 // binding read-only, then submit. Stale revisions are refused, never
 // silently adopted.
 func TestRealWorkLifecycleSharedCheckoutReconciliation(t *testing.T) {
+	slowTest(t)
 	vault, _ := workSessionFixture(t, 1)
 	configureWorkSessionMaterialScope(t, vault)
 	// The supported shared-checkout route claims from the checkout that
@@ -78,6 +79,7 @@ func mustProjectIDTest(t *testing.T, store *RuntimeStore, recordID string) strin
 // Cancellation releases ownership and prevents late success; retry preserves
 // history in a truthful new attempt.
 func TestRealWorkLifecycleCancellationLateResult(t *testing.T) {
+	slowTest(t)
 	vault, _ := workSessionFixture(t, 1)
 	configureWorkSessionMaterialScope(t, vault)
 	if err := startWorkSessionTest(t, vault, "APP-T-0001", "agent:a"); err != nil {

@@ -6,6 +6,7 @@ import (
 )
 
 func TestDogfoodTreeChange(t *testing.T) {
+	slowTest(t)
 	for _, tc := range []struct {
 		name, command, result string
 		changed               bool

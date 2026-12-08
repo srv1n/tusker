@@ -370,7 +370,7 @@ func readRunnerProcessStatus(statusPath string) (runnerProcessStatus, error) {
 func monitorRunnerCommand(ctx context.Context, cmd *exec.Cmd, pgid int, rawLog *os.File, runner RunnerName, req runnerExecRequest, eventLog runnerEventLog) {
 	waitErr := cmd.Wait()
 	if rawLog != nil {
-		_ = rawLog.Sync()
+		_ = durableSync(rawLog)
 		_ = rawLog.Close()
 	}
 	exitCode := 0

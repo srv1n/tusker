@@ -28,6 +28,15 @@ only work that depends on missing authority, a material decision, or an explicit
 human gate. Report the completed result and any remaining blocker concisely.
 Use `rtk` for noisy shell output when available.
 
+## Tests
+
+Every Go test run takes the host lock, so one run uses the machine at a time:
+`lockf /tmp/tusker-go-test.lock env GOMAXPROCS=4 go test -p 2 <packages>`. The
+make targets take it themselves. The default gate is `make test-fast` (`-short`)
+plus the packages you touched; run `make test-full` only before a push or
+release. A test that needs real git repos, subprocesses, daemons or waits
+starts with `slowTest(t)`, which keeps it in `test-full` only.
+
 ## Execution modes
 
 Interactive sessions implement the user's work themselves. Never start

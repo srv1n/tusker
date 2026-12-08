@@ -179,7 +179,7 @@ func defaultV7AtomicWriteOps() v7AtomicWriteOps {
 	return v7AtomicWriteOps{
 		createTemp:    os.CreateTemp,
 		writeFile:     func(file *os.File, content string) (int, error) { return file.WriteString(content) },
-		syncFile:      func(file *os.File) error { return file.Sync() },
+		syncFile:      func(file *os.File) error { return durableSync(file) },
 		closeFile:     func(file *os.File) error { return file.Close() },
 		rename:        os.Rename,
 		syncDirectory: syncV7DocumentDirectory,
@@ -192,7 +192,7 @@ func syncV7DocumentDirectory(path string) error {
 		return fmt.Errorf("open directory: %w", err)
 	}
 	defer func() { _ = directory.Close() }()
-	if err := directory.Sync(); err != nil {
+	if err := durableSync(directory); err != nil {
 		return fmt.Errorf("sync directory: %w", err)
 	}
 	return nil

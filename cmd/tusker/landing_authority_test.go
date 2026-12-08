@@ -138,6 +138,7 @@ func issuedV7LandingAuthorityReceiptForTest(t *testing.T, repo, vault string, st
 }
 
 func TestV7LandingRepoIdentitySurvivesRemoteConfiguration(t *testing.T) {
+	slowTest(t)
 	repo, _ := newLandTestRepo(t, 1, "true")
 	before, err := v7LandingRepoIdentity(repo)
 	if err != nil {
@@ -159,6 +160,7 @@ func TestV7LandingRepoIdentitySurvivesRemoteConfiguration(t *testing.T) {
 }
 
 func TestV7LandingRepoIdentityBindsPhysicalGitCommonDirectory(t *testing.T) {
+	slowTest(t)
 	repo, _ := newLandTestRepo(t, 1, "true")
 	before, err := v7LandingRepoIdentity(repo)
 	if err != nil {
@@ -196,6 +198,7 @@ func TestV7LandingRepoIdentityBindsPhysicalGitCommonDirectory(t *testing.T) {
 }
 
 func TestV7LandingAuthorityRejectsForgedWaveDrainReceiptIndex(t *testing.T) {
+	slowTest(t)
 	repo, vault := newLandTestRepo(t, 1, "true")
 	t.Setenv("TUSKER_STATE_ROOT", filepath.Join(t.TempDir(), "state"))
 	source := commitLandBranch(t, repo, "task/APP-T-0001", "integration/W-0001", map[string]string{"wave-drain-forgery.txt": "forged\n"})
@@ -278,6 +281,7 @@ func TestV7FullGateSandboxCandidateIsReadOnly(t *testing.T) {
 }
 
 func TestV7FullGateLedgerBindsHostContract(t *testing.T) {
+	slowTest(t)
 	repo, vault := newLandTestRepo(t, 1, "true")
 	store, err := OpenRuntimeStore(t.TempDir())
 	if err != nil {
@@ -320,6 +324,7 @@ func TestV7FullGateLedgerBindsHostContract(t *testing.T) {
 // labels are not authority, while a real issuance remains verifiable through
 // the exact daemon store that owns it.
 func TestV7LandingAuthorityRejectsForgedReceiptAndRuntimeRecord(t *testing.T) {
+	slowTest(t)
 	repo, _ := newLandTestRepo(t, 1, "true")
 	t.Setenv("TUSKER_STATE_ROOT", filepath.Join(t.TempDir(), "state"))
 	now := time.Now().UTC().Format(time.RFC3339Nano)
@@ -346,6 +351,7 @@ func TestV7LandingAuthorityRejectsForgedReceiptAndRuntimeRecord(t *testing.T) {
 }
 
 func TestV7LandingAuthorityTrustedStoreDoesNotFallbackToDefault(t *testing.T) {
+	slowTest(t)
 	repo, vault := newLandTestRepo(t, 1, "true")
 	defaultRoot := filepath.Join(t.TempDir(), "canonical")
 	t.Setenv("TUSKER_STATE_ROOT", defaultRoot)
@@ -389,6 +395,7 @@ func TestV7LandingAuthorityTrustedStoreDoesNotFallbackToDefault(t *testing.T) {
 }
 
 func TestV7LandingAuthorityVerificationUsesIssuingDaemonStore(t *testing.T) {
+	slowTest(t)
 	repo, vault := newLandTestRepo(t, 1, "true")
 	t.Setenv("TUSKER_STATE_ROOT", filepath.Join(t.TempDir(), "unrelated-default"))
 	store, err := OpenRuntimeStore(filepath.Join(t.TempDir(), "issuing-daemon"))

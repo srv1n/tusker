@@ -143,7 +143,7 @@ func writePrivateFileReplace(path string, raw []byte) (returnErr error) {
 	if _, err := temp.Write(raw); err != nil {
 		return err
 	}
-	if err := temp.Sync(); err != nil {
+	if err := durableSync(temp); err != nil {
 		return err
 	}
 	if err := temp.Close(); err != nil {

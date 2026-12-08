@@ -142,6 +142,7 @@ func TestRunDirectiveBypassableBlocker(t *testing.T) {
 // non-dispatchable sibling. TestDaemonHonorsDirectiveWithAutomationOff covers
 // the automation-disabled bypass.
 func TestDaemonHonorsDirectiveWithAutomationEnabled(t *testing.T) {
+	slowTest(t)
 	vault := automationTestVault(t)
 	setAllEligibleDispatchScopeForAutomationTest(t, vault)
 	mustRunPickupTest(t, Args{"vault": vault, "quiet": "true", "epic": "APP", "title": "Directed", "risk": "low", "priority": "p0", "owned-paths": "src", "v7": "true"}, newV7Task)
@@ -218,6 +219,7 @@ func TestDaemonHonorsDirectiveWithAutomationEnabled(t *testing.T) {
 }
 
 func TestDaemonTaskDirectiveAuthorizesExactTaskOutsideArmedWave(t *testing.T) {
+	slowTest(t)
 	vault := automationTestVault(t)
 	mustRunPickupTest(t, Args{"vault": vault, "quiet": "true", "epic": "APP", "title": "Unrelated directive", "risk": "low", "priority": "p0", "owned-paths": "src", "v7": "true"}, newV7Task)
 	makeV7TaskDispatchableForTest(t, vault, "APP-T-0001")
@@ -308,6 +310,7 @@ func TestDaemonTaskDirectiveAuthorizesExactTaskOutsideArmedWave(t *testing.T) {
 }
 
 func TestRunDirectiveRefusals(t *testing.T) {
+	slowTest(t)
 	t.Run("daemon down", func(t *testing.T) {
 		server := newServeEmptyNeedsFixture(t)
 		makeServeTaskDispatchable(t, server, "APP-T-0001")
@@ -459,6 +462,7 @@ func TestRunDirectiveClaimIsAtomicWithAttemptIntent(t *testing.T) {
 }
 
 func TestDirectedClaimRecoveryRequeuesUnstartedIntent(t *testing.T) {
+	slowTest(t)
 	server := newServeEmptyNeedsFixture(t)
 	makeServeTaskDispatchable(t, server, "APP-T-0001")
 	initializeOrchestrationGitRepo(t, server.repoRoot)

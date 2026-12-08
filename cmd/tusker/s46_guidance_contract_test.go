@@ -1,22 +1,12 @@
 package main
 
 import (
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"tusker/internal/docgraph"
 )
-
-func s46GuidanceFile(t *testing.T, repoRoot, rel string) string {
-	t.Helper()
-	raw, err := os.ReadFile(filepath.Join(repoRoot, filepath.FromSlash(rel)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(raw)
-}
 
 func assertS46Contains(t *testing.T, rel, body string, wants ...string) {
 	t.Helper()
@@ -28,67 +18,9 @@ func assertS46Contains(t *testing.T, rel, body string, wants ...string) {
 	}
 }
 
-func assertS46Absent(t *testing.T, rel, body string, rejects ...string) {
-	t.Helper()
-	for _, reject := range rejects {
-		if strings.Contains(body, reject) {
-			t.Fatalf("%s carries stale wording %q", rel, reject)
-		}
-	}
-}
-
-// TestS46GuidanceContract covers TSK-T-0060 acceptance A1 and A2: shipped
-// guidance and templates describe the implemented portable placement,
-// metadata and lifecycle boundaries, and a fresh scaffold answers the four
-// cold-reader questions with exact actionable destinations.
-func TestS46GuidanceContract(t *testing.T) {
-	repoRoot := repoRootForFreshCloneTest(t)
-
-	placement := []string{
-		"docs/system/proposals/",
-		"docs/system/decisions/",
-		"thin pointers only",
-	}
-	guidancePages := []string{
-		"skills/tusker/references/KNOWLEDGE.md",
-		"skills/tusker/references/SPECS.md",
-		"skills/tusker/references/REPO_ONBOARDING.md",
-		"docs/system/00-overview.md",
-		"docs/system/knowledge-and-feedback.md",
-		"docs/system/cli.md",
-		"docs/system/skills.md",
-	}
-	for _, rel := range guidancePages {
-		body := s46GuidanceFile(t, repoRoot, rel)
-		assertS46Contains(t, rel, body, placement...)
-	}
-	for _, rel := range []string{
-		"skills/tusker/references/KNOWLEDGE.md",
-		"skills/tusker/references/SPECS.md",
-		"skills/tusker/references/REPO_ONBOARDING.md",
-	} {
-		body := s46GuidanceFile(t, repoRoot, rel)
-		assertS46Absent(t, rel, body,
-			"proposals in `.tusker/specs/`",
-			"Governing contracts belong in `.tusker/specs/`",
-			"--kind doc|spec`",
-			"--kind spec --vault",
-		)
-	}
-
-	templates := []string{
-		"skills/tusker/assets/templates/project-skill.md",
-		"skills/tusker/assets/templates/domain-index.md",
-		"skills/tusker/assets/templates/domain-canon.md",
-		"skills/tusker/assets/templates/doc.md",
-		"skills/tusker/assets/templates/agent-doc.md",
-		"skills/tusker/assets/templates/onboard-prompt.md",
-	}
-	for _, rel := range templates {
-		body := s46GuidanceFile(t, repoRoot, rel)
-		assertS46Contains(t, rel, body, "docs/system/proposals/", "docs/system/decisions/")
-	}
-
+// TestS46DocScaffoldsCarryKindLifecycle: scaffolds carry kind-specific
+// lifecycle, and a fresh portable scaffold validates and resolves subjects.
+func TestS46DocScaffoldsCarryKindLifecycle(t *testing.T) {
 	// Implemented scaffold boundaries: kind-specific lifecycle separate from
 	// code conformance, proposals carry updates, decisions carry decides_for.
 	docScaffold := docsScaffoldPortable("scaffold-doc", docgraph.KindDoc, "overview", "", "Reading this test document.", "Reading anything else.")

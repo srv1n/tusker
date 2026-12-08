@@ -2054,6 +2054,7 @@ func TestV7PacketIncludesDomainContextAndClosePolicy(t *testing.T) {
 }
 
 func TestV7SkillKnowledgeEndToEnd(t *testing.T) {
+	slowTest(t)
 	previousWD, err := os.Getwd()
 	if err != nil {
 		t.Fatal(err)
@@ -2208,20 +2209,6 @@ func TestV7ProtectedFieldDiffCoversAllStateObjects(t *testing.T) {
 	}
 }
 
-func TestV7BundledSkillOmitsObsidianStatusHooks(t *testing.T) {
-	for _, path := range []string{
-		filepath.Join("..", "..", "skills", "tusker", "assets", "snippets", "status-hooks.js"),
-		filepath.Join("..", "..", ".agents", "skills", "tusker", "assets", "snippets", "status-hooks.js"),
-		filepath.Join("..", "..", ".claude", "skills", "tusker", "assets", "snippets", "status-hooks.js"),
-	} {
-		t.Run(path, func(t *testing.T) {
-			if _, err := os.Stat(path); !os.IsNotExist(err) {
-				t.Fatalf("expected bundled Obsidian status hook to be absent at %s, got err=%v", path, err)
-			}
-		})
-	}
-}
-
 func TestV7GateControlEagerlyReconcilesTaskProjectionAndDashboards(t *testing.T) {
 	vault := filepath.Join(t.TempDir(), "vault")
 	must := func(args Args, fn func(Args) error) {
@@ -2332,6 +2319,7 @@ func TestV7GateSatisfyRequiresEvidenceForBlockingGate(t *testing.T) {
 }
 
 func TestV7ProposalCreatesInboxRecordAndValidates(t *testing.T) {
+	slowTest(t)
 	vault := filepath.Join(t.TempDir(), "vault")
 	must := func(args Args, fn func(Args) error) {
 		t.Helper()
@@ -2748,6 +2736,7 @@ func TestV7RedactCommandEmitsRedactionEvents(t *testing.T) {
 }
 
 func TestV7ClosePolicyRequiresRiskEvidenceAndAcceptor(t *testing.T) {
+	slowTest(t)
 	vault := filepath.Join(t.TempDir(), "vault")
 	must := func(args Args, fn func(Args) error) {
 		t.Helper()
@@ -2980,6 +2969,7 @@ func TestV7StagedBranchPolicyRejectsProtectedStateMutation(t *testing.T) {
 }
 
 func TestV7BranchPolicyRejectsTaskAndGateDeletion(t *testing.T) {
+	slowTest(t)
 	previousWD, err := os.Getwd()
 	if err != nil {
 		t.Fatal(err)

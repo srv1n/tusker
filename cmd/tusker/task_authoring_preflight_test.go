@@ -128,6 +128,7 @@ func TestTaskAuthoringRouteGateExplicitUnclassifiedTierBlocksOverrides(t *testin
 }
 
 func TestTaskAuthoringArmAcceptsValidDependencyBlockedMember(t *testing.T) {
+	slowTest(t)
 	vault, store, project := authorityFixture(t)
 	writeDirectWave(t, vault, "W-0001", []string{"APP-T-0001", "APP-T-0002"}, nil)
 	writeDirectTask(t, vault, "APP-T-0001", "W-0001", nil)

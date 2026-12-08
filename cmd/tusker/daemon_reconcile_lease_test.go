@@ -79,6 +79,7 @@ func TestPollOnceDoesNotResurrectConcurrentInterrupt(t *testing.T) {
 }
 
 func TestPollOnceNeverAutoLandsAnArmedWave(t *testing.T) {
+	slowTest(t)
 	repo, vault := newLandReadyForMainAdvanceTest(t, "daemon-poll.txt", "candidate\n")
 	if err := writeDefaultWorkflow(vault); err != nil {
 		t.Fatal(err)
@@ -436,6 +437,7 @@ func TestDispatchLeaseClaimRejectsConcurrentInterruptState(t *testing.T) {
 }
 
 func TestDispatchLostCASAbortsBeforeWorkspacePrepAndPreservesControlMutation(t *testing.T) {
+	slowTest(t)
 	vault := automationTestVault(t)
 	disableReviewerForTest(t, vault)
 	mustRunPickupTest(t, Args{"vault": vault, "quiet": "true", "epic": "APP", "title": "CAS dispatch", "risk": "low", "priority": "p0", "owned-paths": "src", "v7": "true"}, newV7Task)
@@ -511,6 +513,7 @@ func TestDispatchLostCASAbortsBeforeWorkspacePrepAndPreservesControlMutation(t *
 }
 
 func TestDispatchCASHappyPathStillDispatches(t *testing.T) {
+	slowTest(t)
 	vault := automationTestVault(t)
 	initDispatchGitRepoForTest(t, filepath.Dir(vault))
 	installCodexSleepShimForTest(t)
@@ -670,6 +673,7 @@ func TestDaemonClaimRollsBackWhenExecutionRecordFails(t *testing.T) {
 }
 
 func TestDispatchPostSpawnLeaseLossReapsSpawnedProcess(t *testing.T) {
+	slowTest(t)
 	vault := automationTestVault(t)
 	initDispatchGitRepoForTest(t, filepath.Dir(vault))
 	disableReviewerForTest(t, vault)
@@ -966,6 +970,7 @@ func TestWrapperSpawnEventDoesNotCountAsRunnerFirstEvent(t *testing.T) {
 // race inside dispatchRun) has no clean unit seam and is covered by the wiring
 // on both fences plus manual/integration reasoning; F3's runtime impact is low.
 func TestKillSpawnedRunProcessReapsOrphanedGroup(t *testing.T) {
+	slowTest(t)
 	// Guard: a run with no spawned process is a no-op (must not signal anything).
 	killSpawnedRunProcess(RunStatus{})
 

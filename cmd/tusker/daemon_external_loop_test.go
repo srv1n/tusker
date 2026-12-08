@@ -51,6 +51,7 @@ func TestExternalLoopContinuationProfilePreservesOriginatingNamedPolicy(t *testi
 }
 
 func TestDaemonAutoAdvanceExternalCollectsAndDispatchesApplyInput(t *testing.T) {
+	slowTest(t)
 	vault := automationTestVault(t)
 	installCodexSleepShimForTest(t)
 	writeDaemonExternalLoopConfig(t, vault, defaultCodexExecCommand())
@@ -146,6 +147,7 @@ func TestDaemonAutoAdvanceExternalCollectFailureRecordsBlockedEvent(t *testing.T
 }
 
 func TestDaemonAutoAdvanceExternalApplyFailureDispatchesRepairContinuation(t *testing.T) {
+	slowTest(t)
 	vault := automationTestVault(t)
 	writeDaemonExternalLoopConfig(t, vault, `true`)
 	mustRunPickupTest(t, Args{"vault": vault, "quiet": "true", "epic": "APP", "title": "Daemon repair continuation", "risk": "low", "priority": "p0", "owned-paths": "src", "v7": "true"}, newV7Task)
@@ -191,6 +193,7 @@ func TestDaemonAutoAdvanceExternalApplyFailureDispatchesRepairContinuation(t *te
 }
 
 func TestDaemonAutoAdvanceExternalReviewAcceptedClosesLowRiskTask(t *testing.T) {
+	slowTest(t)
 	vault := automationTestVault(t)
 	writeDaemonExternalLoopConfig(t, vault, defaultCodexExecCommand())
 	mustRunPickupTest(t, Args{"vault": vault, "quiet": "true", "epic": "APP", "title": "Daemon accepted external review", "risk": "low", "priority": "p0", "owned-paths": "src", "v7": "true"}, newV7Task)
@@ -326,6 +329,7 @@ func TestDaemonExternalCloseUsesExactAcceptanceCovers(t *testing.T) {
 }
 
 func TestDaemonExternalClosePreservesCombinedVerificationCover(t *testing.T) {
+	slowTest(t)
 	vault := automationTestVault(t)
 	mustRunPickupTest(t, Args{"vault": vault, "quiet": "true", "epic": "APP", "title": "Combined external covers", "risk": "low", "priority": "p0", "owned-paths": "src", "v7": "true"}, newV7Task)
 	makeV7TaskDispatchableForTest(t, vault, "APP-T-0001")
@@ -376,6 +380,7 @@ func TestDaemonExternalClosePreservesCombinedVerificationCover(t *testing.T) {
 }
 
 func TestDaemonAutoAdvanceExternalApplySuccessDispatchesExternalReview(t *testing.T) {
+	slowTest(t)
 	vault := automationTestVault(t)
 	writeDaemonExternalLoopConfig(t, vault, `true`)
 	mustRunPickupTest(t, Args{"vault": vault, "quiet": "true", "epic": "APP", "title": "Daemon external review", "risk": "low", "priority": "p0", "owned-paths": "src", "v7": "true"}, newV7Task)
@@ -741,6 +746,7 @@ func killRunProcess(run RunStatus) {
 // stale gen=1/owner-A snapshot, the claim then succeeded, and this assertion set
 // fails (owner/lease_state change to a fresh claim).
 func TestDispatchExternalApplyInputPreservesConcurrentLeaseAdvance(t *testing.T) {
+	slowTest(t)
 	vault := automationTestVault(t)
 	mustRunPickupTest(t, Args{"vault": vault, "quiet": "true", "epic": "APP", "title": "Preserve concurrent advance", "risk": "low", "priority": "p0", "owned-paths": "src", "v7": "true"}, newV7Task)
 	makeV7TaskDispatchableForTest(t, vault, "APP-T-0001")

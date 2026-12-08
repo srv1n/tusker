@@ -120,6 +120,7 @@ func TestDevinSessionCurrentWorkspaceRefusesForEveryDBState(t *testing.T) {
 // conversation gate, and a fabricated devin conversation inside a stored
 // trigger cannot manufacture one either.
 func TestDevinSessionCannotReviewSelfImplementation(t *testing.T) {
+	slowTest(t)
 	vault, project := workSessionFixture(t, 1)
 	configureWorkSessionMaterialScope(t, vault)
 	setAutomationV7TaskFields(t, vault, "APP-T-0001", map[string]any{"work_revision": 0})

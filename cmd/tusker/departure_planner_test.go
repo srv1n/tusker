@@ -40,6 +40,7 @@ func TestDeparturePlannerFetchFailureIsIndeterminate(t *testing.T) {
 }
 
 func TestDeparturePlannerBehaviorMatrix(t *testing.T) {
+	slowTest(t)
 	for _, tc := range []struct {
 		name, setup, want string
 		gateHit           bool
@@ -199,6 +200,7 @@ func TestDeparturePlannerPinsLocalDefaultBranchAheadOfRemote(t *testing.T) {
 }
 
 func TestDeparturePlannerDiscoversCompletedWaveFromExactLandingAudits(t *testing.T) {
+	slowTest(t)
 	fixture := newMultiMemberDepartureExecutionFixture(t)
 	idx, err := loadV7Index(fixture.vault)
 	if err != nil {
@@ -240,6 +242,7 @@ func TestDeparturePlannerDiscoversCompletedWaveFromExactLandingAudits(t *testing
 }
 
 func TestDeparturePlannerRejectsForgedLandingAuditProvenance(t *testing.T) {
+	slowTest(t)
 	fixture := newMultiMemberDepartureExecutionFixture(t)
 	wavePath := filepath.Join(fixture.vault, "work", "waves", "W-0001.md")
 	data, body, err := parseFrontmatterMustRead(wavePath)
@@ -293,6 +296,7 @@ func TestLandingActorLabelCannotMintControlPlaneReceipt(t *testing.T) {
 }
 
 func TestDeparturePlannerLandingAuditReceiptFailsClosed(t *testing.T) {
+	slowTest(t)
 	for _, tc := range []struct {
 		name   string
 		tamper func(*testing.T, string)

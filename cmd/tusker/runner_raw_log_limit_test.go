@@ -276,6 +276,7 @@ func TestBoundedRunnerExactCapAndResumeOverflow(t *testing.T) {
 }
 
 func TestBoundedRunnerFencesDescendantAfterRootExit(t *testing.T) {
+	slowTest(t)
 	req := runnerExecEventRequestForTest(t)
 	pidPath := filepath.Join(req.WorkspacePath, "descendant.pid")
 	req.Command = ""

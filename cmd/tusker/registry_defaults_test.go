@@ -50,6 +50,7 @@ func TestRegistryDefaultsProjectsAddDisabled(t *testing.T) {
 // when project automation is disabled. automation.enabled gates autonomous
 // daemon pickup only.
 func TestDaemonHonorsDirectiveWithAutomationOff(t *testing.T) {
+	slowTest(t)
 	vault := automationTestVault(t)
 	setAllEligibleDispatchScopeForAutomationTest(t, vault)
 	mustRunPickupTest(t, Args{"vault": vault, "quiet": "true", "epic": "APP", "title": "Directed", "risk": "low", "priority": "p0", "owned-paths": "src", "v7": "true"}, newV7Task)

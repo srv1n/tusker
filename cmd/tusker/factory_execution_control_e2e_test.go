@@ -17,6 +17,7 @@ import (
 // temp Git repositories, a fake clock, and an in-process fake runner. It never
 // starts a daemon process or a model runner.
 func TestFactoryExecutionControl(t *testing.T) {
+	slowTest(t)
 	t.Run("two_project_DAG_ownership_and_fairness_timeline", testFactoryExecutionTimeline)
 	t.Run("opt_in_admission_and_interactive_work_start", testFactoryOptInAdmission)
 	t.Run("incremental_recovery_and_compatibility", testFactoryIncrementalCompatibility)

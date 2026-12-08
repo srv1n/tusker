@@ -168,6 +168,7 @@ func TestReviewerFindingBounceReportsBlocked(t *testing.T) {
 // pre-existing fail row not attributable to the current review attempt must NOT
 // bounce fresh work.
 func TestStaleFindingRowDoesNotBounce(t *testing.T) {
+	slowTest(t)
 	// A fail row marked by an earlier round's attempt id.
 	run, note, _, _ := reconcileReviewFindingRunOpts(t, reviewFindingRunOpts{
 		findingNote:   "stale failure from a prior round",
@@ -322,6 +323,7 @@ func TestFindingScanIgnoresFencedCodeBlocks(t *testing.T) {
 // TestReviewerFindingPastedIntoTask covers FAC-T-0006 A2: the reviewer's note is
 // pasted into the task body the author sees.
 func TestReviewerFindingPastedIntoTask(t *testing.T) {
+	slowTest(t)
 	_, note, _, _ := reconcileReviewFindingRun(t, "output missing trailing newline")
 
 	if !strings.Contains(note.Body, reviewerFindingSection) {

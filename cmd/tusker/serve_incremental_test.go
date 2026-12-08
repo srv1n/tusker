@@ -51,6 +51,7 @@ func expectNoServeIncrementalEvent(t *testing.T, events <-chan serveStreamEvent)
 }
 
 func TestServeIncrementalUnchangedRefreshBroadcastsNothing(t *testing.T) {
+	slowTest(t)
 	server, events := serveIncrementalFixture(t)
 	server.refreshProjectSnapshot("app")
 	expectNoServeIncrementalEvent(t, events)
@@ -59,6 +60,7 @@ func TestServeIncrementalUnchangedRefreshBroadcastsNothing(t *testing.T) {
 }
 
 func TestServeIncrementalTaskChangeBroadcastsOnlyAffectedKeys(t *testing.T) {
+	slowTest(t)
 	server, events := serveIncrementalFixture(t)
 	vault := filepath.Join(server.repoRoot, ".tusker")
 	writeServeTask(t, vault, serveTaskSeed{ID: "APP-T-0001", Epic: "APP", Title: "Renamed ready task", Status: "ready", Risk: "medium", Priority: "p2"})

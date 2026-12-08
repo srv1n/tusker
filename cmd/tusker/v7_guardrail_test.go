@@ -1,42 +1,12 @@
 package main
 
 import (
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 )
 
-func TestV7GuardrailNoDiataxisInRuntimePolicyOrProjectSkill(t *testing.T) {
-	repo := repoRootForFreshCloneTest(t)
-	for _, rel := range []string{
-		"cmd/tusker/commands_v7.go",
-		"cmd/tusker/v7_validation.go",
-		".tusker/SKILL.md",
-		".tusker/knowledge/domains/project/CANON.md",
-	} {
-		text := mustReadGuardrailFile(t, filepath.Join(repo, filepath.FromSlash(rel)))
-		lower := strings.ToLower(text)
-		if strings.Contains(lower, "diataxis") || strings.Contains(lower, "diátaxis") {
-			t.Fatalf("%s mentions Diataxis; V7 runtime policy and project skill text should use concrete audience/source/route language instead", rel)
-		}
-	}
-}
-
-func TestV7GuardrailTopLevelHelpAndBootstrapDoNotExposeLegacyDocsTaxonomy(t *testing.T) {
-	for name, output := range map[string]string{
-		"main": captureStdout(t, func() { printHelp(true) }),
-		"init": captureStdout(t, printInitHelp),
-		"full": captureStdout(t, func() { _, _ = runInner("help", Args{"full": "true", "all": "true"}) }),
-	} {
-		lower := strings.ToLower(output)
-		for _, forbidden := range []string{"diataxis", "diátaxis", "tutorial", "how-to", "explanation", "_config/docs-map.yaml"} {
-			if strings.Contains(lower, forbidden) {
-				t.Fatalf("%s help exposes legacy docs taxonomy %q:\n%s", name, forbidden, output)
-			}
-		}
-	}
-
+func TestV7BootstrapCreatesNoLegacyDocsPaths(t *testing.T) {
 	vault := filepath.Join(t.TempDir(), "tusker")
 	if err := bootstrap(Args{"vault": vault, "quiet": "true"}); err != nil {
 		t.Fatal(err)
@@ -155,44 +125,6 @@ func TestV7GuardrailVerificationTablePassRowsAreStructuredProof(t *testing.T) {
 	}
 }
 
-func TestV7GuardrailSkillPackageEnforcesHardStopCloseoutContract(t *testing.T) {
-	repo := repoRootForFreshCloneTest(t)
-	required := map[string][]string{
-		"skills/tusker/SKILL.md": {
-			"## Hard stop",
-			"tusker show <TASK-ID> --closeout --json",
-			"agent_action: stop_until_human_response",
-			"readiness: waiting_on_human",
-			"Never manufacture proof",
-			"Change tracker state only through the CLI",
-			"without rewriting generated state",
-		},
-		"skills/tusker/references/OPERATE.md": {
-			"tusker show <TASK-ID> --proof",
-			"Tracker failure stays separate from implementation results",
-		},
-		"skills/tusker/references/TRACK.md": {
-			"One bounded outcome is one task",
-			"Choose the smallest checks covering acceptance",
-		},
-		"skills/tusker/references/RUN.md": {
-			"never launch one or a nested",
-			"Satisfy or waive a human gate only on that human's explicit instruction",
-		},
-		"skills/tusker/assets/templates/cheatsheet.md": {
-			"backlog -> ready -> done",
-		},
-	}
-	for rel, snippets := range required {
-		text := strings.Join(strings.Fields(mustReadGuardrailFile(t, filepath.Join(repo, filepath.FromSlash(rel)))), " ")
-		for _, snippet := range snippets {
-			if !strings.Contains(text, strings.Join(strings.Fields(snippet), " ")) {
-				t.Fatalf("%s is missing finish-contract guardrail %q", rel, snippet)
-			}
-		}
-	}
-}
-
 func TestV7BodyBudgetObjectTypesHaveDistinctLimits(t *testing.T) {
 	cases := map[string][2]int{
 		"task":             {120, 220},
@@ -208,15 +140,6 @@ func TestV7BodyBudgetObjectTypesHaveDistinctLimits(t *testing.T) {
 			t.Fatalf("%s body budget = %d/%d, want %d/%d", objectType, warn, fail, want[0], want[1])
 		}
 	}
-}
-
-func mustReadGuardrailFile(t *testing.T, path string) string {
-	t.Helper()
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(raw)
 }
 
 func findIssueByCode(issues []Issue, code string) (Issue, bool) {

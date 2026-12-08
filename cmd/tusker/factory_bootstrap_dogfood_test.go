@@ -14,6 +14,7 @@ import (
 // replaced, but no runner executable, auth flow, network call, or model is
 // reachable from the fixture.
 func TestFactoryBootstrapDisposableDogfood(t *testing.T) {
+	slowTest(t)
 	stateRoot := filepath.Join(t.TempDir(), "fresh-runtime")
 	t.Setenv("TUSKER_STATE_ROOT", stateRoot)
 	originalCatalog := runnerCatalogCommand

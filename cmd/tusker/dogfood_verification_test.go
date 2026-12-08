@@ -42,6 +42,7 @@ func dogfoodSetChecks(t *testing.T, vault, id string, checks ...string) {
 }
 
 func TestDogfoodEachCheckGetsTheFullTimeout(t *testing.T) {
+	slowTest(t)
 	vault, store, project := adoptFixture(t, "APP-T-0001", nil)
 	dogfoodSetWorkflowVerification(t, vault, "  timeout: 1500ms\n")
 	// Together the two checks outlast one timeout; each fits inside it.
@@ -52,6 +53,7 @@ func TestDogfoodEachCheckGetsTheFullTimeout(t *testing.T) {
 }
 
 func TestDogfoodIdenticalChecksRunOnce(t *testing.T) {
+	slowTest(t)
 	vault, store, project := adoptFixture(t, "APP-T-0001", nil)
 	counter := filepath.Join(t.TempDir(), "runs")
 	check := "test -f submitted.txt && printf x >> " + shellSingleQuote(counter)
@@ -70,6 +72,7 @@ func TestDogfoodIdenticalChecksRunOnce(t *testing.T) {
 }
 
 func TestDogfoodChecksReceiveDeclaredEnvironment(t *testing.T) {
+	slowTest(t)
 	vault, store, project := adoptFixture(t, "APP-T-0001", nil)
 	t.Setenv("TUSKER_DOGFOOD_SLOT", "air")
 	dogfoodSetChecks(t, vault, "APP-T-0001", `test "$TUSKER_DOGFOOD_SLOT" = air && test -f submitted.txt`)
@@ -91,6 +94,7 @@ func TestDogfoodChecksReceiveDeclaredEnvironment(t *testing.T) {
 }
 
 func TestDogfoodFailedCheckKeepsItsOutput(t *testing.T) {
+	slowTest(t)
 	vault, store, project := adoptFixture(t, "APP-T-0001", nil)
 	// The octal escapes print "zqx-cause" without the check's text naming it.
 	dogfoodSetChecks(t, vault, "APP-T-0001", `echo compiling; printf '\172\161\170\055\143\141\165\163\145\n'; exit 3`)
@@ -110,6 +114,7 @@ func TestDogfoodFailedCheckKeepsItsOutput(t *testing.T) {
 }
 
 func TestDogfoodRepoTestWrapperCountsAsTest(t *testing.T) {
+	slowTest(t)
 	vault, store, project := adoptFixture(t, "APP-T-0001", map[string]any{"proof_required": []string{"focused_test"}})
 	if err := os.WriteFile(filepath.Join(v7RepoRoot(vault), "Makefile"), []byte("cargo-any:\n\t@true\n"), 0o644); err != nil {
 		t.Fatal(err)
@@ -129,6 +134,7 @@ func TestDogfoodRepoTestWrapperCountsAsTest(t *testing.T) {
 }
 
 func TestDogfoodProofPolicyChangeKeepsReceipts(t *testing.T) {
+	slowTest(t)
 	vault, _, _ := adoptFixture(t, "APP-T-0001", nil)
 	task := walkthroughNote(t, vault, "APP-T-0001")
 	if _, _, failures, err := executeV7CommandVerificationRows(vault, task, Args{"quiet": "true"}, "agent:builder", true); err != nil || len(failures) > 0 {

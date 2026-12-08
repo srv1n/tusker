@@ -462,7 +462,7 @@ func coordinatorAtomicWrite(path, content string) error {
 	if _, err = temp.WriteString(content); err != nil {
 		return err
 	}
-	if err = temp.Sync(); err != nil {
+	if err = durableSync(temp); err != nil {
 		return err
 	}
 	if err = temp.Close(); err != nil {
@@ -476,5 +476,5 @@ func coordinatorAtomicWrite(path, content string) error {
 		return err
 	}
 	defer parent.Close()
-	return parent.Sync()
+	return durableSync(parent)
 }

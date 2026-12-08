@@ -66,6 +66,7 @@ func TestDirectWaveServeReviewReturnsCanonicalProjection(t *testing.T) {
 }
 
 func TestDirectWaveServeStartPauseResumeUseServeOperator(t *testing.T) {
+	slowTest(t)
 	vault, store, project, server := directWaveServeFixture(t, []string{"APP-T-0001"}, nil)
 	writeDirectTask(t, vault, "APP-T-0001", "W-0001", nil)
 
@@ -118,6 +119,7 @@ func TestDirectWaveServeTaskStartQueuesPlannedBacklog(t *testing.T) {
 }
 
 func TestDirectWaveServeTaskStartRefusalsCreateNoDirective(t *testing.T) {
+	slowTest(t)
 	vault, store, project, server := directWaveServeFixture(t, []string{"APP-T-0001", "APP-T-0002", "APP-T-0003", "APP-T-0004", "APP-T-0005", "APP-T-0006"}, nil)
 	writeDirectTask(t, vault, "APP-T-0001", "W-0001", map[string]any{"status": "review", "readiness": "ready"})
 	writeDirectTask(t, vault, "APP-T-0002", "W-0001", map[string]any{"status": "ready", "readiness": "ready", "complexity": "nonsense"})
@@ -153,6 +155,7 @@ func TestDirectWaveServeTaskStartRefusalsCreateNoDirective(t *testing.T) {
 }
 
 func TestDirectWaveServeChangedWaveReportsStale(t *testing.T) {
+	slowTest(t)
 	vault, _, project, server := directWaveServeFixture(t, []string{"APP-T-0001"}, nil)
 	writeDirectTask(t, vault, "APP-T-0001", "W-0001", nil)
 

@@ -606,6 +606,7 @@ func TestSoftwareFactoryRepairExternalReviewAuthorityBindsCurrentMaterial(t *tes
 }
 
 func TestSoftwareFactoryRepairExternalReviewControllerBindsDTOBeforeAdmission(t *testing.T) {
+	slowTest(t)
 	repo := orchestrationGitRepo(t)
 	vault := repairTestVault(t)
 	mustRunPickupTest(t, Args{"vault": vault, "quiet": "true", "epic": "APP", "title": "External review authority", "risk": "low", "priority": "p0", "owned-paths": "src", "v7": "true"}, newV7Task)

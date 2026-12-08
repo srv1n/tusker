@@ -7,6 +7,7 @@ import (
 )
 
 func TestReviewDispatchGetsFreshAttemptBudgetAfterExecuteCap(t *testing.T) {
+	slowTest(t)
 	env := newReviewPassEnv(t, map[string]string{"reviewed.txt": "reviewed\n"}, []string{"reviewed.txt"})
 	setDirectEmergencyProfileForAutomationTest(t, env.vault)
 	setAllEligibleDispatchScopeForAutomationTest(t, env.vault)

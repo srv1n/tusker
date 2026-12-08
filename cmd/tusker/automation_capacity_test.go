@@ -31,6 +31,7 @@ func TestAutomationPlanRetryQueuedSelfBlockAllowsContinuationCapacity(t *testing
 }
 
 func TestDaemonRetryQueuedSelfBlockDispatchesContinuationAtProjectLimit(t *testing.T) {
+	slowTest(t)
 	vault := automationTestVault(t)
 	initDispatchGitRepoForTest(t, filepath.Dir(vault))
 	installCodexSleepShimForTest(t)
@@ -60,6 +61,7 @@ func TestDaemonRetryQueuedSelfBlockDispatchesContinuationAtProjectLimit(t *testi
 }
 
 func TestAutomationPlanActiveRunLimitCountsDistinctCapacityRuns(t *testing.T) {
+	slowTest(t)
 	for _, state := range []LeaseState{LeaseStateClaimed, LeaseStateRunning} {
 		t.Run(string(state), func(t *testing.T) {
 			vault := automationTestVault(t)
@@ -82,6 +84,7 @@ func TestAutomationPlanActiveRunLimitCountsDistinctCapacityRuns(t *testing.T) {
 }
 
 func TestQueuedRunsDoNotConsumeActiveCap(t *testing.T) {
+	slowTest(t)
 	vault := automationTestVault(t)
 	taskIDs := make([]string, 0, 9)
 	for i := 1; i <= 9; i++ {
@@ -139,6 +142,7 @@ func TestQueuedRunsDoNotConsumeActiveCap(t *testing.T) {
 }
 
 func TestActiveCapCountsRunningOnly(t *testing.T) {
+	slowTest(t)
 	// Contract A2: the capacity counter ignores every non-executing lease state.
 	runs := map[string]RunStatus{
 		"T-RUNNING": {RecordID: "T-RUNNING", LeaseState: string(LeaseStateRunning)},
@@ -248,7 +252,7 @@ func installCodexSleepShimForTest(t *testing.T) string {
 		t.Fatal(err)
 	}
 	shim := filepath.Join(binDir, "codex")
-	if err := writeText(shim, "#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then\n  echo codex-test-shim\n  exit 0\nfi\nexec sleep 5\n"); err != nil {
+	if err := writeText(shim, "#!/bin/sh\ncase \"$1\" in --version) echo codex-test-shim; exit 0;; login) exit 0;; esac\nexec sleep 5\n"); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Chmod(shim, 0o755); err != nil {

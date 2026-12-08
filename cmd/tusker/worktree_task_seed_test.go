@@ -8,6 +8,7 @@ import (
 )
 
 func TestSeedCanonicalV7TaskForPreparedWorkspaceDoesNotOverwriteReusedLifecycleState(t *testing.T) {
+	slowTest(t)
 	canonicalVault, workspace, taskID := frozenTaskWorktreeSeedFixture(t)
 	prepared := WorkspacePrepareResult{Path: workspace, NewlyMaterialized: true}
 	if err := seedCanonicalV7TaskForPreparedWorkspace(canonicalVault, prepared, WorkspaceStrategyWorktree, runLaneExecute, taskID); err != nil {
@@ -41,6 +42,7 @@ func TestSeedCanonicalV7TaskForPreparedWorkspaceDoesNotOverwriteReusedLifecycleS
 }
 
 func TestSeedCanonicalV7TaskForPreparedWorkspaceLeavesFreshReviewSnapshotUntouched(t *testing.T) {
+	slowTest(t)
 	canonicalVault, workspace, taskID := frozenTaskWorktreeSeedFixture(t)
 	targetPath := filepath.Join(runnerWorktreeVaultPath(workspace, canonicalVault), "work", "tasks", taskID+".md")
 	prepared := WorkspacePrepareResult{Path: workspace, NewlyMaterialized: true}
@@ -79,6 +81,7 @@ func frozenTaskWorktreeSeedFixture(t *testing.T) (canonicalVault, workspace, tas
 }
 
 func TestSeedCanonicalV7TaskIntoWorkspace(t *testing.T) {
+	slowTest(t)
 	canonicalVault, workspace, taskID := frozenTaskWorktreeSeedFixture(t)
 	canonicalPath := filepath.Join(canonicalVault, "work", "tasks", taskID+".md")
 	targetPath := filepath.Join(runnerWorktreeVaultPath(workspace, canonicalVault), "work", "tasks", taskID+".md")
@@ -118,6 +121,7 @@ func TestSeedCanonicalV7TaskIntoWorkspaceRejectsInvalidTaskID(t *testing.T) {
 }
 
 func TestSyncCanonicalV7TaskIntoWorkspaceRefreshesExecuteSnapshot(t *testing.T) {
+	slowTest(t)
 	canonicalVault, workspace, taskID := frozenTaskWorktreeSeedFixture(t)
 	if err := syncCanonicalV7TaskIntoWorkspace(canonicalVault, workspace, taskID); err != nil {
 		t.Fatal(err)

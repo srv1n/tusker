@@ -42,6 +42,7 @@ func noteOperationTestVault(t *testing.T, count int) string {
 }
 
 func TestValidationUsesOneNoteSnapshotAsTasksGrow(t *testing.T) {
+	slowTest(t)
 	for _, count := range []int{1, 24} {
 		t.Run(fmt.Sprint(count), func(t *testing.T) {
 			vault := noteOperationTestVault(t, count)

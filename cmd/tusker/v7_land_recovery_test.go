@@ -209,6 +209,7 @@ func TestLandNoWaveRefusal(t *testing.T) {
 }
 
 func TestLandRejectsTerminalOwningWave(t *testing.T) {
+	slowTest(t)
 	for _, tc := range []struct {
 		name, status, landedAt string
 	}{
@@ -252,6 +253,7 @@ func TestLandRejectsTerminalOwningWave(t *testing.T) {
 }
 
 func TestLandAllowsDerivedLandedWithoutReceipt(t *testing.T) {
+	slowTest(t)
 	repo, vault := newLandTestRepo(t, 1, "true")
 	commitLandBranch(t, repo, "task/APP-T-0001", "integration/W-0001", map[string]string{"derived-open.txt": "landable\n"})
 	path := filepath.Join(vault, "work", "waves", "W-0001.md")
@@ -279,6 +281,7 @@ func TestLandAllowsDerivedLandedWithoutReceipt(t *testing.T) {
 // A2: a detached completed worktree with no task/<ID> branch and nothing to
 // branch from gets a refusal that prints the exact branch command before retry.
 func TestLandDetachedBranchRefusal(t *testing.T) {
+	slowTest(t)
 	_, vault := newLandTestRepo(t, 1, "true")
 
 	err := landV7Cmd(Args{"vault": vault, "quiet": "true", "_pos0": "APP-T-0001"})
@@ -297,6 +300,7 @@ func TestLandDetachedBranchRefusal(t *testing.T) {
 // a detached completed worktree with no task/<ID> branch; tusker land must
 // branchify, merge the work into integration for real, and (once done) move main.
 func TestLandDetachedRecovery(t *testing.T) {
+	slowTest(t)
 	repo, vault := newLandTestRepo(t, 1, "test -f recovered.txt")
 	// Live shakedown state: task sitting in review with proof satisfied.
 	setWaveTaskState(t, vault, "APP-T-0001", "review", "review", "")
@@ -338,6 +342,7 @@ func TestLandDetachedRecovery(t *testing.T) {
 // A3 (flag path): the same recovery works when the operator points land at the
 // detached worktree explicitly with --from.
 func TestLandDetachedRecoveryFromFlag(t *testing.T) {
+	slowTest(t)
 	repo, vault := newLandTestRepo(t, 1, "test -f recovered.txt")
 	setWaveTaskState(t, vault, "APP-T-0001", "review", "review", "")
 
@@ -360,6 +365,7 @@ func TestLandDetachedRecoveryFromFlag(t *testing.T) {
 }
 
 func TestLandImportsCompletedCommitFromCloneWorkspace(t *testing.T) {
+	slowTest(t)
 	repo, vault := newLandTestRepo(t, 1, "test -f recovered.txt")
 	setWaveTaskState(t, vault, "APP-T-0001", "review", "review", "")
 
@@ -387,6 +393,7 @@ func TestLandImportsCompletedCommitFromCloneWorkspace(t *testing.T) {
 }
 
 func TestLandFromRefRequiresExactWorkspaceRecordID(t *testing.T) {
+	slowTest(t)
 	repo, vault := newLandTestRepo(t, 1, "test -f recovered.txt")
 	wrong := filepath.Join(t.TempDir(), "APP-T-0001-wrong-record")
 	runGitDir(t, repo, "worktree", "add", "--detach", wrong, "integration/W-0001")
@@ -427,6 +434,7 @@ func TestLandFromRefRequiresExactWorkspaceRecordID(t *testing.T) {
 }
 
 func TestLandFromRawCommitRequiresTaskTrackerProvenance(t *testing.T) {
+	slowTest(t)
 	repo, vault := newLandTestRepo(t, 1, "test -f raw.txt")
 	unowned := filepath.Join(t.TempDir(), "raw-unowned")
 	runGitDir(t, repo, "worktree", "add", "--detach", unowned, "integration/W-0001")
@@ -477,6 +485,7 @@ func TestLandFromRawCommitRequiresTaskTrackerProvenance(t *testing.T) {
 }
 
 func TestLandAutoDiscoveryRequiresExactRecordIDNotSubstringPath(t *testing.T) {
+	slowTest(t)
 	repo, vault := newLandTestRepo(t, 1, "test -f recovered.txt")
 	substring := filepath.Join(t.TempDir(), "APP-T-0001x-scratch")
 	runGitDir(t, repo, "worktree", "add", "--detach", substring, "integration/W-0001")
@@ -522,6 +531,7 @@ func TestLandAutoDiscoveryRequiresExactRecordIDNotSubstringPath(t *testing.T) {
 // file reaches the branch-advance step. `git reset --merge` silently overwrote
 // such staged work; `git merge --ff-only` must refuse (safe) and leave it intact.
 func TestAdvanceDefaultBranchFfOnlyPreservesStagedTuskerWork(t *testing.T) {
+	slowTest(t)
 	repo, _ := newLandTestRepo(t, 1, "true")
 
 	// Seed a tracked file under .tusker/ on main that newRev will also modify.
@@ -570,6 +580,7 @@ func TestAdvanceDefaultBranchFfOnlyPreservesStagedTuskerWork(t *testing.T) {
 }
 
 func TestWaveMemberPreparationFinishesByExactRefOutcome(t *testing.T) {
+	slowTest(t)
 	t.Run("third ref race restores original canonical bytes", func(t *testing.T) {
 		repo, vault := newLandReadyForMainAdvanceTest(t, "third-ref-preparation.txt", "candidate\n")
 		idx, err := loadV7Index(vault)
@@ -632,6 +643,7 @@ func TestWaveMemberPreparationFinishesByExactRefOutcome(t *testing.T) {
 }
 
 func TestWaveMemberPreparationRestoreCAS(t *testing.T) {
+	slowTest(t)
 	t.Run("restores exact preimage when checkout bytes differ from index blob", func(t *testing.T) {
 		_, _, path, preparation, before, _ := newWaveMemberPreparationCASFixture(t)
 		if err := preparation.restore(); err != nil {
@@ -759,6 +771,7 @@ func writeWorkspaceRecordForLandTest(t *testing.T, worktree, recordID string) {
 // A4: a successful land prints a concise summary naming task, source branch,
 // target, gate result, commit, and whether main moved or is waiting.
 func TestLandSummary(t *testing.T) {
+	slowTest(t)
 	repo, vault := newLandTestRepo(t, 1, "true")
 	commitLandBranch(t, repo, "task/APP-T-0001", "integration/W-0001", map[string]string{"s.txt": "s\n"})
 
@@ -779,6 +792,7 @@ func TestLandSummary(t *testing.T) {
 // A5: a batch where nothing lands exits non-zero with an unmistakable failed
 // batch summary and does not apply any rework transitions.
 func TestLandFailedBatch(t *testing.T) {
+	slowTest(t)
 	repo, vault := newLandTestRepo(t, 2, "exit 1")
 	commitLandBranch(t, repo, "task/APP-T-0001", "integration/W-0001", map[string]string{"a.txt": "a\n"})
 	commitLandBranch(t, repo, "task/APP-T-0002", "integration/W-0001", map[string]string{"b.txt": "b\n"})
@@ -806,6 +820,7 @@ func TestLandFailedBatch(t *testing.T) {
 // A6: a failed merge summary skips Auto-merging progress chatter and preserves
 // the first actionable conflict line and path in the audit and task next_action.
 func TestLandConflictSummary(t *testing.T) {
+	slowTest(t)
 	repo, vault := newLandTestRepo(t, 2, "true")
 
 	// Seed a shared file into the integration base so two task branches can
@@ -860,6 +875,7 @@ func TestLandConflictSummary(t *testing.T) {
 }
 
 func TestLandRegeneratesParallelDashboardConflicts(t *testing.T) {
+	slowTest(t)
 	repo, vault := newLandTestRepo(t, 2, "true")
 	projection := ".tusker/dashboards/review-queue.md"
 	epicPath := ".tusker/work/epics/APP.md"

@@ -66,6 +66,7 @@ func TestLivenessStallUsesProjectRule(t *testing.T) {
 // 2. When the landing worker frees, the project it skipped is polled, and so is
 // the project it landed for.
 func TestLivenessLandingWorkerWakesProjects(t *testing.T) {
+	slowTest(t)
 	env := newReviewPassEnv(t, map[string]string{"reviewed.txt": "reviewed\n"}, []string{"reviewed.txt"})
 	env.submitProposal(t, "pass")
 	d := env.daemon
@@ -90,6 +91,7 @@ func TestLivenessLandingWorkerWakesProjects(t *testing.T) {
 }
 
 func TestLivenessDepartureWorkerWakesProject(t *testing.T) {
+	slowTest(t)
 	fixture := newDepartureExecutionFixture(t, scheduledPromotionShadow, "wake.txt")
 	d, err := NewDaemon(fixture.stateRoot)
 	if err != nil {

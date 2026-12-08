@@ -2,44 +2,44 @@ package main
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sync"
 	"testing"
 )
 
-var demoTestBinOnce sync.Once
-var demoTestBin string
-var demoTestBinErr error
+// tuskerCLIName is the argv[0] basename that makes this test binary act as
+// the real CLI (see TestMain), so process-level tests never rebuild Tusker.
+const tuskerCLIName = "tusker"
 
-func demoTestBinary(t *testing.T) string {
+var tuskerCLI struct {
+	once sync.Once
+	path string
+	err  error
+}
+
+// tuskerCLIBinary returns a path that runs the Tusker CLI as a subprocess. It
+// is a symlink named "tusker" to the already-built test binary.
+func tuskerCLIBinary(t *testing.T) string {
 	t.Helper()
-	demoTestBinOnce.Do(func() {
-		dir, err := os.MkdirTemp("", "tusker-demo-test-bin")
+	tuskerCLI.once.Do(func() {
+		exe, err := os.Executable()
 		if err != nil {
-			demoTestBinErr = err
+			tuskerCLI.err = err
 			return
 		}
-		demoTestBin = filepath.Join(dir, "tusker")
-		cmd := exec.Command("go", "build", "-o", demoTestBin, "./cmd/tusker")
-		cmd.Dir = repoRootForTest()
-		if out, err := cmd.CombinedOutput(); err != nil {
-			demoTestBinErr = errFile("go build ./cmd/tusker: " + err.Error() + ": " + string(out))
+		dir, err := os.MkdirTemp(testSuiteTempRoot, "cli-")
+		if err != nil {
+			tuskerCLI.err = err
+			return
 		}
+		tuskerCLI.path = filepath.Join(dir, tuskerCLIName)
+		tuskerCLI.err = os.Symlink(exe, tuskerCLI.path)
 	})
-	if demoTestBinErr != nil {
-		t.Skipf("skipping demo e2e: %s", demoTestBinErr.Error())
+	if tuskerCLI.err != nil {
+		t.Fatalf("prepare tusker CLI: %v", tuskerCLI.err)
 	}
-	return demoTestBin
+	return tuskerCLI.path
 }
-
-func errFile(message string) error {
-	return &demoBuildError{message: message}
-}
-
-type demoBuildError struct{ message string }
-
-func (e *demoBuildError) Error() string { return e.message }
 
 func repoRootForTest() string {
 	if root := os.Getenv("TUSKER_TEST_REPO_ROOT"); root != "" {

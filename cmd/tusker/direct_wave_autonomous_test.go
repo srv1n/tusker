@@ -27,6 +27,7 @@ func queuedDirectives(t *testing.T, store *RuntimeStore, projectID string) []Run
 }
 
 func TestDirectWaveAutonomousStartHonorsConcurrency(t *testing.T) {
+	slowTest(t)
 	vault, store, project := autonomousWaveFixture(t, []string{"APP-T-0001", "APP-T-0002"}, map[string]any{"concurrency": 1})
 	writeDirectTask(t, vault, "APP-T-0001", "W-0001", nil)
 	writeDirectTask(t, vault, "APP-T-0002", "W-0001", nil)
@@ -43,6 +44,7 @@ func TestDirectWaveAutonomousStartHonorsConcurrency(t *testing.T) {
 }
 
 func TestDirectWaveAutonomousPollOnceQueuesAuthorizedFrontier(t *testing.T) {
+	slowTest(t)
 	vault, store, project := autonomousWaveFixture(t, []string{"APP-T-0001", "APP-T-0002"}, nil)
 	writeDirectTask(t, vault, "APP-T-0001", "W-0001", nil)
 	writeDirectTask(t, vault, "APP-T-0002", "W-0001", map[string]any{"dependencies": []any{"APP-T-0001:hard"}})
@@ -83,6 +85,7 @@ func TestDirectWaveAutonomousPollOnceQueuesAuthorizedFrontier(t *testing.T) {
 }
 
 func TestDirectWaveAutonomousResumeRefusesStaleMaterial(t *testing.T) {
+	slowTest(t)
 	vault, store, project := autonomousWaveFixture(t, []string{"APP-T-0001", "APP-T-0002"}, nil)
 	writeDirectTask(t, vault, "APP-T-0001", "W-0001", nil)
 	writeDirectTask(t, vault, "APP-T-0002", "W-0001", map[string]any{"dependencies": []any{"APP-T-0001:hard"}})
@@ -113,6 +116,7 @@ func TestDirectWaveAutonomousResumeRefusesStaleMaterial(t *testing.T) {
 }
 
 func TestDirectWaveAutonomousServePauseResume(t *testing.T) {
+	slowTest(t)
 	vault, store, project := autonomousWaveFixture(t, []string{"APP-T-0001"}, nil)
 	writeDirectTask(t, vault, "APP-T-0001", "W-0001", nil)
 	if _, err := directWaveStart(vault, store, "W-0001", "human:sarav"); err != nil {
@@ -214,6 +218,7 @@ func TestDirectWaveAutonomousLedgerWritesDoNotStaleContract(t *testing.T) {
 }
 
 func TestDirectWaveAutonomousStartReauthorizesStalePausedWave(t *testing.T) {
+	slowTest(t)
 	vault, store, project := autonomousWaveFixture(t, []string{"APP-T-0001", "APP-T-0002"}, nil)
 	writeDirectTask(t, vault, "APP-T-0001", "W-0001", nil)
 	writeDirectTask(t, vault, "APP-T-0002", "W-0001", map[string]any{"dependencies": []any{"APP-T-0001:hard"}})
@@ -284,6 +289,7 @@ func TestDirectWaveAutonomousStartReauthorizesStalePausedWave(t *testing.T) {
 }
 
 func TestDirectWaveAutonomousStartCommitsWaveAndEventAtomically(t *testing.T) {
+	slowTest(t)
 	vault, store, _ := autonomousWaveFixture(t, []string{"APP-T-0001"}, nil)
 	writeDirectTask(t, vault, "APP-T-0001", "W-0001", nil)
 	wavePath := filepath.Join(vault, "work", "waves", "W-0001.md")

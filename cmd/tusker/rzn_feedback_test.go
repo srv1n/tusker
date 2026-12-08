@@ -82,6 +82,7 @@ func TestRZNQuietInteractiveTTL(t *testing.T) {
 }
 
 func TestRZNMissingRustModuleRemedy(t *testing.T) {
+	slowTest(t)
 	vault, _, _ := adoptFixture(t, "APP-T-0001", map[string]any{"owned_paths": []string{"ingest.rs", "submitted.txt"}})
 	if err := os.Mkdir(filepath.Join(v7RepoRoot(vault), "ingest"), 0700); err != nil {
 		t.Fatal(err)

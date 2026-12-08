@@ -20,6 +20,7 @@ func TestInteractiveWorkRefusalContextPreservesTypedOwnershipAndRevision(t *test
 }
 
 func TestInteractiveWorkStartIgnoresDispatchAuthorityAndCapacity(t *testing.T) {
+	slowTest(t)
 	t.Setenv("TUSKER_STATE_ROOT", filepath.Join(t.TempDir(), "state"))
 	vault, project := workSessionFixture(t, 2)
 	setAutomationV7TaskFields(t, vault, "APP-T-0001", map[string]any{"risk": "critical"})
@@ -60,6 +61,7 @@ func TestInteractiveWorkReadinessOnlyHonorsGenuineHumanGates(t *testing.T) {
 }
 
 func TestInteractiveWorkReadinessSeparation(t *testing.T) {
+	slowTest(t)
 	t.Run("typed_dependency_with_human_gate_prose", func(t *testing.T) {
 		err := workSessionStartBlocker(ReadinessBlocker{
 			ID: "interactive-dependency:APP-T-0002:APP-T-0001", Kind: ReadinessBlockerDependencyIncomplete, Authority: ReadinessAuthorityContract,

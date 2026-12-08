@@ -23,12 +23,18 @@ import (
 // one hermetic authority boundary instead of silently relying on the operator's
 // home, resident services, provider credentials, or repository refs.
 func TestContractConvergence(t *testing.T) {
+	if testing.Short() {
+		t.Skip("reruns a cmd/tusker subset in a sandbox; run by make test-full")
+	}
 	repo := repositoryRoot(t)
 	goBinary, err := exec.LookPath("go")
 	if err != nil {
 		t.Fatal("locate go:", err)
 	}
 	moduleCache := strings.TrimSpace(commandOutput(t, "", goBinary, "env", "GOMODCACHE"))
+	// Share the build cache: the sandbox HOME would otherwise force a cold
+	// rebuild of cmd/tusker and its dependencies on every run.
+	buildCache := strings.TrimSpace(commandOutput(t, "", goBinary, "env", "GOCACHE"))
 
 	sandbox := t.TempDir()
 	home := filepath.Join(sandbox, "home")
@@ -85,7 +91,7 @@ func TestContractConvergence(t *testing.T) {
 	defer cancel()
 	cmd := exec.CommandContext(ctx, goBinary, "test", "./cmd/tusker", "-run", pattern, "-count=1", "-parallel", "4", "-v")
 	cmd.Dir = repo
-	cmd.Env = contractTestEnvironment(home, stateRoot, tmpRoot, trapBin, trapLog, moduleCache)
+	cmd.Env = contractTestEnvironment(home, stateRoot, tmpRoot, trapBin, trapLog, moduleCache, buildCache)
 	var output bytes.Buffer
 	cmd.Stdout = &output
 	cmd.Stderr = &output
@@ -197,10 +203,10 @@ func installAuthorityTraps(t *testing.T, root string) (string, string) {
 	return bin, log
 }
 
-func contractTestEnvironment(home, stateRoot, tmpRoot, trapBin, trapLog, moduleCache string) []string {
+func contractTestEnvironment(home, stateRoot, tmpRoot, trapBin, trapLog, moduleCache, buildCache string) []string {
 	blocked := []string{
 		"ANTHROPIC_", "CHATGPT_", "CLAUDE", "CODEX_", "GH_", "GITHUB_",
-		"GOAUTH", "OPENAI_", "TUSKER_ATTEMPT_ID=", "TUSKER_STATE_ROOT=",
+		"GOAUTH", "OPENAI_", "TUSKER_ATTEMPT_ID=", "TUSKER_STATE_ROOT=", "TUSKER_VALIDATION_LOCK_",
 	}
 	env := make([]string, 0, len(os.Environ())+12)
 	for _, entry := range os.Environ() {
@@ -220,6 +226,9 @@ func contractTestEnvironment(home, stateRoot, tmpRoot, trapBin, trapLog, moduleC
 		"HOME="+home,
 		"TMPDIR="+tmpRoot,
 		"TUSKER_STATE_ROOT="+stateRoot,
+		// The caller already serializes test runs; a sandbox-local suite lock
+		// keeps the nested run from queueing behind a concurrent cmd/tusker run.
+		"TUSKER_VALIDATION_LOCK_DIR="+filepath.Join(stateRoot, "validation.lock"),
 		"TUSKER_CONTRACT_TRAP_LOG="+trapLog,
 		"PATH="+trapBin+string(os.PathListSeparator)+os.Getenv("PATH"),
 		"GIT_CONFIG_GLOBAL="+os.DevNull,
@@ -229,6 +238,7 @@ func contractTestEnvironment(home, stateRoot, tmpRoot, trapBin, trapLog, moduleC
 		"GOAUTH=off",
 		"GOTOOLCHAIN=local",
 		"GOMODCACHE="+moduleCache,
+		"GOCACHE="+buildCache,
 		"GOPROXY=off",
 		"GOSUMDB=off",
 		"GOVCS=*:off",

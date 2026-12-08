@@ -11,6 +11,7 @@ import (
 )
 
 func TestSentinelDetectsConfiguredInvariants(t *testing.T) {
+	slowTest(t)
 	cases := []struct {
 		name     string
 		check    string
@@ -135,6 +136,7 @@ func TestSentinelRefreshesTrackerStateAfterDispatch(t *testing.T) {
 }
 
 func TestSentinelCircuitOpenBlocksDispatchButServeReadsStatus(t *testing.T) {
+	slowTest(t)
 	vault := automationTestVault(t)
 	mustRunPickupTest(t, Args{"vault": vault, "quiet": "true", "epic": "APP", "title": "Circuit blocked", "risk": "low", "priority": "p0", "owned-paths": "src", "v7": "true"}, newV7Task)
 	makeV7TaskDispatchableForTest(t, vault, "APP-T-0001")

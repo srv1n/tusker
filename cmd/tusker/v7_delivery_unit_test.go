@@ -6,6 +6,7 @@ import (
 )
 
 func TestImplicitSingletonPolicyMatrixAndReplay(t *testing.T) {
+	slowTest(t)
 	for _, tc := range []struct {
 		mode string
 		want bool
@@ -80,6 +81,7 @@ func TestImplicitSingletonDoesNotWrapUnfinishedTask(t *testing.T) {
 }
 
 func TestImplicitSingletonLandAdoptsReviewedTaskWithoutWaveCeremony(t *testing.T) {
+	slowTest(t)
 	repo, vault := newLandTestRepo(t, 1, "test -f singleton.txt")
 	clearWaveBackpointer(t, vault, "APP-T-0001")
 	setSingletonPromotionMode(t, vault, scheduledPromotionStage)

@@ -153,6 +153,7 @@ func TestWorkSessionPreservingLeaseKeepsWorkspace(t *testing.T) {
 }
 
 func TestWorkSessionInteractiveStartWithAutomationDisabled(t *testing.T) {
+	slowTest(t)
 	vault := automationTestVault(t)
 	mustRunPickupTest(t, Args{"vault": vault, "quiet": "true", "epic": "APP", "title": "Manual work", "risk": "low", "priority": "p0", "owned-paths": "src", "v7": "true"}, newV7Task)
 	makeV7TaskDispatchableForTest(t, vault, "APP-T-0001")
@@ -374,6 +375,7 @@ func TestWorkSessionClaimRecordsExecutionInClaimTransaction(t *testing.T) {
 }
 
 func TestWorkSessionStartRefusalMatrix(t *testing.T) {
+	slowTest(t)
 	t.Run("dependency", func(t *testing.T) {
 		vault, _ := workSessionFixture(t, 2)
 		setAutomationV7TaskFields(t, vault, "APP-T-0002", map[string]any{"dependencies": []string{"APP-T-0001:hard"}})
@@ -467,6 +469,7 @@ func TestWorkSessionStartRefusalMatrix(t *testing.T) {
 }
 
 func TestWorkSessionCurrentWorkspaceSnapshotsDirty(t *testing.T) {
+	slowTest(t)
 	vault, project := workSessionFixture(t, 1)
 	repo := project.RepoRoot
 	if err := os.WriteFile(filepath.Join(repo, "tracked.txt"), []byte("base\n"), 0o600); err != nil {
@@ -503,6 +506,7 @@ func TestWorkSessionCurrentWorkspaceSnapshotsDirty(t *testing.T) {
 }
 
 func TestWorkSessionDeadExpiredHolderReclaims(t *testing.T) {
+	slowTest(t)
 	vault, _ := workSessionFixture(t, 1)
 	if err := startWorkSessionTest(t, vault, "APP-T-0001", "agent:old"); err != nil {
 		t.Fatal(err)
@@ -534,6 +538,7 @@ func TestWorkSessionDeadExpiredHolderReclaims(t *testing.T) {
 }
 
 func TestWorkSessionLifecycleCASAndExactOnce(t *testing.T) {
+	slowTest(t)
 	for _, action := range []string{"fail", "release"} {
 		t.Run(action, func(t *testing.T) {
 			vault, _ := workSessionFixture(t, 1)
@@ -566,6 +571,7 @@ func TestWorkSessionLifecycleCASAndExactOnce(t *testing.T) {
 }
 
 func TestRunsReleaseCannotBypassInteractiveWorkSession(t *testing.T) {
+	slowTest(t)
 	vault, _ := workSessionFixture(t, 1)
 	if err := startWorkSessionTest(t, vault, "APP-T-0001", "agent:a"); err != nil {
 		t.Fatal(err)
@@ -596,6 +602,7 @@ func TestRunsReleaseCannotBypassInteractiveWorkSession(t *testing.T) {
 }
 
 func TestRunsReleaseBreakGlassPersistsActorAndFencesStaleSnapshot(t *testing.T) {
+	slowTest(t)
 	vault, _ := workSessionFixture(t, 1)
 	if err := startWorkSessionTest(t, vault, "APP-T-0001", "agent:a"); err != nil {
 		t.Fatal(err)
@@ -644,6 +651,7 @@ func TestRunsReleaseBreakGlassPersistsActorAndFencesStaleSnapshot(t *testing.T) 
 }
 
 func TestWorkSessionHeartbeatAndSubmitCAS(t *testing.T) {
+	slowTest(t)
 	vault, _ := workSessionFixture(t, 1)
 	if err := startWorkSessionTest(t, vault, "APP-T-0001", "agent:a"); err != nil {
 		t.Fatal(err)
@@ -675,6 +683,7 @@ func TestWorkSessionHeartbeatAndSubmitCAS(t *testing.T) {
 }
 
 func TestWorkSessionCurrentWorkspaceSubmitBindsReviewCandidate(t *testing.T) {
+	slowTest(t)
 	vault, project := workSessionFixture(t, 1)
 	configureWorkSessionMaterialScope(t, vault)
 	setAutomationV7TaskFields(t, vault, "APP-T-0001", map[string]any{"work_revision": 0})
@@ -735,6 +744,7 @@ func TestWorkSessionCurrentWorkspaceSubmitBindsReviewCandidate(t *testing.T) {
 }
 
 func TestWorkSessionInteractiveReviewRejectsMaterialDrift(t *testing.T) {
+	slowTest(t)
 	vault, _ := workSessionFixture(t, 1)
 	configureWorkSessionMaterialScope(t, vault)
 	if err := startWorkSessionTest(t, vault, "APP-T-0001", "agent:implementer"); err != nil {
@@ -768,6 +778,7 @@ func TestWorkSessionInteractiveReviewRejectsMaterialDrift(t *testing.T) {
 }
 
 func TestWorkSessionInteractiveReviewRejectsTrackedMaterialDrift(t *testing.T) {
+	slowTest(t)
 	vault, _ := workSessionFixture(t, 1)
 	configureWorkSessionMaterialScope(t, vault)
 	if err := startWorkSessionTest(t, vault, "APP-T-0001", "agent:implementer"); err != nil {
@@ -801,6 +812,7 @@ func TestWorkSessionInteractiveReviewRejectsTrackedMaterialDrift(t *testing.T) {
 }
 
 func TestWorkSessionInteractiveReviewRejectsMaterialScopeDrift(t *testing.T) {
+	slowTest(t)
 	vault, _ := workSessionFixture(t, 1)
 	configureWorkSessionMaterialScope(t, vault)
 	if err := startWorkSessionTest(t, vault, "APP-T-0001", "agent:implementer"); err != nil {
@@ -831,6 +843,7 @@ func TestWorkSessionInteractiveReviewRejectsMaterialScopeDrift(t *testing.T) {
 }
 
 func TestWorkSessionInteractiveReviewMaterialScopeIgnoresUnrelatedAndControlWrites(t *testing.T) {
+	slowTest(t)
 	vault, _ := workSessionFixture(t, 1)
 	configureWorkSessionMaterialScope(t, vault)
 	if err := startWorkSessionTest(t, vault, "APP-T-0001", "agent:implementer"); err != nil {
@@ -870,6 +883,7 @@ func TestWorkSessionInteractiveReviewMaterialScopeIgnoresUnrelatedAndControlWrit
 }
 
 func TestWorkSessionTaskRevisionDriftRefusesMutation(t *testing.T) {
+	slowTest(t)
 	vault, _ := workSessionFixture(t, 1)
 	if err := startWorkSessionTest(t, vault, "APP-T-0001", "agent:a"); err != nil {
 		t.Fatal(err)
@@ -892,6 +906,7 @@ func TestDispatchedWorkerScopesProjectWithoutOpeningMachineStore(t *testing.T) {
 }
 
 func TestWorkSessionNotificationIsExactRunHintAndDoesNotSpawn(t *testing.T) {
+	slowTest(t)
 	shortState, err := os.MkdirTemp(shortTempParent(), "tws-")
 	if err != nil {
 		t.Fatal(err)

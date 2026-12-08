@@ -14,6 +14,7 @@ import (
 )
 
 func TestNativeRunnerExitDrainsFinalOutputWithInheritedPipes(t *testing.T) {
+	slowTest(t)
 	for _, runner := range []RunnerName{RunnerClaude, RunnerCodexAppServer} {
 		t.Run(string(runner), func(t *testing.T) {
 			dir := t.TempDir()
@@ -173,6 +174,7 @@ func TestNativeRunnerFinalResultWaitsForBoundedStderr(t *testing.T) {
 }
 
 func TestNativeRunnerResultEscalatesIgnoredTermination(t *testing.T) {
+	slowTest(t)
 	dir := t.TempDir()
 	cmd := exec.Command("sh", "-c", "trap '' TERM; printf '%s\\n' '{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":false}'; while :; do sleep 30; done")
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}

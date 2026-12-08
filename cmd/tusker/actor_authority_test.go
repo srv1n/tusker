@@ -37,6 +37,7 @@ func TestV7ActorAuthorityFamilies(t *testing.T) {
 }
 
 func TestV7ActorAuthorityAcceptsHumanFromEveryAgentSession(t *testing.T) {
+	slowTest(t)
 	for _, key := range []string{"TUSKER_ATTEMPT_ID", "CODEX_SHELL", "CODEX_THREAD_ID", "CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT"} {
 		t.Run(key, func(t *testing.T) {
 			clearAgentSessionEnvForTest(t)

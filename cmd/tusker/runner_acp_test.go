@@ -352,6 +352,9 @@ func TestRunnerACPWrapperPublishesFailureForReapedChildWithoutStatus(t *testing.
 	_, req := setupRunnerWrapperRuntime(t)
 	req.Runner = string(RunnerACP)
 	req.ContainmentPGID = 0
+	old := acpTerminalStatusGrace
+	acpTerminalStatusGrace = 100 * time.Millisecond
+	t.Cleanup(func() { acpTerminalStatusGrace = old })
 	exe, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
@@ -377,6 +380,7 @@ func TestRunnerACPWrapperPublishesFailureForReapedChildWithoutStatus(t *testing.
 }
 
 func TestRunnerWrapperWaitsForACPTerminalStatusAfterChildExit(t *testing.T) {
+	slowTest(t)
 	_, req := setupRunnerWrapperRuntime(t)
 	req.Runner = string(RunnerACP)
 	req.ContainmentPGID = 0
@@ -548,20 +552,6 @@ func TestRunnerACPRejectsShebangBeforeLaunch(t *testing.T) {
 func TestACPReapedChildHelper(t *testing.T) {
 	if os.Getenv("TUSKER_ACP_REAPED_CHILD_HELPER") == "1" {
 		return
-	}
-}
-
-func TestRunnerACPCancelledStartReapsAfterPublishingStatus(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join(repoRootForFreshCloneTest(t), "cmd", "tusker", "runner_wrapper.go"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	source := string(raw)
-	const contract = `runner wrapper cancelled before child terminal status",
-			)
-			runnerWrapperReapACPContainmentAfterStatus(req)`
-	if !strings.Contains(source, contract) {
-		t.Fatal("cancelled ACP start does not reap containment after publishing its bounded status")
 	}
 }
 

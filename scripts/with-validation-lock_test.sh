@@ -151,11 +151,9 @@ suite_order=$(sed 's/ [0-9][0-9]*$//' "$suite_events")
 }
 
 test_plan=$(make -s -n -C "$repo_root" test)
-test_unlocked_plan=$(make -s -n -C "$repo_root" test-unlocked)
 check_plan=$(make -s -n -C "$repo_root" check)
-printf '%s\n' "$test_plan" | grep -q 'with-validation-lock.sh --.*test-unlocked'
-printf '%s\n' "$test_unlocked_plan" | grep -q 'GOMAXPROCS=2 go test -timeout=20m -p=1 -parallel=1 ./...'
+printf '%s\n' "$test_plan" | grep -q 'go test -p 2 -timeout=30m ./...'
 printf '%s\n' "$check_plan" | grep -q 'with-validation-lock.sh --.*check-unlocked'
-printf '%s\n' "$check_plan" | grep -q 'make fmt-check test-unlocked vet-unlocked validate-unlocked release-test build-go-unlocked'
+printf '%s\n' "$check_plan" | grep -q 'make fmt-check test-full vet-unlocked validate-unlocked release-test build-go-unlocked'
 
 printf 'PASS validation lock serialization, nested inheritance, raw go-test admission, stale recovery, signal cleanup, worktree sharing, and canonical routing\n'

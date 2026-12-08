@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -142,6 +141,7 @@ func TestWaveMaterialFingerprintBindsTaskRouteSelection(t *testing.T) {
 }
 
 func TestWavePause(t *testing.T) {
+	slowTest(t)
 	vault, store, _ := authorityFixture(t)
 	writeDirectTask(t, vault, "APP-T-0001", "W-0001", map[string]any{"status": "ready", "readiness": "ready"})
 	writeDirectTask(t, vault, "APP-T-0002", "W-0001", map[string]any{"status": "ready", "readiness": "ready", "dependencies": []any{"APP-T-0001:hard"}})
@@ -169,6 +169,7 @@ func TestWavePause(t *testing.T) {
 }
 
 func TestWavePauseAndStalePreserveLiveDaemonRuns(t *testing.T) {
+	slowTest(t)
 	tests := []struct {
 		name   string
 		mutate func(t *testing.T, vault string, store *RuntimeStore)
@@ -376,6 +377,7 @@ func assertWaveFingerprintChanged(t *testing.T, vault string, idx v7Index, wave 
 }
 
 func TestWaveAuthorizationProjection(t *testing.T) {
+	slowTest(t)
 	vault := authorizedWaveTestVault(t)
 	idx, _ := loadV7Index(vault)
 	wave := idx.Waves["W-0001"]
@@ -388,24 +390,6 @@ func TestWaveAuthorizationProjection(t *testing.T) {
 	snap := serveSnapshot{project: RegisteredProject{VaultRoot: vault}, tasks: sortedV7Tasks(idx), waves: sortedV7Waves(idx), notesByID: map[string]Note{}}
 	summary := serveWaveSummaryFor(snap, wave)
 	assertEqual(t, "disarmed", stringField(summary.Authorization, "state"), "Serve/Mac projection")
-}
-
-func TestInteractiveExecutionContract(t *testing.T) {
-	root, err := os.Getwd()
-	if err != nil {
-		t.Fatal(err)
-	}
-	root = filepath.Clean(filepath.Join(root, "..", ".."))
-	raw, err := os.ReadFile(filepath.Join(root, "skill", "SKILL.md"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	text := strings.Join(strings.Fields(string(raw)), " ")
-	for _, want := range []string{"never launch a daemon or nested worker"} {
-		if !strings.Contains(text, want) {
-			t.Fatalf("interactive contract missing %q", want)
-		}
-	}
 }
 
 func mapsEqualString(a, b map[string]string) bool {

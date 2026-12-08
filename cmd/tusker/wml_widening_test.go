@@ -65,6 +65,7 @@ func wmlTask(t *testing.T, vault, id string) Note {
 }
 
 func TestReviewWidensUnclaimedOwnedPath(t *testing.T) {
+	slowTest(t)
 	vault, finding := wmlWideningFixture(t)
 	project := registerAutomationTestProject(t, vault)
 	store, err := OpenRuntimeStore(DefaultStateRoot())
@@ -111,6 +112,7 @@ func TestReviewWidensUnclaimedOwnedPath(t *testing.T) {
 }
 
 func TestReviewWideningRefusesClaimedPath(t *testing.T) {
+	slowTest(t)
 	t.Run("another active task owns the file", func(t *testing.T) {
 		vault, finding := wmlWideningFixture(t)
 		mustRunPickupTest(t, Args{"vault": vault, "quiet": "true", "epic": "APP", "title": "Caller owner", "risk": "low", "priority": "p1", "owned-paths": "lib", "v7": "true"}, newV7Task)

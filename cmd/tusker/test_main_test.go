@@ -20,10 +20,17 @@ const validationLockHeldEnv = "TUSKER_VALIDATION_LOCK_HELD"
 
 var validationTestLockRetireHook func(string) error
 
+// testSuiteTempRoot is the isolated per-run state root, removed after m.Run.
+var testSuiteTempRoot string
+
 func TestMain(m *testing.M) {
 	// The daemon spawns detached wrappers with os.Executable(), which under
 	// `go test` is this test binary. Act as the wrapper; never rerun the suite.
 	if len(os.Args) > 1 && os.Args[1] == "runner-wrapper" {
+		main()
+	}
+	// tuskerCLIBinary symlinks this binary as "tusker": act as the CLI.
+	if filepath.Base(os.Args[0]) == tuskerCLIName {
 		main()
 	}
 	if os.Getenv(processGuardSleeperEnv) == "1" {
@@ -33,6 +40,12 @@ func TestMain(m *testing.M) {
 	if os.Getenv("TUSKER_COORDINATOR_TEST_HELPER") == "1" {
 		os.Exit(m.Run())
 	}
+	// Fixtures write thousands of files; skip the per-file flush to disk.
+	durableSyncDisabled = true
+	// Never source the developer's login shell profile (zsh -l takes ~1s and
+	// makes runner PATH resolution depend on the host). Tests that exercise
+	// login-PATH merging stub this hook themselves.
+	runnerLoginShellPath = func() string { return "" }
 	// Keep ordinary daemon fixtures independent of the developer machine's
 	// free-space budget. Dedicated disk-pressure tests inject d.diskStat and
 	// therefore still exercise the real refusal/recovery paths.
@@ -57,6 +70,7 @@ func TestMain(m *testing.M) {
 		fmt.Fprintf(os.Stderr, "cmd/tusker test suite: create isolated state root: %v\n", err)
 		os.Exit(1)
 	}
+	testSuiteTempRoot = stateRoot
 	if err := os.Setenv("TUSKER_STATE_ROOT", stateRoot); err != nil {
 		fmt.Fprintf(os.Stderr, "cmd/tusker test suite: isolate state root: %v\n", err)
 		_ = os.RemoveAll(stateRoot)
@@ -501,11 +515,10 @@ func TestValidationSuiteLockReleasedOnTERM(t *testing.T) {
 	}
 
 	tempDir := t.TempDir()
-	testBinary := filepath.Join(tempDir, "tusker.test")
-	build := exec.Command("go", "test", "-c", "-o", testBinary, ".")
-	build.Dir = mustValidationTestCWD()
-	if output, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("build isolated test binary: %v\n%s", err, output)
+	// Re-run this very test binary as the lock holder; it only runs the probe.
+	testBinary, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
 	}
 
 	lockDir := filepath.Join(tempDir, "validation.lock")
@@ -527,7 +540,7 @@ func TestValidationSuiteLockReleasedOnTERM(t *testing.T) {
 	if err := first.Process.Signal(syscall.SIGTERM); err != nil {
 		t.Fatalf("send TERM to lock holder: %v", err)
 	}
-	err := first.Wait()
+	err = first.Wait()
 	firstWaited = true
 	assertValidationTestTerminatedBySignal(t, err, syscall.SIGTERM)
 	if _, err := os.Stat(lockDir); !errors.Is(err, os.ErrNotExist) {
@@ -707,4 +720,14 @@ func shortTempParent() string {
 		return dir
 	}
 	return "/tmp"
+}
+
+// slowTest marks a test that needs real git repositories, subprocesses,
+// daemons or wall-clock waits (over ~0.3s). `make test-fast` (go test -short)
+// skips it; `make test-full` runs it.
+func slowTest(t *testing.T) {
+	t.Helper()
+	if testing.Short() {
+		t.Skip("slow test: runs in make test-full")
+	}
 }

@@ -135,6 +135,7 @@ func TestModelLevelsPrecedenceFallbackAndStableCycle(t *testing.T) {
 }
 
 func TestModelLevelsCatalogProvenanceAndReasoning(t *testing.T) {
+	slowTest(t)
 	original := runnerCatalogCommand
 	originalAppServer := runnerCatalogAppServerModels
 	t.Cleanup(func() { runnerCatalogCommand, runnerCatalogAppServerModels = original, originalAppServer })
@@ -344,6 +345,7 @@ func TestModelLevelsProfileRemoveRefusesOtherProjectReference(t *testing.T) {
 // Global-scope model settings writes from two projects must serialize on the
 // shared global config, not just each project's own epoch lock.
 func TestModelSettingsGlobalLockSpansProjects(t *testing.T) {
+	slowTest(t)
 	t.Setenv("TUSKER_CONFIG", filepath.Join(t.TempDir(), "config.yaml"))
 	first, second := pickupV7TestVault(t), pickupV7TestVault(t)
 	held, err := acquireModelSettingsLock(first, "global")

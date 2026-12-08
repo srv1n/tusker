@@ -339,6 +339,7 @@ func TestDirectWavePacketHelpAndCapabilitiesMatchDispatch(t *testing.T) {
 // here (rather than relying on a broad package run) so an accidental rename or
 // deletion cannot make the exact -run gate silently match zero tests.
 func TestSoftwareFactoryPacket(t *testing.T) {
+	slowTest(t)
 	cases := []struct {
 		name string
 		fn   func(*testing.T)
@@ -656,7 +657,7 @@ func runSoftwareFactoryPacketProcess(t *testing.T, stdin io.Reader, argv ...stri
 
 func runSoftwareFactoryPacketProcessAllowFailure(t *testing.T, stdin io.Reader, argv ...string) (string, error) {
 	t.Helper()
-	cmd := exec.Command(demoTestBinary(t), argv...)
+	cmd := exec.Command(tuskerCLIBinary(t), argv...)
 	cmd.Dir = repoRootForTest()
 	cmd.Stdin = stdin
 	output, err := cmd.CombinedOutput()

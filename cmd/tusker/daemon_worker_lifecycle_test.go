@@ -109,6 +109,7 @@ func TestSharedCheckoutLifecycleRequestsArePerAttempt(t *testing.T) {
 }
 
 func TestSharedCheckoutStraysAndFailureCleanup(t *testing.T) {
+	slowTest(t)
 	vault, project := workSessionFixture(t, 2)
 	for _, id := range []string{"APP-T-0001", "APP-T-0002"} {
 		if err := startWorkSessionTest(t, vault, id, "agent:"+id); err != nil {
@@ -332,6 +333,7 @@ func TestDaemonMaterializesSandboxedWorkerSubmissionCommit(t *testing.T) {
 }
 
 func TestExternalReviewSharedSubmission(t *testing.T) {
+	slowTest(t)
 	vault, project := workSessionFixture(t, 2)
 	shared := project.RepoRoot
 	for _, id := range []string{"APP-T-0001", "APP-T-0002"} {

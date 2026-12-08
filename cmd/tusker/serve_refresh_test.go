@@ -12,6 +12,7 @@ import (
 )
 
 func TestServeRefreshTargetsProjectAndCollapsesRapidRequests(t *testing.T) {
+	slowTest(t)
 	server := newServeEmptyNeedsFixture(t)
 	if _, err := server.loadSnapshotForProject("app"); err != nil {
 		t.Fatal(err)

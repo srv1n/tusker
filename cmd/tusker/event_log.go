@@ -466,7 +466,7 @@ func writeEventLogSequenceMetadataAt(parentFD int, eventBase, eventPath string, 
 	} else if n != len(raw) {
 		return fmt.Errorf("write event log sequence metadata: wrote %d of %d bytes: %w", n, len(raw), io.ErrShortWrite)
 	}
-	if err := temp.Sync(); err != nil {
+	if err := durableSync(temp); err != nil {
 		return fmt.Errorf("sync event log sequence metadata: %w", err)
 	}
 	if err := temp.Close(); err != nil {
@@ -624,5 +624,5 @@ func (l *EventLog) sync(file *os.File) error {
 	if l.syncFn != nil {
 		return l.syncFn(file)
 	}
-	return file.Sync()
+	return durableSync(file)
 }

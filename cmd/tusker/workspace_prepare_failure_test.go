@@ -95,6 +95,7 @@ func TestWorkspacePrepareFailsClosedOnCloneMaterializationError(t *testing.T) {
 }
 
 func TestWorkspacePrepareMaterializesValidGitWorkspaces(t *testing.T) {
+	slowTest(t)
 	for _, strategy := range []WorkspaceStrategy{WorkspaceStrategyWorktree, WorkspaceStrategyClone} {
 		t.Run(string(strategy), func(t *testing.T) {
 			repo := newWorkspacePrepareGitRepo(t)

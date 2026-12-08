@@ -20,6 +20,7 @@ type departureExecutionFixture struct {
 }
 
 func TestDepartureExecutionFinalAuthorityAfterPreparation(t *testing.T) {
+	slowTest(t)
 	for _, tc := range []struct {
 		name, kind, wantReason string
 		mutate                 func(map[string]any)
@@ -607,6 +608,7 @@ func disarmDepartureWaveForTest(t *testing.T, vault, waveID string) {
 }
 
 func TestDepartureExecution(t *testing.T) {
+	slowTest(t)
 	t.Run("stage keeps main fixed and replay does not duplicate audit", func(t *testing.T) {
 		skipWithoutIsolatedLandingGate(t)
 		fixture := newUnstagedDepartureExecutionFixture(t, scheduledPromotionStage, "stage-executor.txt")

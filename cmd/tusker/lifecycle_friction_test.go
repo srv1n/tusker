@@ -11,6 +11,7 @@ import (
 // a build box, compiled on a laptop that must not build, and refused when
 // other lanes touched the tree. Done now records the caller's report.
 func TestThinDoneRunsNothingAndIgnoresOtherLanes(t *testing.T) {
+	slowTest(t)
 	vault, _, _ := adoptFixture(t, "APP-T-0001", nil)
 	repo := v7RepoRoot(vault)
 	counter := filepath.Join(t.TempDir(), "runs")
@@ -40,6 +41,7 @@ func TestThinDoneRunsNothingAndIgnoresOtherLanes(t *testing.T) {
 }
 
 func TestThinDoneNamesRefusals(t *testing.T) {
+	slowTest(t)
 	vault, _, _ := adoptFixture(t, "APP-T-0001", nil)
 	var err error
 	captureStdout(t, func() { err = thinDone(vault, []string{"APP-T-0001", "APP-T-9999"}, "agent:test", thinDoneOptions{}) })
@@ -78,6 +80,7 @@ func TestThinDoneUnprovenRequirementGoesToReview(t *testing.T) {
 // Field reports (rznlocal, rag_pdf_extract): done from a linked worktree
 // recorded the vault checkout's HEAD instead of the caller's.
 func TestThinDoneRecordsCallerWorktree(t *testing.T) {
+	slowTest(t)
 	vault, _, _ := adoptFixture(t, "APP-T-0001", nil)
 	repo := v7RepoRoot(vault)
 	tree := filepath.Join(t.TempDir(), "lane")

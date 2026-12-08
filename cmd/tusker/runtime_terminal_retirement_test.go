@@ -29,6 +29,7 @@ func TestLiveRunnerRetirementRefusesBeforeIdentityClear(t *testing.T) {
 }
 
 func TestCloseRetiresHeldRuntimeRow(t *testing.T) {
+	slowTest(t)
 	vault := automationTestVault(t)
 	mustRunPickupTest(t, Args{"vault": vault, "quiet": "true", "epic": "APP", "title": "Close runtime", "risk": "low", "priority": "p0", "proof-mode": "inline", "owned-paths": "src", "v7": "true"}, newV7Task)
 	mustRunPickupTest(t, Args{"vault": vault, "quiet": "true", "_pos1": "APP-T-0001", "covers": "A1", "check": "go test ./cmd/tusker -run TestCloseRetiresHeldRuntimeRow -count=1", "result": "pass", "note": "Close retirement fixture passed."}, v7TestVerificationMutation)
@@ -79,6 +80,7 @@ func TestCloseRetiresHeldRuntimeRow(t *testing.T) {
 }
 
 func TestReconcileRetiresTerminalRuntimeRows(t *testing.T) {
+	slowTest(t)
 	for _, status := range []string{"done", "cancelled", "backlog"} {
 		t.Run(status, func(t *testing.T) {
 			vault := automationTestVault(t)
@@ -139,6 +141,7 @@ func TestReconcileRetiresTerminalRuntimeRows(t *testing.T) {
 }
 
 func TestCloseRetirementKeepsInvariantCircuitOpen(t *testing.T) {
+	slowTest(t)
 	vault := automationTestVault(t)
 	mustRunPickupTest(t, Args{"vault": vault, "quiet": "true", "epic": "APP", "title": "Close circuit", "risk": "low", "priority": "p0", "proof-mode": "inline", "owned-paths": "src", "v7": "true"}, newV7Task)
 	mustRunPickupTest(t, Args{"vault": vault, "quiet": "true", "epic": "APP", "title": "Review still trips", "risk": "low", "priority": "p1", "owned-paths": "src", "v7": "true"}, newV7Task)

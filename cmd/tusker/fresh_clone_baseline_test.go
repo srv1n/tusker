@@ -31,11 +31,11 @@ func TestFreshCloneBaselineHasModuleAndEmbeddedSkillAssets(t *testing.T) {
 
 func TestFreshCloneBaselineCLIRunsHelpAndV7Init(t *testing.T) {
 	repoRoot := repoRootForFreshCloneTest(t)
-	help := exec.Command("go", "run", "./cmd/tusker", "--help")
+	help := exec.Command(tuskerCLIBinary(t), "--help")
 	help.Dir = repoRoot
 	output, err := help.CombinedOutput()
 	if err != nil {
-		t.Fatalf("go run ./cmd/tusker --help failed: %v\n%s", err, output)
+		t.Fatalf("tusker --help failed: %v\n%s", err, output)
 	}
 	if !strings.Contains(string(output), "Tusker - repo-local work tracking") {
 		t.Fatalf("help output does not advertise repo-local work tracking:\n%s", output)
@@ -43,11 +43,11 @@ func TestFreshCloneBaselineCLIRunsHelpAndV7Init(t *testing.T) {
 
 	temp := t.TempDir()
 	vault := filepath.Join(temp, "tusker")
-	init := exec.Command("go", "run", "./cmd/tusker", "init", "--vault", vault, "--yes", "--vault-only", "--no-mount", "--no-register")
+	init := exec.Command(tuskerCLIBinary(t), "init", "--vault", vault, "--yes", "--vault-only", "--no-mount", "--no-register")
 	init.Dir = repoRoot
 	output, err = init.CombinedOutput()
 	if err != nil {
-		t.Fatalf("go run ./cmd/tusker init failed: %v\n%s", err, output)
+		t.Fatalf("tusker init failed: %v\n%s", err, output)
 	}
 	for _, rel := range []string{
 		"SKILL.md",

@@ -118,6 +118,7 @@ func TestRecoveryProofIdentity(t *testing.T) {
 }
 
 func TestRecoveryAdmission(t *testing.T) {
+	slowTest(t)
 	vault, store, project := authorityFixture(t)
 	writeDirectTask(t, vault, "APP-T-0001", "W-0001", nil)
 	writeDirectWave(t, vault, "W-0001", []string{"APP-T-0001"}, nil)
@@ -185,6 +186,7 @@ func TestRecoveryAdmission(t *testing.T) {
 }
 
 func TestRecoveryVerificationUsesSubmittedWorkspaceAndRetainsMaterialFence(t *testing.T) {
+	slowTest(t)
 	vault, store, project := authorityFixture(t)
 	writeDirectTask(t, vault, "APP-T-0001", "W-0001", map[string]any{
 		"source_sha":    "source-1",

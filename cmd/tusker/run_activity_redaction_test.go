@@ -116,6 +116,7 @@ func TestRunActivityRedactionCached(t *testing.T) {
 }
 
 func TestRedactHookOutputPlainLogFast(t *testing.T) {
+	slowTest(t)
 	text := plainRunLog(200)
 	if got := redactHookOutput(text); got != redactHookOutputAllRegex(text) {
 		t.Fatal("plain log redaction differs from the all-regex path")

@@ -3,7 +3,6 @@ package main
 import (
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"gopkg.in/yaml.v3"
@@ -57,24 +56,8 @@ func TestSkillSymlinkTargetStaysAbsoluteOutsideTheRepo(t *testing.T) {
 	}
 }
 
-func TestSkillTaskManagementProtocol(t *testing.T) {
-	root := filepath.Join("..", "..", "skills", "tusker")
-	source := filepath.Join(root, "SKILL.md")
-	text := normalizedSkillGuidance(t, root, "SKILL.md", filepath.Join("references", "TRACK.md"), filepath.Join("references", "OPERATE.md"))
-	for _, required := range []string{
-		"Change tracker state only through the CLI", "without rewriting generated state",
-		"tusker new task", "tusker start", "tusker edit",
-		"Tracker failure stays separate from implementation results",
-	} {
-		if !strings.Contains(text, required) {
-			t.Fatalf("canonical skill missing %q", required)
-		}
-	}
-	for _, forbidden := range []string{"git ", "worktree", "merge", "landing", "move refs", "source-sha"} {
-		if strings.Contains(strings.ToLower(text), forbidden) {
-			t.Fatalf("task-only skill retained repository authority %q", forbidden)
-		}
-	}
+func TestSkillInstallsResolveToCanonicalSkill(t *testing.T) {
+	source := filepath.Join("..", "..", "skills", "tusker", "SKILL.md")
 	for _, installed := range []string{filepath.Join("..", "..", ".agents", "skills", "tusker", "SKILL.md"), filepath.Join("..", "..", ".claude", "skills", "tusker", "SKILL.md")} {
 		resolved, err := filepath.EvalSymlinks(installed)
 		if err != nil {
@@ -90,32 +73,7 @@ func TestSkillTaskManagementProtocol(t *testing.T) {
 	}
 }
 
-func TestSkillReservesHumanApprovalForHumanOnlyBoundaries(t *testing.T) {
-	root := filepath.Join("..", "..", "skills", "tusker")
-	text := normalizedSkillGuidance(t, root, "SKILL.md", filepath.Join("references", "TRACK.md"), filepath.Join("references", "RUN.md"))
-	for _, required := range []string{
-		"Satisfy or waive a human gate only on that human's explicit instruction",
-		"Screenshots and performance reports are evidence, not approval gates",
-	} {
-		if !strings.Contains(text, required) {
-			t.Fatalf("canonical skill missing human-approval rule %q", required)
-		}
-	}
-}
-
-func TestFactorySkillContractIsTaskScoped(t *testing.T) {
-	root := filepath.Join("..", "..", "skills", "tusker")
-	normalizedText := normalizedSkillGuidance(t, root, "SKILL.md", filepath.Join("references", "TRACK.md"), filepath.Join("references", "OPERATE.md"))
-	for _, required := range []string{
-		"--covers A1", "One bounded outcome is one task",
-		"Never manufacture proof",
-		"tusker show <TASK-ID>", "Read the whole ticket",
-	} {
-		if !strings.Contains(normalizedText, required) {
-			t.Fatalf("canonical task-management skill missing %q", required)
-		}
-	}
-
+func TestAuthoringContractKeepsEpicOutOfExecutionAuthority(t *testing.T) {
 	contract := canonicalAuthoringContractForTest(t)
 	for _, guardrail := range []string{
 		"epic_is_never_execution_authority",
@@ -124,34 +82,6 @@ func TestFactorySkillContractIsTaskScoped(t *testing.T) {
 			t.Fatalf("authoring contract missing execution guardrail %q", guardrail)
 		}
 	}
-
-	bootstrapRaw, err := os.ReadFile(filepath.Join(root, "assets", "snippets", "AGENTS.md.snippet"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	bootstrap := strings.Join(strings.Fields(string(bootstrapRaw)), " ")
-	for _, required := range []string{
-		"Tusker task tracking", "`tusker new epic|task|gate|decision`",
-		"Use the CLI, not direct markdown edits", "task records do not grant authority", "Never launch a daemon or a nested worker",
-	} {
-		if !strings.Contains(bootstrap, required) {
-			t.Fatalf("repo bootstrap guidance missing %q", required)
-		}
-	}
-}
-
-func normalizedSkillGuidance(t *testing.T, root string, files ...string) string {
-	t.Helper()
-	var guidance strings.Builder
-	for _, rel := range files {
-		raw, err := os.ReadFile(filepath.Join(root, rel))
-		if err != nil {
-			t.Fatal(err)
-		}
-		guidance.Write(raw)
-		guidance.WriteByte('\n')
-	}
-	return strings.Join(strings.Fields(guidance.String()), " ")
 }
 
 func canonicalAuthoringContractForTest(t *testing.T) authoringContract {

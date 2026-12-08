@@ -857,6 +857,9 @@ func runtimeStoreSQLiteDSN(dbPath string, busyTimeout time.Duration) string {
 	u := url.URL{Scheme: "file", Path: dbPath}
 	q := u.Query()
 	q.Add("_pragma", fmt.Sprintf("busy_timeout(%d)", int(busyTimeout/time.Millisecond)))
+	if durableSyncDisabled {
+		q.Add("_pragma", "synchronous(OFF)")
+	}
 	u.RawQuery = q.Encode()
 	return u.String()
 }
