@@ -20,6 +20,9 @@ user's authorization.
 at HEAD and closes the task (review, if a requirement lacks proof). A `drift`
 or `partial` decision needs an open task naming it in `spec_refs`.
 
+`tusker verify` has a fresh agent check closed work; its gaps become a ready
+task with `rework_of`.
+
 ## Docs
 
 `tusker docs find <terms>` (`--domain`, `--kind`, `--topic`); a weak hit

@@ -1146,7 +1146,7 @@ func initPathForDisplay(repoRoot, path string) string {
 	return path
 }
 
-const tuskerGitignoreBlock = "# tusker\nconfig.local.yaml\n_system/generated/\n.obsidian/workspace*\n.obsidian/cache\n.trash/\nevents/**/*.json\nattempts/**/*.json\nattempts/**/*.jsonl\nattempts/**/*.log\n_generated/\nscratch/\nworkspaces/\n_runtime/\n_system/locks/\nevidence/**/artifacts/\n"
+const tuskerGitignoreBlock = "# tusker\nconfig.local.yaml\n_system/generated/\n.obsidian/workspace*\n.obsidian/cache\n.trash/\nevents/**/*.json\nattempts/**/*.json\nattempts/**/*.jsonl\nattempts/**/*.log\n_generated/\nscratch/\nverify/\nworkspaces/\n_runtime/\n_system/locks/\nevidence/**/artifacts/\n"
 
 func missingTuskerGitignoreLines(current string) []string {
 	present := map[string]bool{}

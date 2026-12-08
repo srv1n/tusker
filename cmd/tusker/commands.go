@@ -180,7 +180,6 @@ var removedCommands = map[string]string{
 	"reconcile":        "tusker check --fix",
 	"reindex":          "tusker check --fix",
 	"redrive":          "tusker runs restart <TASK-ID> --requeue",
-	"verify":           "tusker edit <TASK-ID> --verify \"A1|command: <cmd>|pending|note\"",
 	"status":           "tusker edit <TASK-ID> --status <state> (tusker list for an overview)",
 	"escalate":         "tusker message ask --severity P0|P1|P2 --task <TASK-ID> --body <text>",
 	"daemon uninstall": "tusker daemon install --remove",
