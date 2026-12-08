@@ -392,8 +392,9 @@ var reviewPassWatchdogFeedInterval = 30 * time.Second
 // feedWatchdogDuring keeps the watchdog beat fresh while a known long step
 // runs, up to max. A step that outlives max lets the watchdog fire as a hang.
 func (d *Daemon) feedWatchdogDuring(max time.Duration) func() {
-	done := make(chan struct{})
+	done, exited := make(chan struct{}), make(chan struct{})
 	go func() {
+		defer close(exited)
 		ticker := time.NewTicker(reviewPassWatchdogFeedInterval)
 		defer ticker.Stop()
 		deadline := time.After(max)
@@ -409,7 +410,8 @@ func (d *Daemon) feedWatchdogDuring(max time.Duration) func() {
 		}
 	}()
 	var once sync.Once
-	return func() { once.Do(func() { close(done) }) }
+	// Stop waits for the feeder to exit, so no beat lands after it returns.
+	return func() { once.Do(func() { close(done); <-exited }) }
 }
 
 // injectReviewPassCrash is a test seam that stops the handler between the ref
