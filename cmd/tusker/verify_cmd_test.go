@@ -141,6 +141,9 @@ func TestVerifyOutcomes(t *testing.T) {
 	if got := v7AcceptanceIDs(rework.Body); strings.Join(got, ",") != "A1,A2" || !strings.Contains(rework.Body, `Test \| the pipe`) || !strings.Contains(rework.Body, "| A1, A2 | command: grep -q new src/f.txt | pending |") {
 		t.Fatalf("rework body (%v):\n%s", got, rework.Body)
 	}
+	if !strings.Contains(rework.Body, "## Verifier findings on VRF-T-0001\n- A1 partial, hollow proof: src/f.txt:1 only says new") {
+		t.Fatalf("rework body lacks the verifier findings:\n%s", rework.Body)
+	}
 	if transcripts, _ := filepath.Glob(filepath.Join(vault, "verify", "VRF-T-0001", "*.jsonl")); len(transcripts) != 1 {
 		t.Fatalf("transcripts: %v", transcripts)
 	}

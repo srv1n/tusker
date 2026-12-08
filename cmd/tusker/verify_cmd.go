@@ -659,7 +659,7 @@ func recordVerifyVerdict(opts verifyOptions, id string, verdict verifyVerdict, t
 	case "accept":
 		line = prefix
 	case "rework":
-		body := verifyReworkBody(id, task, missing)
+		body := verifyReworkBody(id, task, missing, verdict)
 		followup, err = createVerifyRework(opts, idx, id, task, body)
 		if err != nil {
 			return "", "", err
@@ -728,9 +728,9 @@ func verifyMissingItems(verdict verifyVerdict) []string {
 	return items
 }
 
-func verifyReworkBody(id string, task Note, missing []string) string {
+func verifyReworkBody(id string, task Note, missing []string, verdict verifyVerdict) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "## Intent\nThe verifier found gaps in %s (%s) after it closed at %s. Close them. Its per-row findings are in the `## Verifier` section of %s.\n\n", id, stringField(task.Data, "title"), shortSHA(stringField(task.Data, "closed_commit")), id)
+	fmt.Fprintf(&b, "## Intent\nThe verifier found gaps in %s (%s) after it closed at %s. Close them; its findings are below.\n\n", id, stringField(task.Data, "title"), shortSHA(stringField(task.Data, "closed_commit")))
 	b.WriteString("## Acceptance\n| ID | Criterion |\n|---|---|\n")
 	var ids []string
 	for i, item := range missing {
@@ -748,6 +748,17 @@ func verifyReworkBody(id string, task Note, missing []string) string {
 			seen[command] = true
 			fmt.Fprintf(&b, "| %s | command: %s | pending | from %s; replace with a check that proves each row |\n", strings.Join(ids, ", "), verifyCell(command), id)
 		}
+	}
+	// The findings travel with the ticket, so the agent never has to open
+	// the original to learn what was wrong.
+	var findings []string
+	for _, row := range verdict.Rows {
+		if !strings.EqualFold(row.Status, "DELIVERED") || strings.EqualFold(row.ProofQuality, "hollow") {
+			findings = append(findings, fmt.Sprintf("- %s %s, %s proof: %s", row.ID, strings.ToLower(row.Status), fallback(row.ProofQuality, "unrated"), verifyOneLine(row.Why)))
+		}
+	}
+	if len(findings) > 0 {
+		fmt.Fprintf(&b, "\n## Verifier findings on %s\n%s\n", id, strings.Join(findings, "\n"))
 	}
 	return b.String()
 }
