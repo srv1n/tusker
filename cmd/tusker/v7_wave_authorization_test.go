@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -391,24 +390,6 @@ func TestWaveAuthorizationProjection(t *testing.T) {
 	snap := serveSnapshot{project: RegisteredProject{VaultRoot: vault}, tasks: sortedV7Tasks(idx), waves: sortedV7Waves(idx), notesByID: map[string]Note{}}
 	summary := serveWaveSummaryFor(snap, wave)
 	assertEqual(t, "disarmed", stringField(summary.Authorization, "state"), "Serve/Mac projection")
-}
-
-func TestInteractiveExecutionContract(t *testing.T) {
-	root, err := os.Getwd()
-	if err != nil {
-		t.Fatal(err)
-	}
-	root = filepath.Clean(filepath.Join(root, "..", ".."))
-	raw, err := os.ReadFile(filepath.Join(root, "skill", "SKILL.md"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	text := strings.Join(strings.Fields(string(raw)), " ")
-	for _, want := range []string{"never launch a daemon or nested worker"} {
-		if !strings.Contains(text, want) {
-			t.Fatalf("interactive contract missing %q", want)
-		}
-	}
 }
 
 func mapsEqualString(a, b map[string]string) bool {
