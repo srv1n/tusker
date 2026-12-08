@@ -884,7 +884,7 @@ func listNotesCmd(args Args) error {
 		if noteType == "" {
 			noteType = "task"
 		}
-		if noteType == "task" && !openOnly && !closedOnly && status == "" {
+		if noteType == "task" && !openOnly && !closedOnly && status == "" && !args.Bool("all") {
 			openOnly = true
 		}
 	}
@@ -914,6 +914,7 @@ func listNotesCmd(args Args) error {
 	}
 	taskCounts := taskCountsByScopedRecords(records)
 	waveMembers := listWaveMemberKeys(records, waveID)
+	hiddenClosed := map[string]int{}
 	var rows []listRecord
 	for _, record := range records {
 		note := record.Note
@@ -946,6 +947,9 @@ func listNotesCmd(args Args) error {
 			}
 		}
 		if openOnly && !isOpenWorkStatus(stringField(note.Data, "status")) {
+			if currentType == "task" {
+				hiddenClosed[strings.ToLower(strings.TrimSpace(stringField(note.Data, "status")))]++
+			}
 			continue
 		}
 		if closedOnly && isOpenWorkStatus(stringField(note.Data, "status")) {
@@ -1019,7 +1023,11 @@ func listNotesCmd(args Args) error {
 			}
 			items = append(items, item)
 		}
-		emitJSON(map[string]any{"ok": true, "count": len(items), "total": totalRows, "truncated": truncated, "items": items})
+		payload := map[string]any{"ok": true, "count": len(items), "total": totalRows, "truncated": truncated, "items": items}
+		if len(hiddenClosed) > 0 {
+			payload["hidden_closed"] = hiddenClosed
+		}
+		emitJSON(payload)
 		return nil
 	}
 	if format == "ids" {
@@ -1041,7 +1049,25 @@ func listNotesCmd(args Args) error {
 	if truncated > 0 && !args.Bool("quiet") {
 		fmt.Printf("(...and %d more; use a narrower filter or a higher --limit)\n", truncated)
 	}
+	if note := hiddenClosedFooter(hiddenClosed); note != "" && !args.Bool("quiet") {
+		fmt.Println(note)
+	}
 	return nil
+}
+
+// hiddenClosedFooter says how many closed tasks the default open-only view
+// left out, so an empty or short list is never mistaken for "no history".
+func hiddenClosedFooter(hidden map[string]int) string {
+	var parts []string
+	for _, status := range []string{"done", "cancelled", "superseded"} {
+		if n := hidden[status]; n > 0 {
+			parts = append(parts, fmt.Sprintf("%d %s", n, status))
+		}
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return strings.Join(parts, ", ") + " hidden, --all to show"
 }
 
 type listTableColumn struct {

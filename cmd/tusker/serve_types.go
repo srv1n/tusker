@@ -260,18 +260,20 @@ type serveWaveSummary struct {
 // The overview only needs recorded list facts. Start readiness belongs to the
 // wave review endpoint and is checked when a wave is opened.
 type serveWaveListItem struct {
-	ID            string         `json:"id"`
-	Title         string         `json:"title"`
-	Summary       string         `json:"summary,omitempty"`
-	Status        string         `json:"status"`
-	Authorization string         `json:"authorization"`
-	LandedAt      any            `json:"landedAt"`
-	MemberCount   int            `json:"memberCount"`
-	DoneCount     int            `json:"doneCount"`
-	LiveRun       bool           `json:"liveRun"`
-	ReviewWait    bool           `json:"reviewWait"`
-	Recovery      *serveRecovery `json:"recovery,omitempty"`
-	State         taskState      `json:"state"`
+	ID             string         `json:"id"`
+	Title          string         `json:"title"`
+	Summary        string         `json:"summary,omitempty"`
+	Status         string         `json:"status"`
+	Authorization  string         `json:"authorization"`
+	LandedAt       any            `json:"landedAt"`
+	MemberCount    int            `json:"memberCount"`
+	DoneCount      int            `json:"doneCount"`
+	ReviewCount    int            `json:"reviewCount"`
+	CancelledCount int            `json:"cancelledCount"`
+	LiveRun        bool           `json:"liveRun"`
+	ReviewWait     bool           `json:"reviewWait"`
+	Recovery       *serveRecovery `json:"recovery,omitempty"`
+	State          taskState      `json:"state"`
 }
 
 type serveWaveTaskSummary struct {

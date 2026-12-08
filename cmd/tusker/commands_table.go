@@ -66,6 +66,12 @@ func commandRows() []cliCommand {
 
 		// find
 		{Name: "measure", Group: "find", Summary: "Explain selected task work and evidence coverage without changing state.", Use: "Use with an explicit task cohort to inspect attempts, nullable usage, time and human-turn proxies.", Avoid: "Does not dispatch work, update digest state, or infer cost from missing usage.", Usage: "tusker measure --tasks <ID,ID,...> [--transcripts <manifest.json>] [--prices <snapshot.json>] [--signals] [--json]", Ref: printMeasureHelp, Run: run0(measureCmd)},
+		{Name: "now", Group: "find",
+			Summary: "Where are we: active epics and waves with progress, what runs, what is next, what needs you.",
+			Use:     "Use first when you want the state of the work at a glance: one line per active epic or wave. `tusker now <EPIC|W-ID>` prints that unit's tasks in dependency order with what each blocked task waits on. Running means a live run, status in_progress, or a `tusker start` claim under a day old.",
+			Avoid:   "Not for one task's contract; use `tusker show <TASK-ID>`. Not for filtered lists; use `tusker list`.",
+			Usage:   "tusker now [--all] [--json] [--project <id>]\ntusker now <EPIC|W-ID> [--all] [--json]",
+			Run:     run0(nowCmd)},
 		{Name: "digest", Group: "find",
 			Summary: "Print operator digest: escalations, landings, parked runs, pending gates.",
 			Use:     "Use when an operator wants what changed recently: open escalations, landed tasks, red-parked runs, pending hard gates, armed waves; default window is the last 24 hours.",

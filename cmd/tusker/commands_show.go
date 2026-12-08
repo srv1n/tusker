@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"time"
 )
 
 type showTaskStatusProjection struct {
@@ -71,6 +72,12 @@ func showNoteCmd(args Args) error {
 	case strings.TrimSpace(args.String("section")) != "":
 		printTicketSection(note, args.String("section"))
 	default:
+		if noteDisplayKind(note.Data) == "epic" {
+			now := time.Now().UTC()
+			if detail, ok := buildNowUnit(nowInputFromNotes(notes, now), stringField(note.Data, "id")); ok {
+				fmt.Print(nowProgressLines(detail, now))
+			}
+		}
 		fmt.Print(renderTicket(note, vaultPath, idx))
 	}
 	return nil
