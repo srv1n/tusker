@@ -62,7 +62,7 @@ func TestSkillTaskManagementProtocol(t *testing.T) {
 	source := filepath.Join(root, "SKILL.md")
 	text := normalizedSkillGuidance(t, root, "SKILL.md", filepath.Join("references", "TRACK.md"), filepath.Join("references", "OPERATE.md"))
 	for _, required := range []string{
-		"Mutate tracker state only through the CLI", "without rewriting generated state",
+		"Change tracker state only through the CLI", "without rewriting generated state",
 		"tusker new task", "tusker start", "tusker edit",
 		"Tracker failure stays separate from implementation results",
 	} {

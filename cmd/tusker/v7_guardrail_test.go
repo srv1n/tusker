@@ -164,7 +164,7 @@ func TestV7GuardrailSkillPackageEnforcesHardStopCloseoutContract(t *testing.T) {
 			"agent_action: stop_until_human_response",
 			"readiness: waiting_on_human",
 			"Never manufacture proof",
-			"Mutate tracker state only through the CLI",
+			"Change tracker state only through the CLI",
 			"without rewriting generated state",
 		},
 		"skills/tusker/references/OPERATE.md": {

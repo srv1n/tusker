@@ -1274,11 +1274,33 @@ func repoAgentGuidanceFlatteningWarning(repoPath, vaultArg string, updates []rep
 }
 
 func upsertTuskerPointer(filePath, readmeLink string) (string, error) {
+	if importsAgentsFile(filePath) {
+		return "", nil
+	}
 	change, err := planManagedBlock(filePath, tuskerPointerBegin, tuskerPointerEnd, renderTuskerPointerBlock(readmeLink))
 	if err != nil || change.Action == "unchanged" {
 		return "", err
 	}
 	return change.Action, writeText(filePath, change.next)
+}
+
+// importsAgentsFile reports a CLAUDE.md that pulls in AGENTS.md with an
+// `@AGENTS.md` line and has no Tusker block of its own: the block in
+// AGENTS.md already reaches it, so a second copy would load twice.
+func importsAgentsFile(filePath string) bool {
+	if filepath.Base(filePath) != "CLAUDE.md" {
+		return false
+	}
+	raw, err := os.ReadFile(filePath)
+	if err != nil || strings.Contains(string(raw), tuskerPointerBegin) {
+		return false
+	}
+	for _, line := range strings.Split(string(raw), "\n") {
+		if strings.TrimSpace(line) == "@AGENTS.md" {
+			return true
+		}
+	}
+	return false
 }
 
 func relativeFromRepo(repoPath, vaultPath string) string {
