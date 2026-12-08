@@ -13,7 +13,8 @@ Load the guide for the current task stage; a status question needs no more.
   `tusker show <ID>` prints.
 - Create records with `tusker new epic|task|gate|decision`. Use the CLI, not
   direct markdown edits, for tracker records.
-- Implement the task yourself: optionally `tusker start <ID> --by <you>`, commit,
+- Implement the task yourself: `tusker start <ID> --by <you>` when you begin
+  (status views show it as running), commit,
   then `tusker done <IDs>|--since <ref> --by <you>`. Run the checks yourself
   first; `done` reruns nothing, records them as passing at your HEAD and lists
   every acceptance row with its proof (an UNPROVEN row is not done). Never launch a daemon or a
