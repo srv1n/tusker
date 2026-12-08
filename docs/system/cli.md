@@ -31,10 +31,11 @@ line naming the neighbouring command.
 
 | Need | Command |
 | --- | --- |
-| Find a command by word | `tusker help \| grep <word>` |
-| Search use/avoid guidance | `tusker help --full \| grep -B3 <word>` |
-| Read one command | `tusker help <command>` or `tusker <command> --help` |
-| Include hidden plumbing | `tusker help --all` |
+| See what to run | `tusker help` (a short verb-first index) |
+| One command: usage, allowed values, an example | `tusker <command> --help` or `tusker help <command>` (about 300 tokens); `tusker new gate --help` scopes to one record kind |
+| One group | `tusker help <setup\|find\|author\|work\|docs\|deliver\|maintain>` |
+| Use/avoid notes and the long reference | `tusker help <command> --full` |
+| Every command, including daemon, runs and models | `tusker help --all` |
 
 A failing command prints `help: tusker <command> --help`. A removed command
 name fails with the replacement command in its hint.

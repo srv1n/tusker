@@ -260,32 +260,16 @@ Examples:
 
 func printWorkSessionHelp() {
 	fmt.Println(`Usage:
-  tusker start <task-id> --by <agent> [--source codex|claude|tusker_cli] [--current-workspace] [--json]
-  tusker show <task-id> --lease [--json]
-  tusker start <task-id> --by <agent> [--json]
-  tusker done <task-id> --by <agent> --deliverable <summary> --verification <summary> --gate-verdicts <A1=pass> [--json]
-  tusker stop <task-id> --failed --by <agent> --reason <text> [--json]
-  tusker stop <task-id> --by <agent> --reason <text> [--json]
-  tusker review <task-id> --by reviewer:<name> [--source codex|claude|tusker_cli] [--json]
-  tusker show <task-id> --why [--lane execute|review] [--json]
-  tusker show <task-id> --progress [--json]
-  tusker work wait <task-id> [--timeout 60] [--json]
-  tusker show <task-id> --by <agent> [--json]
-  tusker start <task-id> --by <agent> [--json]
-  tusker show <task-id> --route [--lane execute|review] [--json]
-  tusker done <task-id> --action rerun_checks --by human:<name>|operator:<name> --vault <path> [--json]
-  tusker done <task-id> --action adopt_completed --by <actor> --vault <path> [--json]
+  tusker work wait <task-id> [--timeout 600] [--json]
 
 Purpose:
-  The canonical runtime ownership protocol for interactive tracked work.
-  --current-workspace is an explicit Codex/Claude self-implementation claim;
-  it validates the current repository and serializes ownership of that checkout.
-  The default work start keeps its configured isolated-workspace behavior.
-  It never enables automation, arms a wave, starts a daemon, or launches a
-  worker.
-  Supported lifecycle: ready -> work start -> work reconcile ->
-  work submit -> work review -> review submit -> close.
-  tusker done <TASK-ID> is the shared-checkout handback.`)
+  Wait until a task's background run releases it, up to the timeout (default
+  and maximum 600 seconds). Background runs are disabled until the daemon is
+  rebuilt; when you work a task yourself the protocol is:
+    tusker start <task-id> --by <agent>
+    ...implement, run the task's checks...
+    tusker done <task-id> --by <agent>        (review: tusker review <task-id> --verdict ...)
+    tusker stop <task-id> [--failed|--cancel] --by <agent> --reason <text>`)
 }
 
 func printSkillHelp() {

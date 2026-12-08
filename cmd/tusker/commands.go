@@ -18,8 +18,8 @@ type cliCommand struct {
 	Summary string // what it does, one line
 	Use     string // "Use when ..." — the situation that calls for it
 	Avoid   string // "Not for ..." — the confusable neighbour and its command
-	Usage   string // usage lines, when no Ref printer covers this command
-	Ref     func() // longer reference: flags, behavior, examples
+	Usage   string // usage lines: flags with their allowed values, one line per form
+	Ref     func() // longer reference: flags, behavior, examples (shown by --full)
 	Run     func(Args) (int, error)
 	Mutates bool // nudge the daemon after a successful run
 	Hidden  bool // plumbing or retiring: dispatched, never listed
@@ -101,7 +101,7 @@ func runInner(command string, args Args) (int, error) {
 			printHelp(args.Bool("all"))
 			return 0, nil
 		}
-		if printCommandHelp(target) {
+		if printHelpFor(target, args.Bool("full")) {
 			return 0, nil
 		}
 		return unknownCommand(target, args)
@@ -109,7 +109,11 @@ func runInner(command string, args Args) (int, error) {
 		command = "version"
 	}
 	if args.Bool("help") {
-		if printCommandHelp(command) {
+		target := command
+		if kind := strings.TrimSpace(args.String("_pos0")); kind != "" && lookupCommand(command) != nil && lookupCommand(command+" "+kind) == nil && helpKindScoped[command] {
+			target = command + " " + kind
+		}
+		if printHelpFor(target, args.Bool("full")) {
 			return 0, nil
 		}
 		return unknownCommand(command, args)
@@ -202,7 +206,7 @@ func unknownCommand(command string, args Args) (int, error) {
 		return 1, tuskerError(errorInvalidArg, "tusker "+command+" was removed", withHint("use "+replacement))
 	}
 	matches := suggestCommands(command)
-	hint := "run `tusker help` for the grouped list, or `tusker help | grep <word>`"
+	hint := "run `tusker help` for the index"
 	if len(matches) > 0 {
 		hint = "did you mean: tusker " + strings.Join(matches, ", tusker ") + "; " + hint
 	}
@@ -215,52 +219,118 @@ func unknownCommand(command string, args Args) (int, error) {
 		if c := lookupCommand(m); c != nil {
 			fmt.Fprintf(os.Stderr, "  did you mean: tusker %-24s %s\n", m, c.Summary)
 		} else {
-			fmt.Fprintf(os.Stderr, "  did you mean: tusker %s ...\n", m)
+			fmt.Fprintf(os.Stderr, "  did you mean: tusker %s\n", m)
 		}
 	}
-	fmt.Fprintln(os.Stderr, "List every command: tusker help    Search: tusker help | grep <word>")
+	if len(matches) == 0 {
+		if head := strings.Fields(command)[0]; len(commandChildren(head)) > 0 || isHelpGroup(head) {
+			fmt.Fprintf(os.Stderr, "  tusker help %s: its commands\n", head)
+		} else {
+			fmt.Fprintln(os.Stderr, "  tusker help: the index of commands")
+		}
+	}
 	return 1, nil
 }
 
-// suggestCommands ranks visible commands that share a word with the typed
-// command or sit within a small edit distance of it.
+// verbAliases maps what an agent types to the command that does it.
+var verbAliases = map[string][]string{
+	"create": {"new"}, "add": {"new"}, "make": {"new"},
+	"update": {"edit"}, "change": {"edit"}, "set": {"edit"}, "modify": {"edit"},
+	"read": {"show"}, "get": {"show"}, "view": {"show"}, "open": {"show"}, "cat": {"show"}, "describe": {"show"},
+	"ls": {"list"}, "find": {"list", "docs find"}, "search": {"list", "docs find"},
+	"finish": {"done"}, "complete": {"done"}, "close": {"done"},
+	"cancel": {"stop"}, "abort": {"stop"}, "drop": {"stop"},
+	"begin": {"start"}, "claim": {"start"},
+}
+
+// nounKinds are record kinds that live under new, edit and list.
+var nounKinds = map[string][]string{
+	"gate": {"new gate", "edit <GATE-ID> --status satisfied"}, "task": {"new task", "edit <TASK-ID>", "list tasks"}, "epic": {"new epic", "list"},
+	"decision": {"new decision"}, "wave": {"new wave", "edit <W-ID> --add <TASK-IDs>", "list waves"}, "doc": {"new doc", "docs find"},
+	"docs": {"docs find", "docs tree"},
+}
+
+// suggestCommands ranks visible commands for a mistyped command. A typed
+// word that names a record kind (gate) or a verb (create) maps to the
+// command that handles it; otherwise the verb, the last word, must match:
+// `docs find` is never answered with `docs verify`.
 func suggestCommands(typed string) []string {
-	words := strings.Fields(strings.ToLower(typed))
+	typed = strings.ToLower(strings.TrimSpace(typed))
+	words := strings.Fields(typed)
+	if len(words) == 0 {
+		return nil
+	}
+	var out []string
+	seen := map[string]bool{}
+	add := func(names ...string) {
+		for _, name := range names {
+			head := strings.Fields(name)
+			known := lookupCommand(name) != nil || len(commandChildren(name)) > 0 || lookupCommand(head[0]) != nil
+			if !seen[name] && known {
+				seen[name] = true
+				out = append(out, name)
+			}
+		}
+	}
+	if len(words) == 1 {
+		add(nounKindsFor(words[0])...)
+		add(verbAliases[words[0]]...)
+	} else if kinds := nounKinds[words[0]]; len(kinds) > 0 && lookupCommand(words[0]) == nil && len(commandChildren(words[0])) == 0 {
+		add(kinds...)
+	} else if aliases := verbAliases[words[0]]; len(aliases) > 0 && lookupCommand(words[0]) == nil {
+		add(aliases...)
+	}
+	last := words[len(words)-1]
 	type scored struct {
 		name  string
 		score int
 	}
 	var hits []scored
 	for _, c := range cliCommands {
-		if c.Hidden {
+		if c.Hidden || seen[c.Name] {
 			continue
 		}
 		score := 0
-		if d := editDistance(strings.ToLower(typed), c.Name); d <= 2 {
+		if d := editDistance(typed, c.Name); d <= 2 {
 			score += 10 - d
 		}
-		for _, w := range words {
-			if len(w) < 3 {
-				continue
-			}
-			for _, part := range strings.Fields(c.Name) {
-				if part == w {
-					score += 4
-				} else if strings.Contains(part, w) || (len(w) >= 4 && editDistance(part, w) <= 1) {
-					score += 2
-				}
-			}
+		parts := strings.Fields(c.Name)
+		verb := parts[len(parts)-1]
+		switch {
+		case len(words) == 1 && verb == last:
+			score += 4
+		case len(words) == 1 && len(last) >= 3 && (strings.Contains(verb, last) || (len(last) >= 4 && editDistance(verb, last) <= 1)):
+			score += 2
+		case len(words) > 1 && verb == last:
+			score += 4
+		case len(words) > 1 && len(last) >= 3 && editDistance(verb, last) <= 1:
+			score += 3
+		}
+		if len(words) > 1 && parts[0] != words[0] && editDistance(typed, c.Name) > 2 {
+			continue
+		}
+		if score > 0 && score < 3 && editDistance(typed, c.Name) > 2 {
+			continue
 		}
 		if score > 0 {
 			hits = append(hits, scored{c.Name, score})
 		}
 	}
 	sort.SliceStable(hits, func(i, j int) bool { return hits[i].score > hits[j].score })
-	var out []string
-	for i := 0; i < len(hits) && i < 6; i++ {
-		out = append(out, hits[i].name)
+	for i := 0; i < len(hits) && len(out) < 5; i++ {
+		add(hits[i].name)
+	}
+	if len(out) > 5 {
+		out = out[:5]
 	}
 	return out
+}
+
+func nounKindsFor(word string) []string {
+	if kinds := nounKinds[word]; len(kinds) > 0 {
+		return kinds
+	}
+	return nil
 }
 
 func editDistance(a, b string) int {
@@ -281,70 +351,6 @@ func editDistance(a, b string) int {
 		prev = cur
 	}
 	return prev[len(b)]
-}
-
-func printHelp(all bool) {
-	fmt.Println(`Tusker - repo-local work tracking: task contracts with checks, gates for what only a person can do, and decisions.
-
-Find a command:   tusker help | grep <word>
-Search guidance:  tusker help --full | grep -B3 <word>   (every use/avoid line)
-Command detail:   tusker help <command>      (same as: tusker <command> --help)
-Every line below is "<group>  tusker <command>  <summary>", so grep output is
-runnable. Grep a group name (e.g. "^work ") to list that group.
-
-Groups:`)
-	for _, g := range cliGroups {
-		if g.Name == "internal" && !all {
-			continue
-		}
-		fmt.Printf("  %-9s %s\n", g.Name, g.About)
-	}
-	fmt.Println()
-	for _, g := range cliGroups {
-		if g.Name == "internal" && !all {
-			continue
-		}
-		for _, c := range cliCommands {
-			if c.Group == g.Name && (all || !c.Hidden) {
-				fmt.Printf("%-9s tusker %-26s %s\n", g.Name, c.Name, c.Summary)
-			}
-		}
-	}
-	fmt.Println(`
-Vault: tusker walks up from the working directory to the nearest .tusker/
-vault; pass --vault <path> to choose one, or --use-project-vault from a linked
-worktree. Global flag: --json emits machine-readable success and error output.`)
-	if !all {
-		fmt.Println("Internal and retiring commands: tusker help --all")
-	}
-}
-
-// printCommandHelp renders help for one command or a command family from the
-// table. It never opens a vault or writes state.
-func printCommandHelp(name string) bool {
-	name = strings.TrimSpace(strings.TrimPrefix(name, "tusker "))
-	c, children := lookupCommand(name), commandChildren(name)
-	if c == nil && len(children) == 0 {
-		return false
-	}
-	var all []*cliCommand
-	if c != nil {
-		printCommandBlock(c, true)
-		all = append(all, c)
-	}
-	if len(children) > 0 {
-		if c != nil {
-			fmt.Println()
-		}
-		fmt.Printf("tusker %s has %d subcommands. Detail: tusker help %s <subcommand>\n\n", name, len(children), name)
-		for _, child := range children {
-			printCommandBlock(child, false)
-			fmt.Println()
-		}
-		all = append(all, children...)
-	}
-	printRefs(all)
-	return true
 }
 
 func printCommandBlock(c *cliCommand, full bool) {

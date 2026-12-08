@@ -95,11 +95,12 @@ It's all in Git, so `git log` is the full history.
 ## A command line built for agents
 
 ```
-$ tusker help | grep "^work "
-work      tusker start     Mark a task as yours before you work on it.
-work      tusker done      Record finished work; the task closes at your HEAD.
-work      tusker review    Record a reviewer's verdict on a task.
-work      tusker stop      Stop work without finishing: release, fail, or cancel a task; pause a wave.
+$ tusker help work
+work: do a task yourself: start, done (checks close it), review, stop
+  tusker start    Mark a task as yours before you work on it.
+  tusker done     Record finished work; the task closes at your HEAD.
+  tusker review   Record a reviewer's verdict on a task.
+  tusker stop     Stop work without finishing: release, fail, or cancel a task; pause a wave.
 ```
 
 - One line per command, so agents find the right one with a text search.

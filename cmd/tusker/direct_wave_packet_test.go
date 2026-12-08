@@ -594,7 +594,7 @@ func testSoftwareFactoryPacketColdReaderSemanticSpecimen(t *testing.T) {
 
 func testSoftwareFactoryPacketCLIHelpDispatchCapabilityParity(t *testing.T) {
 	help := captureStdout(t, func() {
-		if !printCommandHelp("new") {
+		if !printCommandHelpFull("new") {
 			t.Fatal("new help is not registered")
 		}
 	})

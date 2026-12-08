@@ -54,7 +54,7 @@ func TestMissingVaultGuidancePreservesStructuredContext(t *testing.T) {
 }
 
 func TestWaveCreateHelpShowsAuthoringSchema(t *testing.T) {
-	output := captureStdout(t, func() { printCommandHelp("new") })
+	output := captureStdout(t, func() { printCommandHelpFull("new") })
 	for _, expected := range []string{"tusker.wave-authoring/v1", "human_actions:", "owned_paths:", "kind:", "command:", "ledger:"} {
 		if !strings.Contains(output, expected) {
 			t.Fatalf("new help missing %q:\n%s", expected, output)
@@ -163,16 +163,93 @@ func TestEveryCommandHasInertGuidedHelp(t *testing.T) {
 	}
 }
 
-func TestMainHelpListsEveryVisibleCommandOnOneGreppableLine(t *testing.T) {
-	output := captureStdout(t, func() { printHelp(false) })
-	for _, c := range cliCommands {
-		has := strings.Contains(output, "tusker "+c.Name+" ")
-		if has == c.Hidden {
-			t.Errorf("%s: hidden=%t but listed=%t", c.Name, c.Hidden, has)
+// The index is short and verb-first; every command it names must exist, and
+// help --all lists every visible command.
+func TestHelpIndexNamesRealCommandsAndAllListsEveryVisibleOne(t *testing.T) {
+	index := captureStdout(t, func() { printHelp(false) })
+	if lines := strings.Count(index, "\n"); lines > 30 {
+		t.Errorf("help index is %d lines; keep it near 25", lines)
+	}
+	if strings.Contains(index, "help | grep") {
+		t.Error("the index must be short enough to read, not a grep recipe")
+	}
+	for _, line := range strings.Split(index, "\n") {
+		fields := strings.Fields(line)
+		for i, f := range fields {
+			if f != "tusker" || i+1 >= len(fields) {
+				continue
+			}
+			word := strings.Trim(fields[i+1], "<>[]|")
+			if word == "<command>" || word == "command" || word == "help" {
+				continue
+			}
+			if lookupCommand(word) == nil && lookupCommand(word+" "+strings.Trim(fieldAt(fields, i+2), "<>[]|")) == nil && len(commandChildren(word)) == 0 {
+				t.Errorf("index names unknown command %q in %q", word, line)
+			}
 		}
 	}
-	if strings.Contains(output, "\n  hook ") || printCommandHelp("hook") {
+	all := captureStdout(t, func() { printHelp(true) })
+	for _, c := range cliCommands {
+		if has := strings.Contains(all, "tusker "+c.Name+" "); !has {
+			t.Errorf("%s missing from help --all", c.Name)
+		}
+	}
+	if printCommandHelp("hook") {
 		t.Fatal("removed hook command is still advertised")
+	}
+}
+
+func fieldAt(fields []string, i int) string {
+	if i < len(fields) {
+		return fields[i]
+	}
+	return ""
+}
+
+// Command help is scoped to the command: usage, allowed values, one example,
+// within about 300 tokens. new gate lists the gate kinds; every group named in
+// the index answers help <group>.
+func TestCommandHelpIsScopedAndShort(t *testing.T) {
+	for _, c := range cliCommands {
+		if c.Hidden {
+			continue
+		}
+		out := captureStdout(t, func() { printCommandHelp(c.Name) })
+		if len(out) > 1400 {
+			t.Errorf("%s --help is %d bytes; keep it near 300 tokens", c.Name, len(out))
+		}
+	}
+	gate := captureStdout(t, func() { printCommandHelp("new gate") })
+	for _, want := range []string{"destructive_external_action", "subjective_acceptance", "--why-agent-cannot", "example:"} {
+		if !strings.Contains(gate, want) {
+			t.Errorf("new gate --help missing %q:\n%s", want, gate)
+		}
+	}
+	if strings.Contains(gate, "tusker new epic") || strings.Contains(gate, "tusker edit") {
+		t.Errorf("new gate --help leaks other kinds:\n%s", gate)
+	}
+	for _, g := range cliGroups {
+		if g.Name == "internal" {
+			continue
+		}
+		out := captureStdout(t, func() {
+			if code, err := runInner("help", Args{"_pos": g.Name, "_pos0": g.Name}); code != 0 || err != nil {
+				t.Errorf("help %s: code=%d err=%v", g.Name, code, err)
+			}
+		})
+		if lookupCommand(g.Name) != nil {
+			if !strings.HasPrefix(out, "tusker "+g.Name+" — ") {
+				t.Errorf("help %s did not print the command:\n%s", g.Name, out)
+			}
+			continue
+		}
+		if !strings.HasPrefix(out, g.Name+": ") {
+			t.Errorf("help %s did not list the group:\n%s", g.Name, out)
+		}
+	}
+	work := captureStdout(t, func() { printHelpFor("work", true) })
+	if strings.Contains(work, "work submit") || strings.Contains(work, "work reconcile") {
+		t.Errorf("stale work submit/reconcile text:\n%s", work)
 	}
 }
 
@@ -182,6 +259,14 @@ func TestUnknownAndRemovedCommandsPointToReplacements(t *testing.T) {
 	}
 	if got := suggestCommands("runs stp"); len(got) == 0 || got[0] != "runs stop" {
 		t.Fatalf("suggestions for a typo = %v", got)
+	}
+	if got := suggestCommands("gate"); len(got) == 0 || got[0] != "new gate" {
+		t.Fatalf("a noun maps to its command: %v", got)
+	}
+	for _, got := range suggestCommands("docs find") {
+		if got == "docs verify" {
+			t.Fatalf("docs find must never suggest docs verify: %v", suggestCommands("docs find"))
+		}
 	}
 	if code, _ := runInner("runs bogus", Args{}); code == 0 {
 		t.Fatal("unknown subcommand of a family succeeded")

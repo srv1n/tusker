@@ -127,12 +127,16 @@ func TestFeedbackPublicCommandsInvalidArguments(t *testing.T) {
 }
 
 func TestFeedbackPublicCommandsHelp(t *testing.T) {
-	for _, argv := range [][]string{{"help"}, {"help", "feedback"}, {"feedback", "--help"}, {"feedback", "candidates", "--help"}, {"help", "feedback", "candidates"}} {
+	for _, argv := range [][]string{{"help", "--all"}, {"help", "feedback"}, {"feedback", "--help"}, {"feedback", "candidates", "--help"}, {"help", "feedback", "candidates"}} {
 		out, code, err := feedbackPublicRun(t, argv...)
 		if code != 0 || err != nil {
 			t.Fatalf("%v: code=%d err=%v", argv, code, err)
 		}
-		for _, name := range []string{"add", "digest", "candidates"} {
+		names := []string{"add", "digest", "candidates"}
+		if argv[len(argv)-1] == "candidates" || argv[len(argv)-1] == "--help" && len(argv) == 3 {
+			names = []string{"candidates"}
+		}
+		for _, name := range names {
 			assertContainsIndexTest(t, out, "tusker feedback "+name)
 		}
 		for _, name := range []string{"signals", "review", "promote"} {
