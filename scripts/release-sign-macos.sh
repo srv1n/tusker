@@ -6,9 +6,13 @@
 #
 #   APPLE_SIGNING_IDENTITY  required; a "Developer ID Application: ..." identity
 #                           in the current keychain search list
+#   APPLE_API_KEY, APPLE_API_KEY_ID, APPLE_API_ISSUER
+#                           optional; an App Store Connect API key (.p8 contents,
+#                           key ID, issuer ID). When all three are set the signed
+#                           binaries are submitted to Apple's notary service
 #   APPLE_ID, APPLE_PASSWORD, APPLE_TEAM_ID
-#                           optional; when all three are set the signed binaries
-#                           are submitted to Apple's notary service
+#                           optional fallback; an Apple ID with an app-specific
+#                           password, used when no API key is set
 #   RELEASE_REQUIRE_NOTARY=1
 #                           fail instead of skipping notarization
 set -euo pipefail
@@ -25,15 +29,18 @@ shopt -s nullglob
 archives=("$bundle"/tusker_*_darwin_*.tar.gz)
 ((${#archives[@]})) || fail "no darwin archives in $bundle"
 
-notarize=0
-if [[ -n "${APPLE_ID:-}" && -n "${APPLE_PASSWORD:-}" && -n "${APPLE_TEAM_ID:-}" ]]; then
-	notarize=1
-elif [[ "${RELEASE_REQUIRE_NOTARY:-0}" == 1 ]]; then
-	fail 'notarization required but APPLE_ID, APPLE_PASSWORD or APPLE_TEAM_ID is unset'
-fi
-
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
+
+notary_auth=()
+if [[ -n "${APPLE_API_KEY:-}" && -n "${APPLE_API_KEY_ID:-}" && -n "${APPLE_API_ISSUER:-}" ]]; then
+	( umask 077 && printf '%s\n' "$APPLE_API_KEY" >"$work/notary-key.p8" )
+	notary_auth=(--key "$work/notary-key.p8" --key-id "$APPLE_API_KEY_ID" --issuer "$APPLE_API_ISSUER")
+elif [[ -n "${APPLE_ID:-}" && -n "${APPLE_PASSWORD:-}" && -n "${APPLE_TEAM_ID:-}" ]]; then
+	notary_auth=(--apple-id "$APPLE_ID" --password "$APPLE_PASSWORD" --team-id "$APPLE_TEAM_ID")
+elif [[ "${RELEASE_REQUIRE_NOTARY:-0}" == 1 ]]; then
+	fail 'notarization required but neither the APPLE_API_KEY trio nor the APPLE_ID trio is set'
+fi
 
 binaries=()
 for archive in "${archives[@]}"; do
@@ -49,20 +56,19 @@ for archive in "${archives[@]}"; do
 	printf 'signed %s\n' "$name"
 done
 
-if ((notarize)); then
+if ((${#notary_auth[@]})); then
 	mkdir "$work/notary"
 	for bin in "${binaries[@]}"; do
 		cp -p "$bin" "$work/notary/$(basename "$(dirname "$bin")")"
 	done
 	( cd "$work" && ditto -c -k --keepParent notary notary.zip )
-	xcrun notarytool submit "$work/notary.zip" --apple-id "$APPLE_ID" \
-		--password "$APPLE_PASSWORD" --team-id "$APPLE_TEAM_ID" \
+	xcrun notarytool submit "$work/notary.zip" "${notary_auth[@]}" \
 		--wait --timeout 30m --output-format json >"$work/notary.json"
 	status=$(/usr/bin/python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("status",""))' "$work/notary.json")
 	[[ "$status" == Accepted ]] || { cat "$work/notary.json" >&2; fail "notarization status: ${status:-unknown}"; }
 	printf 'notarized %d binaries\n' "${#binaries[@]}"
 else
-	printf 'notarization skipped (APPLE_ID, APPLE_PASSWORD and APPLE_TEAM_ID not all set)\n'
+	printf 'notarization skipped (no APPLE_API_KEY or APPLE_ID credentials)\n'
 fi
 
 # Repack with the original entry order, modes and timestamps, so only the

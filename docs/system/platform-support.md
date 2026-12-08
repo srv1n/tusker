@@ -54,10 +54,12 @@ Pushing a tag like `v0.1.0` runs `.github/workflows/release.yml`:
    `sbom.cdx.json`. The Linux archives are reproducible from the tagged commit.
 2. `scripts/release-sign-macos.sh` signs the two macOS binaries on a macOS
    runner with the Developer ID certificate (hardened runtime, secure
-   timestamp), notarizes them when the `APPLE_ID` and `APPLE_PASSWORD` secrets
-   are set, repacks their archives and rewrites `checksums.txt`.
+   timestamp), notarizes them with the App Store Connect API key in the
+   `APPLE_API_KEY`, `APPLE_API_KEY_ID` and `APPLE_API_ISSUER` secrets
+   (`APPLE_ID` with an app-specific `APPLE_PASSWORD` also works), repacks their archives and rewrites `checksums.txt`.
    `scripts/setup-macos-signing-secrets.sh` copies the certificate from this
-   Mac's keychain into the repo secrets; rerun it when the certificate renews.
+   Mac's keychain into the repo secrets, and with `NOTARY_KEY_FILE` and
+   `NOTARY_ISSUER` set also the notary API key; rerun it when either renews.
 3. GitHub records a build attestation for each final archive
    (`gh attestation verify <file> --repo srv1n/tusker`).
 4. `scripts/install.sh` is run against the fresh archives on Linux arm64/amd64

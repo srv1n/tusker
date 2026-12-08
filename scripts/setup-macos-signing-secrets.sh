@@ -6,10 +6,14 @@
 # Usage: scripts/setup-macos-signing-secrets.sh [owner/repo]
 #
 # Sets APPLE_CERTIFICATE (base64 .p12), APPLE_CERTIFICATE_PASSWORD (random),
-# APPLE_SIGNING_IDENTITY and APPLE_TEAM_ID. For notarization, also set
-# APPLE_ID and APPLE_PASSWORD (an app-specific password) yourself:
-#   gh secret set APPLE_ID -R <repo>
-#   gh secret set APPLE_PASSWORD -R <repo>
+# APPLE_SIGNING_IDENTITY and APPLE_TEAM_ID.
+#
+# For notarization, point NOTARY_KEY_FILE at an App Store Connect API key
+# (AuthKey_<KEYID>.p8, any role that can notarize) and NOTARY_ISSUER at its
+# issuer ID; the script checks the key against Apple's notary service and sets
+# APPLE_API_KEY, APPLE_API_KEY_ID and APPLE_API_ISSUER:
+#   NOTARY_KEY_FILE=~/path/AuthKey_ABC123.p8 NOTARY_ISSUER=<uuid> \
+#     scripts/setup-macos-signing-secrets.sh
 # macOS may ask you to allow the keychain export.
 set -euo pipefail
 
@@ -64,3 +68,16 @@ printf '%s' "$P12_PW" | gh secret set APPLE_CERTIFICATE_PASSWORD -R "$repo"
 printf '%s' "$identity" | gh secret set APPLE_SIGNING_IDENTITY -R "$repo"
 printf '%s' "$team" | gh secret set APPLE_TEAM_ID -R "$repo"
 printf 'Set signing secrets on %s for %s.\n' "$repo" "$identity"
+
+if [[ -n "${NOTARY_KEY_FILE:-}" ]]; then
+	[[ -f "$NOTARY_KEY_FILE" ]] || fail "no file at NOTARY_KEY_FILE"
+	[[ -n "${NOTARY_ISSUER:-}" ]] || fail 'NOTARY_ISSUER is required with NOTARY_KEY_FILE'
+	key_id=$(basename "$NOTARY_KEY_FILE" .p8)
+	key_id=${key_id#AuthKey_}
+	xcrun notarytool history --key "$NOTARY_KEY_FILE" --key-id "$key_id" --issuer "$NOTARY_ISSUER" >/dev/null 2>&1 ||
+		fail "Apple's notary service rejected API key $key_id"
+	gh secret set APPLE_API_KEY -R "$repo" <"$NOTARY_KEY_FILE"
+	printf '%s' "$key_id" | gh secret set APPLE_API_KEY_ID -R "$repo"
+	printf '%s' "$NOTARY_ISSUER" | gh secret set APPLE_API_ISSUER -R "$repo"
+	printf 'Set notarization secrets on %s for API key %s.\n' "$repo" "$key_id"
+fi
