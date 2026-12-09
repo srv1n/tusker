@@ -346,3 +346,26 @@ func TestPurgeCommitStagesExactlyItsPaths(t *testing.T) {
 		t.Fatal("tombstone file is not in the commit")
 	}
 }
+
+func TestPurgeForceSkipsValidationButStillCascades(t *testing.T) {
+	vault := purgeFixtureVault(t)
+	out, err := runPurge(t, vault, Args{"force": "true"})
+	if err != nil {
+		t.Fatalf("purge --force: %v\n%s", err, out)
+	}
+	for _, gone := range []string{"work/tasks/PRG-T-0002.md", "work/waves/W-0002.md", "work/escalations/ESC-0001.md"} {
+		if fileExists(filepath.Join(vault, filepath.FromSlash(gone))) {
+			t.Errorf("%s should be deleted", gone)
+		}
+	}
+	wave, err := resolveV7Note(vault, "W-0001", "wave")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if members := normalizeList(wave.Data["members"]); len(members) != 1 || members[0] != "PRG-T-0001" {
+		t.Errorf("W-0001 members = %v, want only PRG-T-0001", members)
+	}
+	if !strings.Contains(out, "3 tasks") {
+		t.Errorf("report lacks the task count:\n%s", out)
+	}
+}

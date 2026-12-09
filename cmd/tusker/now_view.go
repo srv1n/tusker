@@ -122,9 +122,9 @@ type nowView struct {
 	DormantTasks int `json:"dormantTasks"`
 	// InFlight is every task being worked on, newest evidence first; Landed is
 	// what landed in the last day; NeedsYou is everything waiting on a person.
-	InFlight    []nowTask   `json:"inFlight"`
-	Landed      []nowLanded `json:"landed"`
-	NeedsYou    []nowNeed   `json:"needsYou"`
+	InFlight []nowTask   `json:"inFlight"`
+	Landed   []nowLanded `json:"landed"`
+	NeedsYou []nowNeed   `json:"needsYou"`
 	// NeedsYouLive counts live needs, one per task and category: the badge.
 	NeedsYouLive int `json:"needsYouLive"`
 	ActiveHours  int `json:"activeHours"`

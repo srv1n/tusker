@@ -615,8 +615,12 @@ func purgeCmd(args Args) error {
 		return purgeReport(args, vault, plan, true, nil, nil, "", nil, nil)
 	}
 
+	// --force skips the before/after validation guard: it is most of a real run's time.
+	force := args.Bool("force")
 	baseline := map[string]bool{}
-	if errs, _, _, _, err := collectValidationIssues(vault, Args{"vault": vault}); err == nil {
+	if force {
+		// no baseline: nothing is compared afterwards
+	} else if errs, _, _, _, err := collectValidationIssues(vault, Args{"vault": vault}); err == nil {
 		for _, current := range errs {
 			baseline[purgeIssueKey(current)] = true
 		}
@@ -628,7 +632,7 @@ func purgeCmd(args Args) error {
 		applyErr = refreshAfterPurge(vault, plan, actor)
 	}
 	var fresh []Issue
-	if applyErr == nil {
+	if applyErr == nil && !force {
 		fresh, applyErr = purgeNewErrors(vault, baseline)
 	}
 
