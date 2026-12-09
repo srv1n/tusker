@@ -192,15 +192,16 @@ func TestS46WaveSpecResolution(t *testing.T) {
 		t.Fatalf("bogus section anchor accepted: %#v", issues)
 	}
 
-	// Wrong kinds fail visibly: a doc-kind chapter is not governing material.
+	// Any managed kind is citable: a plan written with `tusker new doc` is a
+	// doc or evidence, and a wave must be able to start on it.
 	wrongKind := idx
 	wrongKind.Waves = cloneNoteMap(idx.Waves)
 	wrongKindWave := wrongKind.Waves["W-0040"]
 	wrongKindWave.Data = cloneMap(wrongKindWave.Data)
 	wrongKindWave.Data["spec_refs"] = []string{"wave-lifecycle"}
 	wrongKind.Waves["W-0040"] = wrongKindWave
-	if _, issues := s46Fingerprint(t, vault, idx, wrongKindWave); !containsIssue(issues, "spec_ref does not resolve: wave-lifecycle") {
-		t.Fatalf("doc-kind spec_ref accepted as governing material: %#v", issues)
+	if _, issues := s46Fingerprint(t, vault, idx, wrongKindWave); len(issues) != 0 {
+		t.Fatalf("doc-kind spec_ref refused: %#v", issues)
 	}
 }
 

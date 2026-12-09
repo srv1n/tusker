@@ -3442,7 +3442,22 @@ func v7NextBlockers(vaultPath string, task Note, context v7DispatchContext) []st
 	if context.tier < 2 {
 		return v7TierOneNextBlockers(task, context.triggerStates)
 	}
-	return v7TaskDispatchBlockersScopedWithSnapshot(vaultPath, task, true, true, context.triggerStates, context.index, context.material)
+	// --next is a person or agent picking work by hand, not background
+	// dispatch: wave arming authorizes the daemon and never hides a ready task.
+	reasons := v7TaskDispatchBlockersScopedWithSnapshot(vaultPath, task, false, true, context.triggerStates, context.index, context.material)
+	if wave, ok := v7PausedWave(context.index, task); ok {
+		reasons = append(reasons, "wave "+wave+" is paused; tusker start "+wave+" resumes it")
+	}
+	return reasons
+}
+
+func v7PausedWave(idx *v7Index, task Note) (string, bool) {
+	waveID := strings.TrimSpace(stringField(task.Data, "wave"))
+	if idx == nil || waveID == "" {
+		return "", false
+	}
+	wave, ok := idx.Waves[waveID]
+	return waveID, ok && strings.EqualFold(stringField(wave.Data, "authorization"), "paused")
 }
 
 func v7TierOneNextBlockers(task Note, triggerStates []string) []string {

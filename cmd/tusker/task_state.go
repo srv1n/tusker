@@ -118,16 +118,16 @@ func deriveTaskState(f taskStateFacts) taskState {
 	if readiness == "held" {
 		return newTaskState("backlog", "held", "held", "")
 	}
+	// A disarmed wave only withholds background dispatch; a person or agent
+	// picks its ready members like any other task. Only an explicit pause stops them.
+	armed := false
 	switch strings.ToLower(f.WaveAuth) {
 	case "paused":
 		return newTaskState("blocked", "paused", "wave paused", "tusker start "+f.WaveID)
 	case "armed", "authorized":
-	default:
-		if f.WaveID != "" {
-			return newTaskState("backlog", "not_armed", "not armed", "tusker start "+f.WaveID)
-		}
+		armed = true
 	}
-	armedReady := f.WaveID != "" && (readiness == "ready" || strings.HasPrefix(readiness, "blocked_by_dep"))
+	armedReady := f.WaveID != "" && armed && (readiness == "ready" || strings.HasPrefix(readiness, "blocked_by_dep"))
 	if status != "ready" && status != "rework" && !armedReady {
 		return newTaskState("backlog", "not_planned", "not planned", "")
 	}

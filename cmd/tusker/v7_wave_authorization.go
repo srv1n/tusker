@@ -175,8 +175,7 @@ func waveMaterialFingerprintWithContext(vaultPath string, idx v7Index, wave Note
 // through the shared docgraph resolver so a bare subject such as
 // portable-project-documentation hashes the same current source bytes the
 // authoring check accepted. Ambiguous duplicate subjects fail instead of
-// silently picking one route, and only spec/proposal/decision kinds are
-// admitted. The returned path is empty when the ref does not resolve; the
+// silently picking one route; every managed kind is admitted. The returned path is empty when the ref does not resolve; the
 // issue string then carries the MATERIAL_INVALID reason.
 func waveMaterialSpecFile(vaultPath, ref string, resolver *docgraph.Resolver) (string, string) {
 	unresolvable := "spec_ref does not resolve: " + ref
@@ -218,11 +217,8 @@ func waveMaterialSpecFile(vaultPath, ref string, resolver *docgraph.Resolver) (s
 	if !ok {
 		return "", unresolvable
 	}
-	switch current.Document.Kind {
-	case docgraph.KindSpec, docgraph.KindProposal, docgraph.KindDecision:
-	default:
-		return "", unresolvable
-	}
+	// Any managed kind may be cited: a plan written as `doc` or `evidence`
+	// (the kinds `tusker new doc` creates) is as citable as a proposal.
 	if anchor != "" && !v7SpecRefSectionExists(current.Document.Body, anchor) {
 		return "", unresolvable
 	}

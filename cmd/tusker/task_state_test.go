@@ -15,7 +15,7 @@ func TestTaskStateTable(t *testing.T) {
 		state, code string
 	}{
 		{"draft", taskStateFacts{Status: "backlog", Readiness: "draft"}, "backlog", "draft"},
-		{"not armed", taskStateFacts{Status: "ready", Readiness: "ready", WaveID: "W-1", WaveAuth: "disarmed"}, "backlog", "not_armed"},
+		{"disarmed wave does not hide a ready task", taskStateFacts{Status: "ready", Readiness: "ready", WaveID: "W-1", WaveAuth: "disarmed"}, "planned", "queued"},
 		{"backlog outside a wave", taskStateFacts{Status: "backlog", Readiness: "ready"}, "backlog", "not_planned"},
 		{"queued", armed(taskStateFacts{Status: "ready", Readiness: "ready"}), "planned", "queued"},
 		{"authorized wave", taskStateFacts{Status: "backlog", Readiness: "ready", WaveID: "W-1", WaveAuth: "authorized"}, "planned", "queued"},
