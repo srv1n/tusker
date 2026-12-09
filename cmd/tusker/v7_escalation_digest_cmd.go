@@ -43,11 +43,10 @@ type escalationCreateRequest struct {
 }
 
 type digestBuildOptions struct {
-	Since          time.Time
-	SinceOverride  string
-	MarkWatermark  bool
-	ApplyStaleBump bool
-	Now            time.Time
+	Since         time.Time
+	SinceOverride string
+	MarkWatermark bool
+	Now           time.Time
 }
 
 type tuskerDigest struct {
@@ -316,16 +315,20 @@ func createV7Escalation(vaultPath string, req escalationCreateRequest) (Note, bo
 	return note, true, nil
 }
 
-func applyStaleEscalationBumps(vaultPath string, now time.Time) (int, error) {
+// applyStaleEscalationBumps raises each open, unacknowledged escalation older
+// than its threshold by one severity, once. Only `tusker archive` (and gc
+// --yes) calls it: digest and every other read command change nothing. It
+// returns the absolute paths it rewrote.
+func applyStaleEscalationBumps(vaultPath string, now time.Time) ([]string, error) {
 	if now.IsZero() {
 		now = time.Now().UTC()
 	}
 	idx, err := loadV7Index(vaultPath)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
 	cfg := readEscalationRuntimeConfig(vaultPath)
-	changed := 0
+	var changed []string
 	for _, note := range sortedEscalationNotes(idx) {
 		data, body, err := parseFrontmatterMustRead(note.AbsolutePath)
 		if err != nil {
@@ -364,7 +367,7 @@ func applyStaleEscalationBumps(vaultPath string, now time.Time) (int, error) {
 		if err := routeEscalationSeverity(vaultPath, updated, cfg); err != nil {
 			return changed, err
 		}
-		changed++
+		changed = append(changed, note.AbsolutePath)
 	}
 	return changed, nil
 }
@@ -392,10 +395,9 @@ func digestCmd(args Args) error {
 		return err
 	}
 	digest, err := buildTuskerDigest(vaultPath, store, digestBuildOptions{
-		Since:          since,
-		SinceOverride:  sinceOverride,
-		MarkWatermark:  true,
-		ApplyStaleBump: true,
+		Since:         since,
+		SinceOverride: sinceOverride,
+		MarkWatermark: true,
 	})
 	if err != nil {
 		return err
@@ -412,11 +414,6 @@ func buildTuskerDigest(vaultPath string, store *RuntimeStore, opts digestBuildOp
 	now := opts.Now
 	if now.IsZero() {
 		now = time.Now().UTC()
-	}
-	if opts.ApplyStaleBump {
-		if _, err := applyStaleEscalationBumps(vaultPath, now); err != nil {
-			return tuskerDigest{}, err
-		}
 	}
 	idx, err := loadV7Index(vaultPath)
 	if err != nil {

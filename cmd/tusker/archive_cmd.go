@@ -361,20 +361,27 @@ func archiveCmd(args Args) error {
 	}
 	plan := planArchive(vault, idx, time.Now().UTC(), cfg)
 	dryRun := args.Bool("dry-run")
-	if !dryRun && len(plan.Moves) > 0 {
+	if !dryRun {
 		if err := ensureV7ControlMutation(vault, args); err != nil {
 			return err
 		}
 	}
 	moved := []archiveMove{}
+	var bumped []string
 	var applyErr error
 	if !dryRun {
 		moved, applyErr = applyArchive(plan)
+		if applyErr == nil {
+			bumped, applyErr = applyStaleEscalationBumps(vault, time.Now().UTC())
+		}
 	}
 	repo := v7RepoRoot(vault)
 	var changed []string
 	for _, move := range moved {
 		changed = append(changed, repoRelative(repo, move.From), repoRelative(repo, move.To))
+	}
+	for _, path := range bumped {
+		changed = append(changed, repoRelative(repo, path))
 	}
 	var commit string
 	if applyErr == nil && args.Bool("commit") && len(changed) > 0 {
@@ -382,7 +389,7 @@ func archiveCmd(args Args) error {
 		commit, applyErr = commitExplicitPaths(repo, changed, fmt.Sprintf("Archive %d closed tasks and %d waves (tusker archive)", tasks, waves))
 	}
 	if args.Bool("json") {
-		emitJSON(map[string]any{"ok": applyErr == nil, "dry_run": dryRun, "days": cfg.ArchiveDays, "moves": plan.Moves, "moved": len(moved), "held": plan.Held, "changed_files": changed, "commit": commit})
+		emitJSON(map[string]any{"ok": applyErr == nil, "dry_run": dryRun, "days": cfg.ArchiveDays, "moves": plan.Moves, "moved": len(moved), "held": plan.Held, "changed_files": changed, "stale_escalations_raised": len(bumped), "commit": commit})
 		return afterResultEmitted(applyErr)
 	}
 	tasks, waves := plan.counts()
@@ -407,10 +414,13 @@ func archiveCmd(args Args) error {
 		}
 		fmt.Println()
 	}
+	if len(bumped) > 0 {
+		fmt.Printf("Raised %d stale unacknowledged escalations one severity level.\n", len(bumped))
+	}
 	if applyErr != nil {
 		return applyErr
 	}
-	if !dryRun && len(moved) > 0 {
+	if !dryRun && len(changed) > 0 {
 		if commit != "" {
 			fmt.Printf("Committed %s (%d paths).\n", commit, len(changed))
 		} else {

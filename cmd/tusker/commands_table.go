@@ -75,7 +75,7 @@ func commandRows() []cliCommand {
 		{Name: "digest", Group: "find",
 			Summary: "Print operator digest: escalations, landings, parked runs, pending gates.",
 			Use:     "Use when an operator wants what changed recently: open escalations, landed tasks, red-parked runs, pending hard gates, armed waves; default window is the last 24 hours.",
-			Avoid:   "Not for one task's state — use `tusker brief <TASK-ID>`. Not for feedback notes — use `tusker feedback digest`. Note: it updates the digest watermark and stale escalation severity.",
+			Avoid:   "Not for one task's state — use `tusker brief <TASK-ID>`. Not for feedback notes — use `tusker feedback digest`. Read-only for the vault (its since-watermark lives in the state root); `tusker archive` raises stale escalations.",
 			Usage:   "tusker digest [--since last|<RFC3339|YYYY-MM-DD> | --all] [--epic <ACR>] [--coordinator] [--json]",
 			Run:     run0(digestCmd)},
 
@@ -386,7 +386,7 @@ func commandRows() []cliCommand {
 			Avoid:   "Not for deleting the vault or tracker state — use `tusker purge` or `tusker reset`. Not for evidence pruning — use `tusker evidence prune`.",
 			Ref:     printGCHelp, Run: run0(scratchGCCmd)},
 		{Name: "archive", Group: "maintain",
-			Summary: "Move tasks closed 30+ days ago, and old landed waves, to .tusker/archive/<YYYY-MM>/.",
+			Summary: "Move tasks closed 30+ days ago, and old landed waves, to .tusker/archive/<YYYY-MM>/; raise stale unacknowledged escalations.",
 			Use:     "Use to clear closed work out of every view. A wave moves with all its members; a task named by an open wave, gate or escalation waits. Archived records stay readable (`tusker show <ID>` says archived; `tusker list --archived`), dependencies on them stay satisfied, and their IDs are never reused. Nothing is deleted. lifecycle.archive_days sets the age; --dry-run previews; --commit commits exactly the moved paths. `tusker gc --yes` runs it too.",
 			Avoid:   "Not for open work; park it (`tusker park`) or cancel it (`tusker stop --cancel`).",
 			Usage:   "tusker archive [--dry-run] [--days N] [--commit] [--verbose] [--json]",
