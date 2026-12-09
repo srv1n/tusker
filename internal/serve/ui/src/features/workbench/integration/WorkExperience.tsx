@@ -6,17 +6,17 @@ import { cn } from "@/lib/cn";
 import { api } from "@/lib/api";
 import { ArchivedSection, FoldToggle } from "@/components/ui/lifecycle";
 import { useLiveRefetchInterval } from "@/lib/stream";
-import { qk, useNow, useProjects, useRun, useRuns, useTask, useTasks, useWaves, useWave, useWaveList, useWaveReview } from "@/lib/queries";
+import { qk, useNow, useProjects, useRuns, useTasks, useWaves, useWave, useWaveList, useWaveReview } from "@/lib/queries";
 import { WaveCallout, WaveMeta, WavePrimaryAction, WaveReviewDetail } from "@/features/workbench/integration/WaveAuthority";
 import { TaskBoard } from "../board";
 import { WaveFlow, type DependencyFact, type FlowViewport, type WaveFlowProps } from "../flow";
 import { crossWaveWaitSummary } from "../flow/flowGraph";
-import { TaskInspector } from "../inspector/TaskInspector";
+import { TaskSlideOver, useTaskPanel } from "../inspector/taskPanel";
 import { executionStatusLine, WaveList } from "../overview/WaveList";
 import { WaveResults } from "../results/WaveResults";
 import { getWorkspaceViewState, NAVIGATION_CHANGED_EVENT, readNavigationState, updateWorkspaceViewState, writeNavigationState, type StorageLike } from "../navigation";
 import { canShowWaveResults, settleEnteredWaveView, waveSummaryWithReview, type WorkView } from "./integrationModel";
-import { projectContainsCheckout, type ProjectSummary, type TaskDetail, type WaveReviewMember } from "@/types/domain";
+import { projectContainsCheckout, type ProjectSummary, type TaskDetail } from "@/types/domain";
 
 type Params = { projectId?: string; waveId?: string };
 
@@ -110,25 +110,13 @@ export function WorkOverview() {
   /></Reading></Shell>;
 }
 
-function InspectorHost({ selected, onClose, reviewMember }: { selected: string | null; onClose: () => void; reviewMember?: WaveReviewMember }) {
-  return selected ? <LoadedInspector selected={selected} onClose={onClose} reviewMember={reviewMember} /> : null;
-}
-
-function LoadedInspector({ selected, onClose, reviewMember }: { selected: string; onClose: () => void; reviewMember?: WaveReviewMember }) {
-  const projectId = useProjectId();
-  const navigate = useNavigate();
-  const task = useTask(selected, projectId);
-  const run = useRun(selected, false, projectId);
-  return <TaskInspector selectedTaskId={selected} task={task.data ?? null} run={run.data ?? null} loading={task.isPending} error={task.error instanceof Error ? task.error.message : undefined} reviewMember={reviewMember} onClose={onClose} onOpenTask={(taskId) => navigate({ to: "/p/$projectId/tasks/$taskId", params: { projectId, taskId } })} />;
-}
-
 export function WorkBoard() {
   const projectId = useProjectId();
   const location = useRouterState({ select: (state) => state.location });
   const tasks = useTasks(projectId);
   const waves = useWaves(projectId);
   const [mode, setMode] = useState<"board" | "list">("board");
-  const [selected, setSelected] = useState<string | null>(null);
+  const panel = useTaskPanel();
   const [showDormant, setShowDormant] = useState(false);
   const unassigned = new URLSearchParams(location.searchStr).get("scope") === "unassigned";
   const unassignedIds = useMemo(() => {
@@ -142,12 +130,12 @@ export function WorkBoard() {
     ? <p role="status" className="p-5 text-[13px] text-muted">Loading wave membership…</p>
     : unassigned && waves.error
       ? <p role="alert" className="p-5 text-[13px] text-fail">Unassigned tasks are unavailable until wave membership can be loaded.</p>
-      : <TaskBoard tasks={shownTasks} mode={mode} onModeChange={setMode} onSelectTask={setSelected} taskIds={unassigned ? unassignedIds : undefined} selectedTags={[]} onSelectedTagsChange={() => {}} tagsAvailable={false} />;
+      : <TaskBoard tasks={shownTasks} mode={mode} onModeChange={setMode} onSelectTask={panel.open} taskIds={unassigned ? unassignedIds : undefined} selectedTags={[]} onSelectedTagsChange={() => {}} tagsAvailable={false} />;
   const folds = <div className="flex flex-none flex-wrap items-start gap-x-5 gap-y-1 border-b border-line px-4 py-2 empty:hidden">
     {dormantCount > 0 ? <FoldToggle open={showDormant} onToggle={() => setShowDormant(!showDormant)} data-tasks-dormant-toggle="">{dormantCount} dormant</FoldToggle> : null}
     <ArchivedSection projectId={projectId} />
   </div>;
-  return <Shell left={<WorkTitle projectId={projectId} current="board" />} right={modeToggle}>{folds}{body}<InspectorHost selected={selected} onClose={() => setSelected(null)} /></Shell>;
+  return <Shell left={<WorkTitle projectId={projectId} current="board" />} right={modeToggle}>{folds}{body}<TaskSlideOver /></Shell>;
 }
 
 function combineMemberDetails(queries: UseQueryResult<TaskDetail>[]) {
@@ -177,12 +165,12 @@ export function WorkWave() {
   const requested = new URLSearchParams(location.searchStr).get("view") ?? undefined;
   const [chosenView, setChosenView] = useState<WorkView | null>(null);
   const [enteredView, setEnteredView] = useState<WorkView | null>(null);
-  const [selected, setSelected] = useState<string | null>(null);
+  const panel = useTaskPanel();
+  const selected = panel.taskId;
   const savedViewport = useMemo(() => ({ current: { x: 32, y: 32, scale: 1 } }), [projectId, waveId, requested]);
   useEffect(() => {
     setChosenView(null);
     setEnteredView(null);
-    setSelected(null);
   }, [projectId, waveId, requested]);
   const currentWave = wave ? waveSummaryWithReview(wave, review.data, review.error) : undefined;
   const dependencyFacts = useMemo<Record<string, DependencyFact> | undefined>(() => {
@@ -243,8 +231,8 @@ export function WorkWave() {
       <nav aria-label="Wave views" className="flex rounded-md border border-line bg-panel p-0.5">{views.map(([tab, label]) => <button key={tab} type="button" aria-pressed={view === tab} onClick={() => setChosenView(tab)} className={segment(view === tab)}>{label}</button>)}</nav>
     </div>
     <WaveCallout projectId={projectId} waveId={currentWave.id} waitSummary={waitSummary} />
-    {view === "flow" ? <WaveGraph key={`${projectId}:${waveId}:${requested ?? ""}`} savedViewport={savedViewport} memberIds={currentWave.memberIds} tasks={details.tasks} runs={runs.data ?? []} members={currentWave.members} dependencyFacts={dependencyFacts} selectedTaskId={selected ?? undefined} onSelectTask={setSelected} loading={review.isPending || details.loading} error={review.error instanceof Error ? review.error.message : details.error instanceof Error ? details.error.message : undefined} />
-      : <Reading>{view === "work" ? <WaveReviewDetail projectId={projectId} waveId={currentWave.id} showControls={false} showDependencies={false} /> : canShowWaveResults(review.data, review.error) ? <WaveResults wave={currentWave} tasks={details.tasks} onOpenDependencies={() => setChosenView("flow")} onOpenTask={setSelected} /> : <p role="status" className="text-[13px] text-muted">{review.error ? "Results unavailable: the acceptance record could not be loaded." : review.isPending ? "Checking the acceptance record…" : "Results appear once this wave is accepted."}</p>}</Reading>}
-    <InspectorHost selected={selected} reviewMember={review.error ? undefined : review.data?.members.find((member) => member.taskId === selected)} onClose={() => setSelected(null)} />
+    {view === "flow" ? <WaveGraph key={`${projectId}:${waveId}:${requested ?? ""}`} savedViewport={savedViewport} memberIds={currentWave.memberIds} tasks={details.tasks} runs={runs.data ?? []} members={currentWave.members} dependencyFacts={dependencyFacts} selectedTaskId={selected} onSelectTask={panel.open} loading={review.isPending || details.loading} error={review.error instanceof Error ? review.error.message : details.error instanceof Error ? details.error.message : undefined} />
+      : <Reading>{view === "work" ? <WaveReviewDetail projectId={projectId} waveId={currentWave.id} showControls={false} showDependencies={false} /> : canShowWaveResults(review.data, review.error) ? <WaveResults wave={currentWave} tasks={details.tasks} onOpenDependencies={() => setChosenView("flow")} onOpenTask={panel.open} /> : <p role="status" className="text-[13px] text-muted">{review.error ? "Results unavailable: the acceptance record could not be loaded." : review.isPending ? "Checking the acceptance record…" : "Results appear once this wave is accepted."}</p>}</Reading>}
+    <TaskSlideOver reviewMember={(id) => review.error ? undefined : review.data?.members.find((member) => member.taskId === id)} />
   </Shell>;
 }

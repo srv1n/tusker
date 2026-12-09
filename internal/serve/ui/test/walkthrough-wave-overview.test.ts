@@ -54,7 +54,7 @@ function renderControls(review: WaveReview, state?: TaskState): string {
 /** Member rows with server states, keyed by task ID. */
 function renderMembers(review: WaveReview, states: Record<string, TaskState> = {}): string {
   const members = Object.entries(states).map(([id, state]) => ({ id, title: id, group: "", status: "", state, proof: "" }));
-  return renderToStaticMarkup(createElement(WaveMemberList, { review, projectId: PROJECT, members }));
+  return renderToStaticMarkup(createElement(WaveMemberList, { review, members }));
 }
 
 describe("compact wave summary (A1)", () => {

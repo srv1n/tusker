@@ -326,3 +326,35 @@ func TestReadRepoActivityFindsBranchWorktreeAndDirtyFile(t *testing.T) {
 		t.Fatalf("evidence = %+v", ev.byTask["DPR-T-0014"])
 	}
 }
+
+func TestNowNeedsDormantReviewsAndEscalationsLeaveTheCount(t *testing.T) {
+	in := nowTestInput() // now = 2026-12-08T12:00Z; EPC-T-0005 is in review, touched 2h ago
+	in.Tasks = append(in.Tasks, nowTestTask("EPC-T-0009", "review", map[string]any{"updated_at": "2026-11-01T00:00:00Z"}))
+	in.Escalations = []Note{
+		{Data: map[string]any{"id": "ESC-0001", "status": "open", "severity": "P1", "task": "EPC-T-0004", "last_seen_at": "2026-09-22T11:08:24Z", "updated_at": "2026-12-08T06:00:00Z"}},
+		{Data: map[string]any{"id": "ESC-0002", "status": "open", "severity": "P1", "task": "EPC-T-0003", "last_seen_at": "2026-12-07T11:08:24Z"}},
+	}
+	in.ServeNeeds = []serveNeedItem{
+		{"id": "need-gate-G1", "kind": "provision", "taskId": "EPC-T-0004", "gateId": "G1"},
+		{"id": "need-gate-G2", "kind": "provision", "taskId": "EPC-T-0004", "gateId": "G2"},
+		{"id": "need-gate-G3", "kind": "clarify", "taskId": "EPC-T-0004", "gateId": "G3"},
+	}
+	needs := buildNowNeeds(in)
+	dormant := map[string]bool{}
+	for _, need := range needs {
+		dormant[need.ID] = need.Dormant
+	}
+	if !dormant["need-review-EPC-T-0009"] || dormant["need-review-EPC-T-0005"] {
+		t.Fatalf("a review untouched 14+ days is dormant, a fresh one is not: %+v", needs)
+	}
+	if !dormant["need-escalation-ESC-0001"] || dormant["need-escalation-ESC-0002"] {
+		t.Fatalf("an escalation not seen for 14+ days is dormant even if the digest touched it: %+v", needs)
+	}
+	// Three gates on one task are one item: action EPC-T-0004, review EPC-T-0005, escalation ESC-0002.
+	if got := nowNeedsLiveCount(needs); got != 3 {
+		t.Fatalf("live count = %d, want 3: %+v", got, needs)
+	}
+	if got := buildNowView(in, "p").NeedsYouLive; got != 3 {
+		t.Fatalf("view badge = %d", got)
+	}
+}

@@ -76,24 +76,38 @@ const panelRoute = createRoute({
   component: lazyRouteComponent(() => import("@/features/panel/Panel"), "Panel"),
 });
 
+// ?task=ID is the ticket open in the slide-over on any project screen.
 const projectRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "p/$projectId",
+  validateSearch: (search: Record<string, unknown>): { task?: string } => ({
+    task: typeof search.task === "string" && search.task ? search.task : undefined,
+  }),
   component: ProjectLayout,
 });
+
+const INBOX_TABS = ["action", "review", "escalation", "all"] as const;
 
 const overviewRoute = createRoute({
   getParentRoute: () => projectRoute,
   path: "/",
+  validateSearch: (search: Record<string, unknown>): { tab?: (typeof INBOX_TABS)[number] } => ({
+    tab: INBOX_TABS.find((tab) => tab === search.tab),
+  }),
   component: lazyRouteComponent(
     () => import("@/features/product/TodayScreens"),
     "ProjectToday",
   ),
 });
 
+const NOW_TABS = ["inflight", "needs", "landed", "units"] as const;
+
 const nowRoute = createRoute({
   getParentRoute: () => projectRoute,
   path: "now",
+  validateSearch: (search: Record<string, unknown>): { tab?: (typeof NOW_TABS)[number] } => ({
+    tab: NOW_TABS.find((tab) => tab === search.tab),
+  }),
   component: lazyRouteComponent(() => import("@/features/now/NowScreens"), "Now"),
 });
 

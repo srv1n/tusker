@@ -226,6 +226,7 @@ export function WaveFlow(props: WaveFlowProps) {
               <button
                 key={node.id}
                 type="button"
+                data-task-row={node.id}
                 onClick={() => onSelectTask(node.id)}
                 aria-pressed={selectedTaskId === node.id}
                 aria-label={`${node.title} (${node.id}), ${NODE_KIND_LABEL[node.kind]}, ${label}`}
@@ -248,6 +249,7 @@ export function WaveFlow(props: WaveFlowProps) {
               <button
                 key={node.id}
                 type="button"
+                data-task-row={node.id}
                 onClick={() => onSelectTask(node.id)}
                 aria-pressed={selected}
                 aria-label={`${node.title} (${node.id}), ${NODE_KIND_LABEL[node.kind]}, ${label}${node.model ? `, model ${node.model}` : ""}${selected ? ", selected" : ""}`}

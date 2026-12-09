@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
-import { Link, useParams } from "@tanstack/react-router";
+import { Link, useParams, useSearch } from "@tanstack/react-router";
 import { ArrowRight, Waves } from "lucide-react";
 import { useNow, useProjects } from "@/lib/queries";
-import { InFlightList, LandedList, NeedsYouList } from "@/features/now/NowSections";
+import { NeedsYouList, UrlTabs, groupNeeds, needCategory, nowTaskContext } from "@/features/now/NowSections";
+import { TaskSlideOver } from "@/features/workbench/inspector/taskPanel";
 import { projectContainsCheckout, type ProjectSummary } from "@/types/domain";
 import { ProjectRegistrationRepair } from "./ProjectRegistrationRepair";
 import {
@@ -133,6 +134,8 @@ function ProjectRollupRow({ project, kind }: { project: ProjectSummary; kind: "a
  */
 export function ProjectToday() {
   const { projectId } = useParams({ strict: false }) as { projectId: string };
+  const search = useSearch({ strict: false }) as { tab?: InboxTab };
+  const tab: InboxTab = search.tab ?? "action";
   const projectsQ = useProjects();
   const nowQ = useNow(projectId);
 
@@ -143,6 +146,9 @@ export function ProjectToday() {
   const needs = view?.needsYou ?? [];
   const inFlight = view?.inFlight ?? [];
   const landed = view?.landed ?? [];
+  const live = groupNeeds(needs).filter((group) => !group.dormant);
+  const liveCount = (category?: InboxTab) => live.filter((group) => !category || category === "all" || group.category === category).length;
+  const shown = tab === "all" ? needs : needs.filter((need) => needCategory(need) === tab);
 
   if (projectsQ.isError) {
     return <ProductPage title="Inbox" eyebrow={projectId}><ProductUnavailable>Project registration could not be read.</ProductUnavailable></ProductPage>;
@@ -163,7 +169,7 @@ export function ProjectToday() {
       intro={
         !view
           ? "Reading the project…"
-          : `${plural(needs.length, "item")} waiting on you · ${inFlight.length} in flight · ${landed.length} landed today.`
+          : `${plural(view.needsYouLive ?? live.length, "item")} waiting on you · ${inFlight.length} in flight · ${landed.length} landed today.`
       }
       actions={
         <Link
@@ -185,11 +191,38 @@ export function ProjectToday() {
         <ProductLoading rows={3} />
       ) : (
         <>
-          <NeedsYouList projectId={projectId} needs={needs} limit={25} title="Waiting on you" />
-          <InFlightList projectId={projectId} tasks={inFlight} activeHours={view.activeHours} limit={5} />
-          <LandedList projectId={projectId} rows={landed} limit={5} />
+          <UrlTabs<InboxTab>
+            label="Inbox"
+            current={tab}
+            tabs={[
+              { key: "action", label: "Your action", count: liveCount("action") },
+              { key: "review", label: "Review", count: liveCount("review") },
+              { key: "escalation", label: "Escalations", count: liveCount("escalation") },
+              { key: "all", label: "All", count: liveCount() },
+            ]}
+          />
+          <div role="tabpanel" data-inbox-tab={tab}>
+            <NeedsYouList needs={shown} title={INBOX_TITLE[tab]} dormantDays={view.dormantDays} empty={INBOX_EMPTY[tab]} />
+          </div>
         </>
       )}
+      <TaskSlideOver context={nowTaskContext(view)} />
     </ProductPage>
   );
 }
+
+type InboxTab = "action" | "review" | "escalation" | "all";
+
+const INBOX_TITLE: Record<InboxTab, string> = {
+  action: "Your action",
+  review: "Waiting for your review",
+  escalation: "Escalations",
+  all: "Waiting on you",
+};
+
+const INBOX_EMPTY: Record<InboxTab, string> = {
+  action: "No gate, question or failed run is waiting on you.",
+  review: "Nothing is waiting for your review.",
+  escalation: "No open escalation.",
+  all: "Nothing is waiting on you.",
+};

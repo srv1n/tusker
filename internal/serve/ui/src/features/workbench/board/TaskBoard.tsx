@@ -41,6 +41,7 @@ function TaskCard({ task, tagsByTaskId, tagsVisible, onSelectTask }: {
     <button
       type="button"
       aria-label={`Open task ${task.id}: ${task.title}`}
+      data-task-row={task.id}
       onClick={() => onSelectTask(task.id)}
       className="group w-full rounded-lg border border-line bg-raised px-3 py-2.5 text-left shadow-2xs transition hover:border-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
     >
@@ -117,6 +118,7 @@ export function TaskBoard({
               <li key={task.id}>
                 <button
                   type="button"
+                  data-task-row={task.id}
                   onClick={() => onSelectTask(task.id)}
                   className="grid h-11 w-full grid-cols-[6.5rem_minmax(0,1fr)_auto] items-center gap-3 px-3 text-left hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40"
                 >

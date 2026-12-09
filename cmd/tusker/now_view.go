@@ -125,7 +125,9 @@ type nowView struct {
 	InFlight    []nowTask   `json:"inFlight"`
 	Landed      []nowLanded `json:"landed"`
 	NeedsYou    []nowNeed   `json:"needsYou"`
-	ActiveHours int         `json:"activeHours"`
+	// NeedsYouLive counts live needs, one per task and category: the badge.
+	NeedsYouLive int `json:"needsYouLive"`
+	ActiveHours  int `json:"activeHours"`
 }
 
 type nowInput struct {
@@ -632,6 +634,7 @@ func buildNowView(in nowInput, project string) nowView {
 	byID := nowClassify(in, ev)
 	view := nowView{Project: project, At: in.Now.UTC().Format(time.RFC3339), Units: []nowUnit{}, Inactive: []nowUnit{}, Dormant: []nowUnit{}, DormantDays: in.lifecycle().DormantDays,
 		InFlight: []nowTask{}, Landed: []nowLanded{}, NeedsYou: buildNowNeeds(in), ActiveHours: int(in.lifecycle().activeWindow() / time.Hour)}
+	view.NeedsYouLive = nowNeedsLiveCount(view.NeedsYou)
 	for _, row := range byID {
 		if row.Dormant {
 			view.DormantTasks++
@@ -868,7 +871,7 @@ func renderNowTextMode(view nowView, now time.Time, all, dormant bool) string {
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "Now · %s · %d in flight · %d landed today · %d need you · %d active units, %d inactive\n",
-		view.Project, len(view.InFlight), len(view.Landed), len(view.NeedsYou), len(view.Units), len(view.Inactive))
+		view.Project, len(view.InFlight), len(view.Landed), view.NeedsYouLive, len(view.Units), len(view.Inactive))
 	const maxCards = 12
 	shown := view.Units
 	if !all && len(shown) > maxCards {
@@ -908,15 +911,27 @@ func renderNowTextMode(view nowView, now time.Time, all, dormant bool) string {
 	if hidden := len(view.Units) - len(shown); hidden > 0 {
 		fmt.Fprintf(&b, "(+%d more active; --all)\n", hidden)
 	}
-	if len(view.NeedsYou) > 0 {
+	var live []nowNeed
+	dormantNeeds := 0
+	for _, need := range view.NeedsYou {
+		if need.Dormant && !all {
+			dormantNeeds++
+			continue
+		}
+		live = append(live, need)
+	}
+	if len(live) > 0 || dormantNeeds > 0 {
 		const maxNeeds = 6
-		fmt.Fprintf(&b, "Needs you (%d):\n", len(view.NeedsYou))
-		for i, need := range view.NeedsYou {
+		fmt.Fprintf(&b, "Needs you (%d):\n", view.NeedsYouLive)
+		for i, need := range live {
 			if i == maxNeeds && !all {
-				fmt.Fprintf(&b, "  +%d more (tusker now --all)\n", len(view.NeedsYou)-maxNeeds)
+				fmt.Fprintf(&b, "  +%d more (tusker now --all)\n", len(live)-maxNeeds)
 				break
 			}
 			fmt.Fprintf(&b, "  %-10s %-11s %s\n", need.Kind, firstNonEmpty(need.TaskID, need.GateID), nowShort(need.Need, 96))
+		}
+		if dormantNeeds > 0 {
+			fmt.Fprintf(&b, "  %d dormant (reviews and escalations untouched %d+ days); --all lists them\n", dormantNeeds, view.DormantDays)
 		}
 	}
 	if all {

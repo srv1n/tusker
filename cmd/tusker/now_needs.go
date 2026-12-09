@@ -4,12 +4,17 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"time"
 )
 
 // "Needs you": everything waiting on a person, each with one plain line
 // saying what to do. It is the Inbox (human gates, agent questions,
 // permission requests, rework ping-pong and failed runs, from serveNeeds)
-// plus tasks in review and open escalations.
+// plus tasks in review and open escalations. A review untouched for
+// lifecycle.dormant_days, and an open (unacknowledged) escalation not seen for
+// that long, are dormant: listed, never dismissed, but kept out of counts and
+// behind the "N dormant" link. Counts are per task and category: three gates
+// on one task are one item.
 
 type nowNeed struct {
 	ID     string `json:"id"`
@@ -20,6 +25,29 @@ type nowNeed struct {
 	GateID string `json:"gateId,omitempty"`
 	Need   string `json:"need"` // what the person has to do, in plain words
 	Since  string `json:"since,omitempty"`
+	// Category groups kinds for the Inbox tabs: action (gate, question,
+	// permission, rework, failed), review, escalation.
+	Category string `json:"category"`
+	Dormant  bool   `json:"dormant,omitempty"`
+}
+
+func nowNeedCategory(kind string) string {
+	switch kind {
+	case "review", "escalation":
+		return kind
+	}
+	return "action"
+}
+
+// nowNeedsLiveCount counts live items, one per task and category.
+func nowNeedsLiveCount(needs []nowNeed) int {
+	seen := map[string]bool{}
+	for _, need := range needs {
+		if !need.Dormant {
+			seen[need.Category+"|"+firstNonEmpty(strings.ToUpper(need.TaskID), need.ID)] = true
+		}
+	}
+	return len(seen)
 }
 
 func nowNeedString(item serveNeedItem, key string) string {
@@ -136,6 +164,8 @@ func nowEscalationOpen(note Note) bool {
 // buildNowNeeds lists everything waiting on a person: the Inbox items first
 // (they block work), then reviews, then escalations (most severe first).
 func buildNowNeeds(in nowInput) []nowNeed {
+	dormantAfter := in.lifecycle().dormantAfter()
+	old := func(t time.Time, ok bool) bool { return ok && in.Now.Sub(t) >= dormantAfter }
 	closed := map[string]bool{}
 	epicOf := map[string]string{}
 	for _, task := range in.Tasks {
@@ -175,7 +205,9 @@ func buildNowNeeds(in nowInput) []nowNeed {
 		if listed["rework:"+strings.ToUpper(stringField(task.Data, "id"))] {
 			continue
 		}
-		reviews = append(reviews, nowReviewNeed(task))
+		need := nowReviewNeed(task)
+		need.Dormant = old(taskLastTouched(task.Data))
+		reviews = append(reviews, need)
 	}
 	sort.SliceStable(reviews, func(i, j int) bool { return reviews[i].Since > reviews[j].Since })
 	out = append(out, reviews...)
@@ -193,9 +225,12 @@ func buildNowNeeds(in nowInput) []nowNeed {
 		return stringField(escalations[i].Data, "id") < stringField(escalations[j].Data, "id")
 	})
 	for _, note := range escalations {
-		out = append(out, nowEscalationNeed(note))
+		need := nowEscalationNeed(note)
+		need.Dormant = old(nowParseTime(firstNonEmpty(stringField(note.Data, "last_seen_at"), stringField(note.Data, "created_at"))))
+		out = append(out, need)
 	}
 	for i := range out {
+		out[i].Category = nowNeedCategory(out[i].Kind)
 		if out[i].Epic == "" && out[i].TaskID != "" {
 			out[i].Epic = epicOf[strings.ToUpper(out[i].TaskID)]
 		}
@@ -205,8 +240,9 @@ func buildNowNeeds(in nowInput) []nowNeed {
 
 // snapshotNeedsYou is the "needs you" list of a cached snapshot, for counts
 // (the sidebar's Inbox badge) that must agree with the Inbox itself.
-func snapshotNeedsYou(snap serveSnapshot) []nowNeed {
-	return buildNowNeeds(nowInput{Tasks: snap.tasks, Gates: snap.gates, ServeNeeds: append([]serveNeedItem{}, snap.needs...), Escalations: snap.escalations})
+func snapshotNeedsYou(snap serveSnapshot, now time.Time) []nowNeed {
+	return buildNowNeeds(nowInput{Now: now, Tasks: snap.tasks, Gates: snap.gates, ServeNeeds: append([]serveNeedItem{}, snap.needs...), Escalations: snap.escalations,
+		Lifecycle: loadLifecycleConfig(snap.project.VaultRoot)})
 }
 
 func firstString(values []string) string {

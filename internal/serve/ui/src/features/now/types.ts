@@ -94,6 +94,10 @@ export interface NowNeed {
   gateId?: string;
   need: string;
   since?: string;
+  /** Inbox tab: action (gate, question, permission, rework, failed), review, escalation. */
+  category?: "action" | "review" | "escalation";
+  /** A review or escalation untouched for the dormant window: listed, not counted. */
+  dormant?: boolean;
 }
 
 export interface NowUnitDetail extends NowUnit {
@@ -113,6 +117,8 @@ export interface NowView {
   inFlight?: NowTask[];
   landed?: NowLanded[];
   needsYou?: NowNeed[];
+  /** Live needs, one per task and category: the sidebar badge. */
+  needsYouLive?: number;
   /** The in-flight window in hours (lifecycle.active_hours). */
   activeHours?: number;
 }

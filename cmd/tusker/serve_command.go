@@ -1287,7 +1287,7 @@ func (s *serveServer) cachedNeedsCount(projectID string) (int, bool) {
 			continue
 		}
 		if projectID == entry.project.ProjectID || projectID == entry.snapshot.projectID {
-			return len(snapshotNeedsYou(entry.snapshot)), true
+			return nowNeedsLiveCount(snapshotNeedsYou(entry.snapshot, s.now())), true
 		}
 	}
 	return 0, false

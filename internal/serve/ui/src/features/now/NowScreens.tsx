@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Link, useNavigate, useParams } from "@tanstack/react-router";
+import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { ArrowLeft, ChevronDown, ChevronRight, Circle, CircleCheck, CirclePlay, Eye, Lock } from "lucide-react";
 import { useNow, useNowUnit } from "@/lib/queries";
 import { relativeTime } from "@/lib/time";
@@ -8,7 +8,8 @@ import { ArchivedSection, FoldToggle, ParkedReason } from "@/components/ui/lifec
 import { ProductEmpty, ProductLoading, ProductUnavailable } from "@/features/product/shared";
 import { Shell, WorkTitle } from "@/features/workbench/integration/WorkExperience";
 import { GRAPH_MAX_OPEN, NODE_H, NODE_W, graphReadable, isOpen, layoutGraph, shortIds } from "./nowGraph";
-import { InFlightList, LandedList, NeedsYouList, SectionHeading, evidenceText } from "./NowSections";
+import { TASK_ROW_CLASS, TaskSlideOver, useTaskRow } from "@/features/workbench/inspector/taskPanel";
+import { InFlightList, LandedList, NeedsYouList, SectionHeading, TaskIdText, UrlTabs, evidenceText, groupNeeds, nowTaskContext } from "./NowSections";
 import type { NowNeeds, NowState, NowTask, NowUnit, NowUnitDetail } from "./types";
 
 /** Re-render on a timer so "since 12m" keeps counting between data refreshes. */
@@ -117,13 +118,14 @@ function ProgressBar({ unit }: { unit: NowUnit }) {
 }
 
 function RunningLine({ projectId, unit }: { projectId: string; unit: NowUnit }) {
+  const row = useTaskRow();
   if (unit.runningTasks.length > 0) {
     return (
       <div className="space-y-1">
         {unit.runningTasks.map((task) => (
-          <div key={task.id} data-now-running={task.id} className="flex min-w-0 items-baseline gap-2 rounded-md border border-info/40 bg-info-soft px-2.5 py-1.5 text-[12.5px]">
+          <div key={task.id} data-now-running={task.id} {...row(task.id)} className={cn("flex min-w-0 items-baseline gap-2 rounded-md border border-info/40 bg-info-soft px-2.5 py-1.5 text-[12.5px]", TASK_ROW_CLASS)}>
             <CirclePlay size={13} className="relative top-[2px] flex-none text-info" aria-hidden="true" />
-            <TaskLink projectId={projectId} id={task.id} />
+            <TaskIdText id={task.id} />
             <span className="min-w-0 flex-1 truncate text-ink" title={task.title}>{task.title}</span>
             <span className="flex-none whitespace-nowrap text-[11.5px] text-muted" title={task.since}>
               {evidenceText(task)}
@@ -293,52 +295,74 @@ function DormantList({ projectId, units, days, tasks }: { projectId: string; uni
  * Work › Now, the default Work view: what is in flight (with the evidence that
  * says so), what needs you, what landed today, then the active epics and waves.
  */
+type NowTab = "inflight" | "needs" | "landed" | "units";
+
 export function Now() {
   const { projectId } = useParams({ strict: false }) as { projectId: string };
+  const search = useSearch({ strict: false }) as { tab?: NowTab };
+  const tab: NowTab = search.tab ?? "inflight";
   const nowQ = useNow(projectId);
   useTick();
   const view = nowQ.data;
   const inFlight = view?.inFlight ?? [];
   const needs = view?.needsYou ?? [];
   const landed = view?.landed ?? [];
+  const liveNeeds = view?.needsYouLive ?? groupNeeds(needs).filter((group) => !group.dormant).length;
   return (
     <Shell
       left={<WorkTitle projectId={projectId} current="now" />}
       right={view ? (
         <p data-now-summary className="truncate text-[12.5px] text-muted">
-          {inFlight.length} in flight · {landed.length} landed today · {needs.length} need you
+          {inFlight.length} in flight · {landed.length} landed today · {liveNeeds} need you
         </p>
       ) : undefined}
     >
       <div className="tk-scroll min-h-0 flex-1 overflow-y-auto bg-surface">
-        <div className="mx-auto w-full max-w-[1280px] px-5 pb-16 pt-5 sm:px-8">
+        <div className="mx-auto w-full max-w-[1280px] px-5 pb-16 pt-3 sm:px-8">
           {nowQ.isError ? (
             <ProductUnavailable>The Now view could not be read. Nothing here is guessed from partial data.</ProductUnavailable>
           ) : !view ? (
             <ProductLoading rows={3} />
           ) : (
             <>
-              <InFlightList projectId={projectId} tasks={inFlight} activeHours={view.activeHours} limit={12} />
-              <NeedsYouList projectId={projectId} needs={needs} limit={6} />
-              <LandedList projectId={projectId} rows={landed} limit={8} />
-              <section aria-label="Epics and waves" className="mb-2">
-                <SectionHeading title="Epics and waves" count={view.units.length} detail="with work in flight, landed today, or ready and recently touched" />
-                {view.units.length === 0 ? (
-                  <ProductEmpty title="No epic or wave is moving" detail="No epic or wave has work in flight, ready with recent activity, or landed in the last day." />
-                ) : (
-                  <div className="grid gap-3 xl:grid-cols-2">
-                    {view.units.map((unit) => (
-                      <UnitCard key={`${unit.kind}-${unit.id}`} projectId={projectId} unit={unit} />
-                    ))}
-                  </div>
+              <UrlTabs<NowTab>
+                label="Now"
+                current={tab}
+                tabs={[
+                  { key: "inflight", label: "In flight", count: inFlight.length },
+                  { key: "needs", label: "Needs you", count: liveNeeds },
+                  { key: "landed", label: "Landed today", count: landed.length },
+                  { key: "units", label: "Epics & waves" },
+                ]}
+              />
+              <div role="tabpanel" data-now-tab={tab}>
+                {tab === "inflight" && <InFlightList projectId={projectId} tasks={inFlight} activeHours={view.activeHours} />}
+                {tab === "needs" && <NeedsYouList needs={needs} dormantDays={view.dormantDays} />}
+                {tab === "landed" && <LandedList projectId={projectId} rows={landed} empty="Nothing closed or merged to the default branch in the last 24 hours." />}
+                {tab === "units" && (
+                  <>
+                    <section aria-label="Epics and waves" className="mb-2">
+                      <SectionHeading title="Epics and waves" count={view.units.length} detail="with work in flight, landed today, or ready and recently touched" />
+                      {view.units.length === 0 ? (
+                        <ProductEmpty title="No epic or wave is moving" detail="No epic or wave has work in flight, ready with recent activity, or landed in the last day." />
+                      ) : (
+                        <div className="grid gap-3 xl:grid-cols-2">
+                          {view.units.map((unit) => (
+                            <UnitCard key={`${unit.kind}-${unit.id}`} projectId={projectId} unit={unit} />
+                          ))}
+                        </div>
+                      )}
+                    </section>
+                    <InactiveList projectId={projectId} units={view.inactive} />
+                    <DormantList projectId={projectId} units={view.dormant ?? []} days={view.dormantDays} tasks={view.dormantTasks} />
+                  </>
                 )}
-              </section>
-              <InactiveList projectId={projectId} units={view.inactive} />
-              <DormantList projectId={projectId} units={view.dormant ?? []} days={view.dormantDays} tasks={view.dormantTasks} />
+              </div>
             </>
           )}
         </div>
       </div>
+      <TaskSlideOver context={nowTaskContext(view)} />
     </Shell>
   );
 }
@@ -361,17 +385,20 @@ function WaitsOn({ projectId, ids }: { projectId: string; ids: string[] }) {
 
 function TaskRow({ projectId, task }: { projectId: string; task: NowTask }) {
   const running = task.state === "running";
+  const row = useTaskRow();
   return (
     <li
       data-now-row={task.id}
       data-now-row-state={task.state}
+      {...row(task.id)}
       className={cn(
         "grid grid-cols-[84px_92px_minmax(0,1fr)_auto] items-baseline gap-x-3 border-b border-line-soft px-3 py-1.5 text-[12.5px]",
+        TASK_ROW_CLASS,
         running && "border-l-2 border-l-info bg-info-soft",
       )}
     >
       <StatePill state={task.state} />
-      <TaskLink projectId={projectId} id={task.id} />
+      <TaskIdText id={task.id} />
       <span className={cn("min-w-0 truncate", task.state === "cancelled" ? "text-faint line-through" : "text-ink")} title={task.title}>{task.title}</span>
       <span className="min-w-0 max-w-[420px] truncate text-right">
         {running ? (
@@ -537,6 +564,10 @@ export function NowUnitPage() {
           </>
         )}
       </div>
+      <TaskSlideOver context={(id) => {
+        const task = unit?.tasks.find((item) => item.id === id && item.state === "running");
+        return task ? <div data-context="in-flight"><span className="font-medium text-ink">In flight:</span> {evidenceText(task)}</div> : null;
+      }} />
     </div>
   );
 }

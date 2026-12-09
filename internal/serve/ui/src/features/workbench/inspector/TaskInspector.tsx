@@ -45,6 +45,8 @@ export interface TaskInspectorProps {
   executionIdentity?: InspectorExecutionIdentity;
   /** Authoritative wave state when the drawer is opened from a wave. */
   reviewMember?: WaveReviewMember;
+  /** Why the opening screen lists this task: in-flight evidence, landing, needs. */
+  context?: ReactNode;
   onClose: () => void;
   onOpenTask: (id: string) => void;
 }
@@ -71,6 +73,7 @@ export function TaskInspector({
   error,
   executionIdentity,
   reviewMember,
+  context,
   onClose,
   onOpenTask,
 }: TaskInspectorProps) {
@@ -125,7 +128,7 @@ export function TaskInspector({
     );
   }
 
-  return <ReadyInspector task={visible} run={visibleRun} executionIdentity={executionIdentity} reviewMember={reviewMember} panelRef={panelRef} onClose={onClose} onOpenTask={onOpenTask} />;
+  return <ReadyInspector task={visible} run={visibleRun} executionIdentity={executionIdentity} reviewMember={reviewMember} context={context} panelRef={panelRef} onClose={onClose} onOpenTask={onOpenTask} />;
 }
 
 function InspectorHeader({
@@ -145,7 +148,7 @@ function InspectorHeader({
         <div data-testid="inspector-header-id" className="min-w-0 flex-1 break-words font-mono text-[11px] text-faint">
           {eyebrow}
         </div>
-        {onOpen ? <button type="button" data-testid="inspector-open-task" onClick={onOpen} className="rounded-md px-2 py-1 text-[12px] text-muted hover:bg-hover hover:text-ink">Open page</button> : null}
+        {onOpen ? <button type="button" data-testid="inspector-open-task" onClick={onOpen} className="rounded-md px-2 py-1 text-[12px] text-muted hover:bg-hover hover:text-ink">Open full page</button> : null}
         <button
           type="button"
           onClick={onClose}
@@ -163,9 +166,9 @@ function InspectorHeader({
   );
 }
 
-function Section({ title, summary, testId, children }: { title: string; summary?: string; testId?: string; children: ReactNode }) {
+function Section({ title, summary, testId, open, children }: { title: string; summary?: string; testId?: string; open?: boolean; children: ReactNode }) {
   return (
-    <details data-testid={testId}>
+    <details data-testid={testId} open={open}>
       <summary><span>{title}</span>{summary ? <span className="ml-2 font-normal text-muted">{summary}</span> : null}</summary>
       <div className="mt-3 space-y-3">{children}</div>
     </details>
@@ -177,6 +180,7 @@ function ReadyInspector({
   run,
   executionIdentity,
   reviewMember,
+  context,
   panelRef,
   onClose,
   onOpenTask,
@@ -185,6 +189,7 @@ function ReadyInspector({
   run: RunDetail | null;
   executionIdentity?: InspectorExecutionIdentity;
   reviewMember?: WaveReviewMember;
+  context?: ReactNode;
   panelRef: Ref<HTMLElement>;
   onClose: () => void;
   onOpenTask: (id: string) => void;
@@ -202,6 +207,7 @@ function ReadyInspector({
   const runnable = !runBlocker;
   const directiveQueued = task.runDirective?.state === "queued";
   const lastEvent = latestRunEvent(run);
+  const recentEvents = [...(run?.events ?? [])].sort((a, b) => (Date.parse(b.ts) || 0) - (Date.parse(a.ts) || 0)).slice(0, 6);
   const currentAttempt = currentAttemptRecord(run);
   const staleProofCount = task.verification.filter((row) => proofStatusForCurrentAttempt(row.result, run) === "not-current").length + task.acceptance.filter((row) => proofStatusForCurrentAttempt(row.proof, run) === "not-current").length;
   const previousAttempts = historicalAttemptRecords(run);
@@ -272,6 +278,7 @@ function ReadyInspector({
           </div>
           <ParkedReason reason={parkReasonOf(task)} className="mt-1 block" />
           {state.next_action ? <p data-testid="inspector-state-next" className="mt-1 text-[12px] leading-5 text-ink-soft">Next: {state.next_action}</p> : null}
+          {context ? <div data-testid="inspector-context" className="mt-3 rounded-lg border border-line-soft bg-panel px-3 py-2 text-[12px] leading-5 text-ink-soft">{context}</div> : null}
 
           <div className="mt-3 flex flex-wrap gap-2 empty:hidden">
             {reviewMember?.phase === "failed" && reviewMember.lane === "review" ? <button type="button" className="wux-inspector-action wux-inspector-action-primary" disabled={recovery.isPending} aria-busy={recovery.isPending} onClick={() => recovery.mutate("retry_review")}>{recovery.isPending ? "Queuing review…" : "Retry review"}</button> : null}
@@ -292,6 +299,11 @@ function ReadyInspector({
             <div className="mt-3" data-testid="inspector-decision">
               <AgentAccessApprovalList projectId={task.projectId} taskId={task.id} approvals={task.agentAccessApprovals} compact />
             </div>
+          ) : null}
+          {humanActions.length === 0 && task.gates.length > 0 ? (
+            <ul data-testid="inspector-gates" className="mt-3 space-y-1 text-[12px] leading-5 text-ink-soft">
+              {task.gates.map((gate) => <li key={gate.id}><span className="font-mono text-[11px] text-faint">{gate.id}</span> · {gate.kind.replaceAll("_", " ")} · {gate.owner || "human owner"}</li>)}
+            </ul>
           ) : null}
 
           <div data-testid="inspector-intent" className="wux-inspector-intent mt-4" aria-label="What this task achieves">
@@ -340,7 +352,7 @@ function ReadyInspector({
 
             {task.projectId ? <Section title="Routing" summary={routingSummary}><TaskRouting detail={task} run={run} projectId={task.projectId} /></Section> : null}
 
-            <Section title="Proof" summary={[accepted ? "Accepted" : proofRows.length ? `${proofRows.filter((value) => value === "pass").length} of ${proofRows.length} pass` : "No checks", proofInvalidationSummary(reviewMember?.proofInvalidation), staleProofCount > 0 && `${staleProofCount} not current`].filter(Boolean).join(" · ")}>
+            <Section title="Proof" open summary={[accepted ? "Accepted" : proofRows.length ? `${proofRows.filter((value) => value === "pass").length} of ${proofRows.length} pass` : "No checks", proofInvalidationSummary(reviewMember?.proofInvalidation), staleProofCount > 0 && `${staleProofCount} not current`].filter(Boolean).join(" · ")}>
               {reviewMember?.proofInvalidation ? <div data-testid="inspector-proof-invalidation" className="rounded-lg border border-line-soft bg-panel px-3 py-2 text-[11.5px] leading-5 text-muted"><strong className="text-ink-soft">Why current proof is invalid:</strong> {reviewMember.proofInvalidation.explanation}{reviewMember.proofInvalidation.previous ? <div><span className="font-medium text-ink-soft">Previous verified material:</span> <code className="break-all">{reviewMember.proofInvalidation.previous}</code></div> : null}{reviewMember.proofInvalidation.current ? <div><span className="font-medium text-ink-soft">Latest attempted material:</span> <code className="break-all">{reviewMember.proofInvalidation.current}</code></div> : null}<div>The complete receipt history remains under Exact verification below.</div></div> : null}
               {(failures.acceptance.length > 0 || failures.verification.length > 0) && (
                 <p data-testid="inspector-failure" className="rounded-lg border border-fail/30 bg-fail-soft px-3 py-2 text-[12.5px] leading-relaxed text-fail">
@@ -405,7 +417,7 @@ function ReadyInspector({
             </Section>
 
             {task.projectId && run ? <Link data-testid="inspector-open-run" to="/p/$projectId/runs/$taskId" params={{ projectId: task.projectId, taskId: task.id }} className="block text-[12.5px] text-info underline">Open run logs and details <span aria-hidden="true">→</span></Link> : null}
-            <Section title="Activity" summary={attemptDescription}>
+            <Section title="Activity" open summary={attemptDescription}>
               <h3 className="wux-inspector-h">{working ? "Current attempt" : "Latest attempt"}</h3>
               <dl className="space-y-2 text-[12.5px] leading-5">
                 <div className="flex gap-2">
@@ -430,6 +442,7 @@ function ReadyInspector({
                   </dd>
                 </div>
               </dl>
+              {recentEvents.length > 1 ? <div data-testid="inspector-recent-events"><h3 className="wux-inspector-h mt-3">Recent events</h3><ol className="space-y-1.5 text-[11.5px] leading-5">{recentEvents.map((event, index) => <li key={`${event.ts}:${index}`} className="break-words"><time dateTime={event.ts} className="mr-2 font-mono text-[10.5px] text-faint">{event.ts}</time><span className="text-ink-soft">{event.text}</span></li>)}</ol></div> : null}
               {previousAttempts.length > 0 ? <details data-testid="inspector-history"><summary>Previous attempts ({previousAttempts.length})</summary><ul className="mt-2 space-y-1.5 text-[11.5px] text-muted">{previousAttempts.map((history) => <li key={history.id ?? `${history.lane ?? "execute"}:${history.n}:${history.startedAt}`} className="break-words"><span data-testid="inspector-historical-attempt">{laneLabel(history.lane)} · attempt {history.n} · {history.outcome.replaceAll("-", " ")}{history.id ? ` · ${history.id}` : ""}</span>{history.runner ? ` · ${history.runner}` : ""}</li>)}</ul></details> : null}
               <details data-testid="agent-coordination">
                 <summary>Agent coordination</summary>

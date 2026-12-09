@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Pause, Play, RotateCcw } from "lucide-react";
 import { ActionResultLine } from "@/components/ui/action-feedback";
 import { useRecovery, useWave, useWaveControl, useWaveReview } from "@/lib/queries";
@@ -6,6 +7,7 @@ import { cn } from "@/lib/cn";
 import { RECOVERY_ACTION_LABEL, RECOVERY_EXPLANATION, RECOVERY_STATE_LABEL } from "@/lib/recovery";
 import { ProductLoading, ProductSection, ProductUnavailable } from "@/features/product/shared";
 import { HumanActionCard } from "@/features/human-action/HumanActionCard";
+import { TASK_ROW_CLASS, useTaskRow } from "@/features/workbench/inspector/taskPanel";
 import { usableWaveReview, waveReviewStage } from "./integrationModel";
 import type { DirectStartBlocker, WaveReview, WaveReviewMember, WaveTaskSummary } from "@/types/domain";
 
@@ -229,8 +231,15 @@ export function WaveMemberList({ review, projectId, members = [] }: { review: Wa
   const summaries = new Map(members.map((member) => [member.id, member.state]));
   return <div className="divide-y divide-line" data-wave-members>{review.members.map((member) => {
     const state = summaries.get(member.taskId) ?? member.state;
-    return <article key={member.taskId} className="py-3 first:pt-0 last:pb-0" data-wave-member={member.taskId}><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-[12.5px] font-semibold text-ink">{projectId ? <a href={`/p/${projectId}/tasks/${member.taskId}`} className="hover:underline">{member.title}</a> : member.title}</p>{state ? <TaskStateBadge state={state} withReason /> : null}</div><WaveInstructions member={member} /></article>;
+    const body = <><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-[12.5px] font-semibold text-ink">{member.title}</p>{state ? <TaskStateBadge state={state} withReason /> : null}</div><WaveInstructions member={member} /></>;
+    // With a project, the whole row opens its ticket in the slide-over.
+    return projectId ? <OpenableMember key={member.taskId} taskId={member.taskId}>{body}</OpenableMember> : <article key={member.taskId} className="py-3 first:pt-0 last:pb-0" data-wave-member={member.taskId}>{body}</article>;
   })}</div>;
+}
+
+function OpenableMember({ taskId, children }: { taskId: string; children: ReactNode }) {
+  const row = useTaskRow();
+  return <article {...row(taskId)} className={cn("-mx-2 rounded-md px-2 py-3", TASK_ROW_CLASS)} data-wave-member={taskId}>{children}</article>;
 }
 
 export function WaveReviewDetail({ projectId, waveId, showControls = true, showDependencies = true }: { projectId: string; waveId: string; showControls?: boolean; showDependencies?: boolean }) {

@@ -1,1 +1,0 @@
-import{Gt as e}from"./queries-CyQT0r2B.js";var t=e(`chevron-right`,[[`path`,{d:`m9 18 6-6-6-6`,key:`mthhwq`}]]);export{t};

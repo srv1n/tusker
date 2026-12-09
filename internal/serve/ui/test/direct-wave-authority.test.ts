@@ -12,6 +12,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { qk } from "../src/lib/queries";
 import { WaveAuthorityControls, WaveMemberList, WaveReviewDetail, canRetryWave, summarizeIssues } from "../src/features/workbench/integration/WaveAuthority";
@@ -228,11 +229,19 @@ describe("wave authority controls", () => {
   });
 });
 
+// Member rows open the ticket slide-over through the router's ?task= search.
+async function inRouter(node: ReturnType<typeof createElement>): Promise<string> {
+  const root = createRootRoute({ component: () => node });
+  const router = createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: ["/"] }) });
+  await router.load();
+  return renderToStaticMarkup(createElement(RouterProvider, { router }));
+}
+
 describe("wave review detail", () => {
-  test("members render state, routes, instructions and task links", () => {
+  test("members render state, routes, instructions and open their ticket", async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     client.setQueryData(qk.waveReview(PROJECT, WAVE), reviewFixture({ controls: [{ action: "wave start", enabled: true, scope: WAVE }] }));
-    const html = renderToStaticMarkup(
+    const html = await inRouter(
       createElement(QueryClientProvider, { client }, createElement(WaveReviewDetail, { projectId: PROJECT, waveId: WAVE })),
     );
     expect(html).toContain(">Tasks</h2>");
@@ -240,21 +249,21 @@ describe("wave review detail", () => {
     expect(html).toContain("APP-T-0001");
     expect(html).toContain("Implement the first task contract exactly.");
     expect(html).toContain("go test ./x");
-    expect(html).toContain(`/p/${PROJECT}/tasks/APP-T-0001`);
+    expect(html).toContain(`data-task-row="APP-T-0001"`);
     expect(html).toContain("worker");
     expect(html).toContain("reviewer");
   });
 
-  test("showControls=false renders review content without authority buttons", () => {
+  test("showControls=false renders review content without authority buttons", async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     client.setQueryData(qk.waveReview(PROJECT, WAVE), reviewFixture({ controls: [{ action: "wave start", enabled: true, scope: WAVE }] }));
-    const html = renderToStaticMarkup(
+    const html = await inRouter(
       createElement(QueryClientProvider, { client }, createElement(WaveReviewDetail, { projectId: PROJECT, waveId: WAVE, showControls: false })),
     );
     expect(html).toContain(`data-wave-review="${WAVE}"`);
     expect(html).toContain(`data-wave-instructions="APP-T-0001"`);
     expect(html).toContain("Implement the first task contract exactly.");
-    expect(html).toContain(`/p/${PROJECT}/tasks/APP-T-0001`);
+    expect(html).toContain(`data-task-row="APP-T-0001"`);
     expect(html).not.toContain("data-wave-control=");
     expect(html).not.toContain("data-wave-authority");
   });

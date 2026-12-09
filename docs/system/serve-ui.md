@@ -75,6 +75,26 @@ repository is read with at most five read-only git calls (`--no-optional-locks`,
 no call per task), cached ten seconds per repo. Source: `cmd/tusker/inflight.go`,
 `cmd/tusker/now_needs.go`.
 
+Work › Now is tabs, not one long page: In flight | Needs you | Landed today |
+Epics & waves, each with its count, default In flight, the choice in `?tab=`.
+The Inbox tabs needs by kind: Your action (gates, questions, permissions,
+rework, failed runs) | Review | Escalations | All, default Your action. Needs
+group one row per task and kind, with each gate as a nested line. A review
+untouched for `lifecycle.dormant_days` (default 14), and an open escalation not
+seen for that long, is dormant: listed only behind the "N dormant" link, never
+dismissed, and left out of the badge, which counts live rows (`needsYouLive`).
+
+### Ticket slide-over
+
+Every task row (Inbox, In flight, Landed today, Needs you, epic pages, board,
+wave members and graph nodes) opens the ticket on click anywhere on the row or
+Enter, in the one `TaskInspector` sliding in from the right, with the screen's
+reason on top (in-flight evidence, landing, what each gate needs) and "Open
+full page". The open ticket is `?task=ID` on the project route, so back,
+forward and reload keep it. Up/Down or j/k move to the next row on screen while
+it is open; Esc or a click outside closes it. Source:
+`internal/serve/ui/src/features/workbench/inspector/taskPanel.tsx`.
+
 The Work surface uses live project, wave, task and run reads. Start readiness,
 durable tags and stage-specific transport identity remain unavailable until the
 Serve API exposes authoritative contracts; the UI does not infer or persist them.
