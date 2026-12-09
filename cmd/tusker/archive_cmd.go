@@ -512,6 +512,39 @@ func commitExplicitPaths(repo string, paths []string, message string) (string, e
 			return "", err
 		}
 	}
+	// A gitignored path that git does not track (a repo that ignores .tusker/)
+	// is not ours to force in: leave it out rather than fail the add.
+	ignored := map[string]bool{}
+	for _, chunk := range chunkStrings(present, 200) {
+		out, _ := git(append([]string{"check-ignore", "--no-index", "--"}, chunk...)...)
+		for _, line := range strings.Split(out, "\n") {
+			if line = strings.TrimSpace(line); line != "" {
+				ignored[line] = true
+			}
+		}
+	}
+	if len(ignored) > 0 {
+		tracked := map[string]bool{}
+		var candidates []string
+		for path := range ignored {
+			candidates = append(candidates, path)
+		}
+		for _, chunk := range chunkStrings(candidates, 200) {
+			out, _ := git(append([]string{"ls-files", "--"}, chunk...)...)
+			for _, line := range strings.Split(out, "\n") {
+				if line = strings.TrimSpace(line); line != "" {
+					tracked[line] = true
+				}
+			}
+		}
+		kept := present[:0]
+		for _, path := range present {
+			if !ignored[path] || tracked[path] {
+				kept = append(kept, path)
+			}
+		}
+		present = kept
+	}
 	for _, chunk := range chunkStrings(present, 200) {
 		if _, err := git(append([]string{"add", "--"}, chunk...)...); err != nil {
 			return "", err

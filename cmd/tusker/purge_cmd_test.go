@@ -369,3 +369,34 @@ func TestPurgeForceSkipsValidationButStillCascades(t *testing.T) {
 		t.Errorf("report lacks the task count:\n%s", out)
 	}
 }
+
+func TestPurgeCommitSkipsAnIgnoredVault(t *testing.T) {
+	slowTest(t)
+	vault := purgeFixtureVault(t)
+	repo := v7RepoRoot(vault)
+	git := func(args ...string) string {
+		t.Helper()
+		out, err := exec.Command("git", append([]string{"-C", repo}, args...)...).CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+		return string(out)
+	}
+	git("init", "-q")
+	git("config", "user.email", "t@example.com")
+	git("config", "user.name", "t")
+	if err := writeText(filepath.Join(repo, ".gitignore"), "vault/\n"); err != nil {
+		t.Fatal(err)
+	}
+	git("add", "--", ".gitignore")
+	git("commit", "-q", "-m", "seed")
+	if out, err := runPurge(t, vault, Args{"commit": "true", "force": "true"}); err != nil {
+		t.Fatalf("purge --commit in a repo that ignores the vault: %v\n%s", err, out)
+	}
+	if fileExists(filepath.Join(vault, "work", "tasks", "PRG-T-0002.md")) {
+		t.Fatal("PRG-T-0002 should be deleted")
+	}
+	if got := strings.TrimSpace(git("log", "-1", "--format=%s")); got != "seed" {
+		t.Fatalf("nothing tracked changed, but HEAD is %q", got)
+	}
+}
