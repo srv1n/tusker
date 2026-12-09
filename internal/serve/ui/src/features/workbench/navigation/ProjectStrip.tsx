@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "@tanstack/react-router";
-import { Activity, BookOpen, Sunrise, ChevronDown, ChevronUp, Ellipsis, FolderPlus, Inbox, Layers, PanelLeftClose, PanelLeftOpen, Pin, Power, RefreshCw, Search, Settings } from "lucide-react";
+import { BookOpen, Sunrise, ChevronDown, ChevronUp, Ellipsis, FolderPlus, Inbox, Layers, PanelLeftClose, PanelLeftOpen, Pin, Power, RefreshCw, Search, Settings } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { Chip } from "@/components/ui/primitives";
 import { openTaskSearch } from "@/features/search/TaskSearch";
@@ -26,11 +26,13 @@ import { PROJECT_ICON_CHANGED_EVENT, projectIconChoice, projectInitials } from "
 import { runnerStatus } from "./runnerStatus";
 import "./ProjectStrip.css";
 
-/** The three project sections. `match` receives the path after /p/<id>, without a trailing slash. */
+/**
+ * The three project sections. `match` receives the path after /p/<id>, without a trailing slash.
+ * Work opens on Now (what is in flight, what needs you, what landed); Waves and Board are its other tabs.
+ */
 export const PROJECT_SECTIONS = [
-  { label: "Now", to: "/p/$projectId/now" as const, icon: Activity, match: (rest: string) => /^\/now(\/|$)/.test(rest) },
   { label: "Inbox", to: "/p/$projectId" as const, icon: Inbox, match: (rest: string) => rest === "" },
-  { label: "Work", to: "/p/$projectId/waves" as const, icon: Layers, match: (rest: string) => /^\/(waves|tasks|runs)(\/|$)/.test(rest) },
+  { label: "Work", to: "/p/$projectId/now" as const, icon: Layers, match: (rest: string) => /^\/(now|waves|tasks|runs)(\/|$)/.test(rest) },
   { label: "Docs", to: "/p/$projectId/knowledge" as const, icon: BookOpen, match: (rest: string) => /^\/(docs|knowledge)(\/|$)/.test(rest) },
 ] as const;
 

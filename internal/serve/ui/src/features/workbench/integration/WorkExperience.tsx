@@ -6,7 +6,7 @@ import { cn } from "@/lib/cn";
 import { api } from "@/lib/api";
 import { ArchivedSection, FoldToggle } from "@/components/ui/lifecycle";
 import { useLiveRefetchInterval } from "@/lib/stream";
-import { qk, useProjects, useRun, useRuns, useTask, useTasks, useWaves, useWave, useWaveList, useWaveReview } from "@/lib/queries";
+import { qk, useNow, useProjects, useRun, useRuns, useTask, useTasks, useWaves, useWave, useWaveList, useWaveReview } from "@/lib/queries";
 import { WaveCallout, WaveMeta, WavePrimaryAction, WaveReviewDetail } from "@/features/workbench/integration/WaveAuthority";
 import { TaskBoard } from "../board";
 import { WaveFlow, type DependencyFact, type FlowViewport, type WaveFlowProps } from "../flow";
@@ -50,7 +50,7 @@ export function projectContextName(projects: ProjectSummary[] | undefined, proje
 }
 
 /** Every Work screen: one 52px toolbar row, then the screen body. */
-function Shell({ left, right, children }: { left: React.ReactNode; right?: React.ReactNode; children: React.ReactNode }) {
+export function Shell({ left, right, children }: { left: React.ReactNode; right?: React.ReactNode; children: React.ReactNode }) {
   return <main data-wux-ready="true" className="flex h-full min-h-0 flex-col overflow-hidden bg-surface text-ink">
     <header className="flex h-[52px] flex-none items-center gap-3 border-b border-line px-4 sm:px-5">
       {left}
@@ -66,11 +66,12 @@ function Reading({ children }: { children: React.ReactNode }) {
 
 const segment = (active: boolean) => cn("rounded px-2.5 py-1 text-[12px] font-medium", active ? "bg-raised text-ink shadow-2xs" : "text-muted hover:text-ink");
 
-/** Waves and Board are two views of one place. */
-function WorkTitle({ projectId, current }: { projectId: string; current: "waves" | "board" }) {
+/** Now, Waves and Board are three views of one place; Work opens on Now. */
+export function WorkTitle({ projectId, current }: { projectId: string; current: "now" | "waves" | "board" }) {
   return <>
     <h1 className="text-[15px] font-semibold">Work</h1>
     <nav aria-label="Work views" className="flex rounded-md border border-line bg-panel p-0.5">
+      <Link to="/p/$projectId/now" params={{ projectId }} aria-current={current === "now" ? "page" : undefined} className={segment(current === "now")}>Now</Link>
       <Link to="/p/$projectId/waves" params={{ projectId }} aria-current={current === "waves" ? "page" : undefined} className={segment(current === "waves")}>Waves</Link>
       <Link to="/p/$projectId/tasks" params={{ projectId }} aria-current={current === "board" ? "page" : undefined} className={segment(current === "board")}>Board</Link>
     </nav>
@@ -82,6 +83,7 @@ export function WorkOverview() {
   const navigate = useNavigate();
   const waves = useWaveList(projectId);
   const runs = useRuns(projectId);
+  const now = useNow(projectId);
   const projects = useProjects();
   const projectIds = useMemo(
     () => [...new Set((projects.data ?? []).flatMap((project) => [project.id, ...(project.checkouts ?? []).map((checkout) => checkout.id)]))],
@@ -99,7 +101,7 @@ export function WorkOverview() {
   return <Shell
     left={<WorkTitle projectId={projectId} current="waves" />}
     right={<input type="search" value={query} onChange={(event) => updateQuery(event.target.value)} placeholder="Filter waves" aria-label="Filter waves by ID, title, or description" className="h-8 w-48 min-w-0 rounded-md border border-line bg-raised px-2.5 text-[12.5px] text-ink placeholder:text-faint" />}
-  ><Reading>{runs.data ? <p data-testid="execution-status" role="status" className="mb-4 text-[12.5px] text-muted">{executionStatusLine(runs.data)}</p> : null}<WaveList
+  ><Reading>{runs.data && now.data ? <p data-testid="execution-status" role="status" className="mb-4 text-[12.5px] text-muted">{executionStatusLine(runs.data, now.data.inFlight?.length ?? 0)}{(now.data.inFlight?.length ?? 0) > 0 ? <> · <Link to="/p/$projectId/now" params={{ projectId }} className="text-info hover:underline">see what is in flight</Link></> : null}</p> : null}<WaveList
     waves={waves.data ?? []}
     query={query}
     onOpenWave={(waveId) => navigate({ to: "/p/$projectId/waves/$waveId", params: { projectId, waveId } })}

@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 import { Link, useParams } from "@tanstack/react-router";
 import { ArrowRight, Waves } from "lucide-react";
-import { useNeeds, useProjects, useTasks, useWaves } from "@/lib/queries";
-import { TaskStateBadge } from "@/components/ui/chips";
-import { projectContainsCheckout, type NeedItem, type ProjectSummary, type TaskCapsule, type WaveSummary } from "@/types/domain";
+import { useNow, useProjects } from "@/lib/queries";
+import { InFlightList, LandedList, NeedsYouList } from "@/features/now/NowSections";
+import { projectContainsCheckout, type ProjectSummary } from "@/types/domain";
 import { ProjectRegistrationRepair } from "./ProjectRegistrationRepair";
 import {
   ProductEmpty,
@@ -19,38 +19,8 @@ function plural(count: number, noun: string) {
   return `${count} ${noun}${count === 1 ? "" : "s"}`;
 }
 
-function workingTasks(tasks: TaskCapsule[]) {
-  return tasks.filter((task) => task.state.state === "working");
-}
-
-function activeWaves(waves: WaveSummary[]) {
-  return waves.filter((wave) => wave.state.state === "working" || wave.state.state === "in_review");
-}
-
-function deliveredWaves(waves: WaveSummary[]) {
-  return waves
-    .filter((wave) => wave.landedAt)
-    .sort((left, right) => Date.parse(right.landedAt ?? "") - Date.parse(left.landedAt ?? ""));
-}
-
-function taskHref(projectId: string, taskId: string) {
-  return `/p/${encodeURIComponent(projectId)}/tasks/${encodeURIComponent(taskId)}`;
-}
-
 function projectHref(projectId: string) {
   return `/p/${encodeURIComponent(projectId)}/`;
-}
-
-function timeLabel(value: string | null | undefined) {
-  if (!value) return "Delivered";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "Delivered";
-  const diff = Math.max(0, Date.now() - date.getTime());
-  const minutes = Math.floor(diff / 60_000);
-  if (minutes < 60) return `Delivered ${Math.max(1, minutes)}m ago`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `Delivered ${hours}h ago`;
-  return `Delivered ${Math.floor(hours / 24)}d ago`;
 }
 
 function ProjectLink({ projectId, children }: { projectId: string; children: ReactNode }) {
@@ -156,27 +126,26 @@ function ProjectRollupRow({ project, kind }: { project: ProjectSummary; kind: "a
   );
 }
 
-/** Project-scoped release-manager briefing. Every counter derives from one scoped query. */
+/**
+ * The project Inbox: everything waiting on you, each row saying in plain words
+ * what to do, then a short view of what is in flight and what landed today.
+ * Every list comes from one read (/api/now), the same one Work › Now shows.
+ */
 export function ProjectToday() {
   const { projectId } = useParams({ strict: false }) as { projectId: string };
   const projectsQ = useProjects();
-  const needsQ = useNeeds(projectId);
-  const wavesQ = useWaves(projectId);
-  const tasksQ = useTasks(projectId);
+  const nowQ = useNow(projectId);
 
   const group = projectsQ.data?.find((item) => projectContainsCheckout(item, projectId));
   const checkout = group?.checkouts?.find((item) => item.id === projectId);
   const project = group && checkout ? { ...group, id: checkout.id, repoRoot: checkout.repoRoot, vaultRoot: checkout.vaultRoot, health: checkout.health, lastError: checkout.error } : group;
-  const needs = needsQ.data ?? [];
-  const waves = wavesQ.data ?? [];
-  const tasks = tasksQ.data ?? [];
-  const running = workingTasks(tasks);
-  const movingWaves = activeWaves(waves);
-  const landed = deliveredWaves(waves).slice(0, 3);
-  const isLoading = needsQ.isLoading || wavesQ.isLoading || tasksQ.isLoading;
+  const view = nowQ.data;
+  const needs = view?.needsYou ?? [];
+  const inFlight = view?.inFlight ?? [];
+  const landed = view?.landed ?? [];
 
   if (projectsQ.isError) {
-    return <ProductPage title="Today" eyebrow={projectId}><ProductUnavailable>Project registration could not be read.</ProductUnavailable></ProductPage>;
+    return <ProductPage title="Inbox" eyebrow={projectId}><ProductUnavailable>Project registration could not be read.</ProductUnavailable></ProductPage>;
   }
 
   if (projectsQ.data && !project) {
@@ -190,168 +159,37 @@ export function ProjectToday() {
   return (
     <ProductPage
       title={project?.name ?? projectId}
-      eyebrow="Today"
-      intro={projectSummary({ needs, waves, tasks, running, isLoading })}
+      eyebrow="Inbox"
+      intro={
+        !view
+          ? "Reading the project…"
+          : `${plural(needs.length, "item")} waiting on you · ${inFlight.length} in flight · ${landed.length} landed today.`
+      }
       actions={
-        <a
+        <Link
           className="inline-flex min-h-9 items-center gap-2 rounded-[3px] border border-line bg-raised px-3 text-[12px] font-semibold text-ink hover:border-ink hover:bg-hover"
-          href={`/p/${encodeURIComponent(projectId)}/waves`}
+          to="/p/$projectId/now"
+          params={{ projectId }}
         >
           <Waves size={14} />
-          Deliveries
-        </a>
+          Work
+        </Link>
       }
     >
-      {isLoading && <ProductLoading rows={3} />}
-
       {project?.health === "error" && (
         <ProjectRegistrationRepair project={project} needsAttention />
       )}
-
-      {!isLoading && (
+      {nowQ.isError ? (
+        <ProductUnavailable>The project could not be read. Tusker is not treating a missing response as an empty inbox.</ProductUnavailable>
+      ) : !view ? (
+        <ProductLoading rows={3} />
+      ) : (
         <>
-          <TodayAttention projectId={projectId} needs={needs} error={needsQ.isError} />
-          <TodayWorking
-            projectId={projectId}
-            waves={movingWaves}
-            tasks={tasks}
-            running={running}
-            wavesError={wavesQ.isError}
-            tasksError={tasksQ.isError}
-          />
-          <TodayDelivered projectId={projectId} waves={landed} error={wavesQ.isError} />
+          <NeedsYouList projectId={projectId} needs={needs} limit={25} title="Waiting on you" />
+          <InFlightList projectId={projectId} tasks={inFlight} activeHours={view.activeHours} limit={5} />
+          <LandedList projectId={projectId} rows={landed} limit={5} />
         </>
       )}
     </ProductPage>
-  );
-}
-
-function projectSummary({
-  needs,
-  waves,
-  tasks,
-  running,
-  isLoading,
-}: {
-  needs: NeedItem[];
-  waves: WaveSummary[];
-  tasks: TaskCapsule[];
-  running: TaskCapsule[];
-  isLoading: boolean;
-}) {
-  if (isLoading) return "Reading the current project projection…";
-  if (needs.length > 0) return `${plural(needs.length, "item")} need your attention. The rest of the project remains visible below.`;
-  if (running.length > 0) return `${plural(running.length, "task")} working across ${plural(activeWaves(waves).length, "active wave")} and ${plural(tasks.length, "task")}.`;
-  return `${plural(activeWaves(waves).length, "active wave")} and ${plural(tasks.length, "task")} are currently recorded. Nothing needs you.`;
-}
-
-function TodayAttention({ projectId, needs, error }: { projectId: string; needs: NeedItem[]; error: boolean }) {
-  if (error) {
-    return (
-      <ProductSection title="Needs attention">
-        <ProductUnavailable>Human-action items could not be read. Tusker is not treating a missing response as an empty queue.</ProductUnavailable>
-      </ProductSection>
-    );
-  }
-
-  if (needs.length === 0) return null;
-
-  return (
-    <ProductSection title="Needs attention" count={needs.length}>
-      {needs.map((need) => (
-        <ProductRow
-          key={need.id}
-          meta={`${need.kind.replaceAll("-", " ")} · ${need.projectName}`}
-          title={need.taskTitle}
-          detail={needDetail(need)}
-          status={need.state ? <TaskStateBadge state={need.state} /> : <ProductStatus tone="warn">Needs your action</ProductStatus>}
-          action={<a className="text-[12px] font-medium text-info hover:text-ink" href={taskHref(projectId, need.taskId)}>Open task</a>}
-        />
-      ))}
-    </ProductSection>
-  );
-}
-
-function needDetail(need: NeedItem) {
-  if (need.humanAction) return need.humanAction.action;
-  switch (need.kind) {
-    case "clarify": return need.question;
-    case "provision": return need.ask;
-    case "approve-spec": return `Approve ${need.specTitle}.`;
-    case "review": return "Review the available acceptance proof.";
-    case "failed": return need.lastError || "The latest attempt failed.";
-  }
-}
-
-function TodayWorking({
-  projectId,
-  waves,
-  tasks,
-  running,
-  wavesError,
-  tasksError,
-}: {
-  projectId: string;
-  waves: WaveSummary[];
-  tasks: TaskCapsule[];
-  running: TaskCapsule[];
-  wavesError: boolean;
-  tasksError: boolean;
-}) {
-  return (
-    <ProductSection title="Working now" count={waves.length}>
-      {(wavesError || tasksError) && (
-        <ProductUnavailable>
-          {wavesError ? "Wave" : "Task"} data could not be read, so this briefing does not calculate a complete working total.
-        </ProductUnavailable>
-      )}
-      {!wavesError && waves.length === 0 && !tasksError && (
-        <ProductEmpty
-          title="No delivery is running"
-          detail={`${plural(tasks.length, "task")} recorded; ${plural(running.length, "task")} working.`}
-        />
-      )}
-      {!wavesError && waves.length > 0 && (
-        <div>
-          {waves.map((wave) => {
-            const done = wave.counts.done ?? 0;
-            const total = wave.memberIds.length;
-            return (
-              <ProductRow
-                key={wave.id}
-                meta={wave.id}
-                title={wave.title}
-                detail={wave.state.reason || wave.brief.outcome.summary || `${done} of ${total} tasks are done.`}
-                status={<TaskStateBadge state={wave.state} />}
-                action={<Link className="text-[12px] font-medium text-info hover:text-ink" to="/p/$projectId/waves/$waveId" params={{ projectId, waveId: wave.id }}>Open wave</Link>}
-              />
-            );
-          })}
-        </div>
-      )}
-    </ProductSection>
-  );
-}
-
-function TodayDelivered({ projectId, waves, error }: { projectId: string; waves: WaveSummary[]; error: boolean }) {
-  if (error) return null;
-  if (waves.length === 0) return null;
-
-  return (
-    <ProductSection title="Recently delivered" count={waves.length}>
-      {waves.map((wave) => (
-        <ProductRow
-          key={wave.id}
-          meta={wave.id}
-          title={wave.title}
-          detail={timeLabel(wave.landedAt)}
-          status={<ProductStatus tone="pass">Delivered</ProductStatus>}
-          action={<Link className="text-[12px] font-medium text-info hover:text-ink" to="/p/$projectId/waves/$waveId" params={{ projectId, waveId: wave.id }}>View delivery</Link>}
-        />
-      ))}
-      <p className="mt-3 text-[12px] text-muted">
-        <Link className="text-info hover:text-ink" to="/p/$projectId/waves" params={{ projectId }}>View delivery history</Link>
-      </p>
-    </ProductSection>
   );
 }

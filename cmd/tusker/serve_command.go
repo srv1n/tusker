@@ -21,6 +21,7 @@ import (
 	"sync"
 	"time"
 
+	"tusker/internal/docgraph"
 	serveassets "tusker/internal/serve"
 )
 
@@ -1053,6 +1054,11 @@ func (s *serveServer) loadSnapshotForProjectMode(projectID string, waitFresh boo
 			snap, buildErr = s.refreshSnapshotRuntime(previousSnapshot)
 		} else {
 			snap, buildErr = s.buildSnapshotForProject(project, false)
+			if buildErr == nil {
+				// The wave views resolve spec links through the docs corpus; parse
+				// it now, off the request path, so the Waves tab opens warm.
+				go func(repoRoot string) { _, _ = docgraph.CachedResolver(repoRoot) }(v7RepoRoot(project.VaultRoot))
+			}
 		}
 		contentHash := ""
 		if buildErr == nil {
@@ -1189,6 +1195,7 @@ func (s *serveServer) buildSnapshotForProject(project RegisteredProject, include
 		case "attempt":
 			snap.attemptNotes = append(snap.attemptNotes, note)
 		case "escalation":
+			snap.escalations = append(snap.escalations, note)
 			if strings.EqualFold(stringField(note.Data, "status"), escalationStatusOpen) && strings.EqualFold(stringField(note.Data, "severity"), "P0") {
 				snap.openP0Escalation = true
 			}
@@ -1280,7 +1287,7 @@ func (s *serveServer) cachedNeedsCount(projectID string) (int, bool) {
 			continue
 		}
 		if projectID == entry.project.ProjectID || projectID == entry.snapshot.projectID {
-			return len(entry.snapshot.needs), true
+			return len(snapshotNeedsYou(entry.snapshot)), true
 		}
 	}
 	return 0, false

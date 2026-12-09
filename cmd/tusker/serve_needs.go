@@ -10,9 +10,10 @@ import (
 func serveNeeds(snap serveSnapshot, now time.Time) []serveNeedItem {
 	needs := []serveNeedItem{}
 	seenHumanGates := map[string]bool{}
+	dependents := serveDependentCounts(snap)
 	for _, task := range snap.tasks {
 		cap := serveTaskCapsuleFor(snap, task)
-		blocking := serveBlockingCount(snap, cap.ID)
+		blocking := dependents[cap.ID]
 		for _, message := range snap.openQuestions[cap.ID] {
 			need := serveNeedBaseMap(snap, task, cap, "question", blocking)
 			need["id"] = "need-question-" + message.ID
@@ -68,7 +69,7 @@ func serveNeeds(snap serveSnapshot, now time.Time) []serveNeedItem {
 			cap.Priority = "p2"
 			cap.UpdatedAt = firstNonEmpty(run.UpdatedAt, run.LastEventAt)
 		}
-		needs = append(needs, serveFailedNeed(snap, cap, serveBlockingCount(snap, taskID), run))
+		needs = append(needs, serveFailedNeed(snap, cap, dependents[taskID], run))
 	}
 	sort.Slice(needs, func(i, j int) bool {
 		bi := intValue(needs[i]["blocking"])
@@ -193,17 +194,18 @@ func serveTerminalFailure(run RunStatus, maxAttempts int) bool {
 	return run.AttemptCount >= maxAttempts || strings.TrimSpace(run.NextRetryAt) == ""
 }
 
-func serveBlockingCount(snap serveSnapshot, taskID string) int {
-	count := 0
+// serveDependentCounts is serveBlockingCount for every task in one pass.
+func serveDependentCounts(snap serveSnapshot) map[string]int {
+	counts := map[string]int{}
 	for _, task := range snap.tasks {
-		if stringField(task.Data, "id") == taskID {
-			continue
-		}
-		if containsString(serveTaskDepIDs(task), taskID) {
-			count++
+		id := stringField(task.Data, "id")
+		for _, dep := range serveTaskDepIDs(task) {
+			if dep != id {
+				counts[dep]++
+			}
 		}
 	}
-	return count
+	return counts
 }
 
 func servePriorityRank(priority string) int {

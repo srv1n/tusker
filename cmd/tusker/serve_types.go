@@ -70,6 +70,7 @@ type serveSnapshot struct {
 	openQuestions     map[string][]AgentMessage
 	permissionWaits   map[string][]AgentAccessApproval
 	openP0Escalation  bool
+	escalations       []Note // escalation notes, for the Now view's "needs you"
 	// derived memoizes display-only wave projections per full build; see serve_derived_cache.go.
 	derived *serveSnapshotDerived
 }

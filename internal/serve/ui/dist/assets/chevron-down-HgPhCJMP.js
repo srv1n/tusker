@@ -1,0 +1,1 @@
+import{Gt as e}from"./queries-CyQT0r2B.js";var t=e(`chevron-down`,[[`path`,{d:`m6 9 6 6 6-6`,key:`qrunsl`}]]);export{t};

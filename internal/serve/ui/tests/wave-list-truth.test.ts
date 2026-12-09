@@ -38,3 +38,8 @@ test("execution status line counts running and queued work and names the queue's
   expect(executionStatusLine([run("finished"), run("queued", "dispatch waiting: machine busy (load 2.0 per CPU)")])).toBe("1 queued · waiting: machine busy (load 2.0 per CPU)");
   expect(executionStatusLine([run("working"), run("queued", "some other error"), run("queued")])).toBe("1 running · 2 queued");
 });
+
+test("the execution line counts evidence of work, not only daemon runs", () => {
+  expect(executionStatusLine([], 3)).toBe("3 in flight");
+  expect(executionStatusLine([], 0)).toBe("Nothing running or queued");
+});

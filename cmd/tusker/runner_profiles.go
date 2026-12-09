@@ -528,6 +528,7 @@ var userGlobalConfigAllowlist = map[string]struct{}{
 	"lifecycle.dormant_days":                             {},
 	"lifecycle.archive_days":                             {},
 	"lifecycle.still_wanted_days":                        {},
+	"lifecycle.active_hours":                             {},
 }
 
 func configLayerAppliedRaw(layerName string, raw map[string]any) map[string]any {

@@ -6,7 +6,9 @@ import { relativeTime } from "@/lib/time";
 import { cn } from "@/lib/cn";
 import { ArchivedSection, FoldToggle, ParkedReason } from "@/components/ui/lifecycle";
 import { ProductEmpty, ProductLoading, ProductUnavailable } from "@/features/product/shared";
+import { Shell, WorkTitle } from "@/features/workbench/integration/WorkExperience";
 import { GRAPH_MAX_OPEN, NODE_H, NODE_W, graphReadable, isOpen, layoutGraph, shortIds } from "./nowGraph";
+import { InFlightList, LandedList, NeedsYouList, SectionHeading, evidenceText } from "./NowSections";
 import type { NowNeeds, NowState, NowTask, NowUnit, NowUnitDetail } from "./types";
 
 /** Re-render on a timer so "since 12m" keeps counting between data refreshes. */
@@ -22,7 +24,7 @@ const ago = (iso?: string) => (iso ? relativeTime(iso) : "");
 const age = (iso?: string) => ago(iso).replace(/ ago$/, "");
 
 const STATE_LABEL: Record<NowState, string> = {
-  running: "Running", review: "Review", ready: "Ready", blocked: "Blocked", backlog: "Backlog", done: "Done", cancelled: "Cancelled",
+  running: "In flight", review: "Review", ready: "Ready", blocked: "Blocked", backlog: "Backlog", done: "Done", cancelled: "Cancelled",
 };
 
 const STATE_PILL: Record<NowState, string> = {
@@ -124,7 +126,7 @@ function RunningLine({ projectId, unit }: { projectId: string; unit: NowUnit }) 
             <TaskLink projectId={projectId} id={task.id} />
             <span className="min-w-0 flex-1 truncate text-ink" title={task.title}>{task.title}</span>
             <span className="flex-none whitespace-nowrap text-[11.5px] text-muted" title={task.since}>
-              {task.actor || "unknown"} · {age(task.since)}
+              {evidenceText(task)}
             </span>
           </div>
         ))}
@@ -135,12 +137,12 @@ function RunningLine({ projectId, unit }: { projectId: string; unit: NowUnit }) 
   return (
     <div className="flex min-w-0 items-baseline gap-2 text-[12.5px] text-muted">
       <Circle size={13} className="relative top-[2px] flex-none text-faint" aria-hidden="true" />
-      <span className="flex-none">Nothing running</span>
+      <span className="flex-none">Nothing in flight</span>
       <span className="min-w-0 flex-1 truncate text-[11.5px] text-faint">
         {stale ? (
           <>stale claim <TaskLink projectId={projectId} id={stale.id} /> by {stale.actor || "unknown"}, {age(stale.since)}</>
         ) : unit.touched ? (
-          <>nothing claimed; last edit <TaskLink projectId={projectId} id={unit.touched.id} /> by {unit.touched.updatedBy || "unknown"}, {ago(unit.touched.updatedAt)}</>
+          <>last edit <TaskLink projectId={projectId} id={unit.touched.id} /> by {unit.touched.updatedBy || "unknown"}, {ago(unit.touched.updatedAt)}</>
         ) : null}
       </span>
     </div>
@@ -226,6 +228,14 @@ function UnitCard({ projectId, unit }: { projectId: string; unit: NowUnit }) {
       </header>
       <ProgressBar unit={unit} />
       <RunningLine projectId={projectId} unit={unit} />
+      {(unit.landed?.length ?? 0) > 0 && (
+        <div data-now-unit-landed className="flex min-w-0 items-baseline gap-1.5 text-[12px] text-muted">
+          <span className="flex-none text-faint">Landed today</span>
+          <span className="min-w-0 flex-1 truncate">
+            <IdList projectId={projectId} ids={(unit.landed ?? []).map((row) => row.id)} limit={4} />
+          </span>
+        </div>
+      )}
       <LastNext projectId={projectId} unit={unit} stacked />
       <NeedsLine projectId={projectId} needs={unit.needs} />
     </article>
@@ -279,45 +289,57 @@ function DormantList({ projectId, units, days, tasks }: { projectId: string; uni
   );
 }
 
-/** The default screen: only the work that is moving, one card each. */
+/**
+ * Work › Now, the default Work view: what is in flight (with the evidence that
+ * says so), what needs you, what landed today, then the active epics and waves.
+ */
 export function Now() {
   const { projectId } = useParams({ strict: false }) as { projectId: string };
   const nowQ = useNow(projectId);
   useTick();
   const view = nowQ.data;
-  const running = view?.units.reduce((total, unit) => total + unit.running, 0) ?? 0;
+  const inFlight = view?.inFlight ?? [];
+  const needs = view?.needsYou ?? [];
+  const landed = view?.landed ?? [];
   return (
-    <div className="tk-scroll h-full overflow-y-auto bg-surface">
-      <div className="mx-auto w-full max-w-[1280px] px-5 pb-16 pt-6 sm:px-8">
-        <header className="mb-4 flex flex-wrap items-baseline gap-x-4 gap-y-1">
-          <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-ink">Now</h1>
-          {view && (
-            <p className="text-[12.5px] text-muted">
-              {view.project} · {view.units.length} active · {running} running
-            </p>
+    <Shell
+      left={<WorkTitle projectId={projectId} current="now" />}
+      right={view ? (
+        <p data-now-summary className="truncate text-[12.5px] text-muted">
+          {inFlight.length} in flight · {landed.length} landed today · {needs.length} need you
+        </p>
+      ) : undefined}
+    >
+      <div className="tk-scroll min-h-0 flex-1 overflow-y-auto bg-surface">
+        <div className="mx-auto w-full max-w-[1280px] px-5 pb-16 pt-5 sm:px-8">
+          {nowQ.isError ? (
+            <ProductUnavailable>The Now view could not be read. Nothing here is guessed from partial data.</ProductUnavailable>
+          ) : !view ? (
+            <ProductLoading rows={3} />
+          ) : (
+            <>
+              <InFlightList projectId={projectId} tasks={inFlight} activeHours={view.activeHours} limit={12} />
+              <NeedsYouList projectId={projectId} needs={needs} limit={6} />
+              <LandedList projectId={projectId} rows={landed} limit={8} />
+              <section aria-label="Epics and waves" className="mb-2">
+                <SectionHeading title="Epics and waves" count={view.units.length} detail="with work in flight, landed today, or ready and recently touched" />
+                {view.units.length === 0 ? (
+                  <ProductEmpty title="No epic or wave is moving" detail="No epic or wave has work in flight, ready with recent activity, or landed in the last day." />
+                ) : (
+                  <div className="grid gap-3 xl:grid-cols-2">
+                    {view.units.map((unit) => (
+                      <UnitCard key={`${unit.kind}-${unit.id}`} projectId={projectId} unit={unit} />
+                    ))}
+                  </div>
+                )}
+              </section>
+              <InactiveList projectId={projectId} units={view.inactive} />
+              <DormantList projectId={projectId} units={view.dormant ?? []} days={view.dormantDays} tasks={view.dormantTasks} />
+            </>
           )}
-        </header>
-        {nowQ.isError ? (
-          <ProductUnavailable>The Now view could not be read. Nothing here is guessed from partial data.</ProductUnavailable>
-        ) : !view ? (
-          <ProductLoading rows={3} />
-        ) : (
-          <>
-            {view.units.length === 0 ? (
-              <ProductEmpty title="Nothing is moving" detail="No epic or wave has a task running, ready with recent activity, or finished in the last day." />
-            ) : (
-              <div className="grid gap-3 xl:grid-cols-2">
-                {view.units.map((unit) => (
-                  <UnitCard key={`${unit.kind}-${unit.id}`} projectId={projectId} unit={unit} />
-                ))}
-              </div>
-            )}
-            <InactiveList projectId={projectId} units={view.inactive} />
-            <DormantList projectId={projectId} units={view.dormant ?? []} days={view.dormantDays} tasks={view.dormantTasks} />
-          </>
-        )}
+        </div>
       </div>
-    </div>
+    </Shell>
   );
 }
 
@@ -353,7 +375,7 @@ function TaskRow({ projectId, task }: { projectId: string; task: NowTask }) {
       <span className={cn("min-w-0 truncate", task.state === "cancelled" ? "text-faint line-through" : "text-ink")} title={task.title}>{task.title}</span>
       <span className="min-w-0 max-w-[420px] truncate text-right">
         {running ? (
-          <span className="text-[12px] text-muted">{task.actor || "unknown"} · {age(task.since)}</span>
+          <span className="text-[12px] text-muted">{evidenceText(task)}</span>
         ) : task.state === "blocked" && (task.waitsOn?.length ?? 0) > 0 ? (
           <WaitsOn projectId={projectId} ids={task.waitsOn ?? []} />
         ) : (task.gates?.length ?? 0) > 0 ? (

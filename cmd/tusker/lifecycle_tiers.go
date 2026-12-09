@@ -32,10 +32,13 @@ type lifecycleConfig struct {
 	DormantDays     int
 	ArchiveDays     int
 	StillWantedDays int
+	// ActiveHours is the in-flight window: a commit, worktree or edit younger
+	// than this marks its task as being worked on (see inflight.go).
+	ActiveHours int
 }
 
 func defaultLifecycleConfig() lifecycleConfig {
-	return lifecycleConfig{DormantDays: 14, ArchiveDays: 30, StillWantedDays: 60}
+	return lifecycleConfig{DormantDays: 14, ArchiveDays: 30, StillWantedDays: 60, ActiveHours: defaultActiveHours}
 }
 
 type cachedLifecycleConfig struct {
@@ -48,8 +51,8 @@ type cachedLifecycleConfig struct {
 var lifecycleConfigCache sync.Map
 
 // loadLifecycleConfig reads lifecycle.dormant_days, lifecycle.archive_days and
-// lifecycle.still_wanted_days; a missing or non-positive value keeps the
-// default.
+// lifecycle.still_wanted_days and lifecycle.active_hours; a missing or
+// non-positive value keeps the default.
 func loadLifecycleConfig(vaultPath string) lifecycleConfig {
 	if cached, ok := lifecycleConfigCache.Load(vaultPath); ok && time.Since(cached.(cachedLifecycleConfig).at) < time.Minute {
 		return cached.(cachedLifecycleConfig).cfg
@@ -72,6 +75,7 @@ func readLifecycleConfig(vaultPath string) lifecycleConfig {
 		"lifecycle.dormant_days":      &cfg.DormantDays,
 		"lifecycle.archive_days":      &cfg.ArchiveDays,
 		"lifecycle.still_wanted_days": &cfg.StillWantedDays,
+		"lifecycle.active_hours":      &cfg.ActiveHours,
 	} {
 		if value, ok := lookupConfigValue(resolved.Raw, key); ok {
 			if days := atoiSafe(strings.TrimSpace(fmt.Sprint(value))); days > 0 {

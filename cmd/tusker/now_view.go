@@ -11,14 +11,16 @@ import (
 // Both render the same builder, so the CLI and the UI never disagree.
 //
 // A unit is an epic or an open wave; each counts its own member tasks. A task
-// is "running" when something recorded it as being worked on right now, in
-// this order:
+// is "running" (shown as in flight) when something recorded it as being worked
+// on right now, in this order:
 //  1. a live daemon run lease on it (run),
 //  2. status in_progress (status),
 //  3. an owner set by `tusker start` (claim): the task file's owner and
 //     started_at, which `tusker done`/`stop` clear. A claim older than
 //     nowStaleClaim is shown as stale, never as running: it is a start with no
 //     done that nobody has touched for a day.
+//  4. evidence of work that agents leave anyway: a recent commit, worktree or
+//     task edit (commit, worktree, edit; see inflight.go).
 
 const (
 	nowRecentWindow = 24 * time.Hour
@@ -40,8 +42,11 @@ type nowTask struct {
 	Gates     []string `json:"gates,omitempty"`     // open human gates blocking the task
 	Actor     string   `json:"actor,omitempty"`
 	Since     string   `json:"since,omitempty"`
-	Source    string   `json:"source,omitempty"` // run | status | claim
+	Source    string   `json:"source,omitempty"` // run | status | claim | commit | worktree | edit
+	Detail    string   `json:"detail,omitempty"` // the branch, worktree or editor behind Source
+	Reason    string   `json:"reason,omitempty"` // why it is in flight, e.g. "commit 24m ago on dpr-0014c"
 	Stale     bool     `json:"stale,omitempty"`  // a claim older than a day: not counted as running
+	Epic      string   `json:"epic,omitempty"`
 	UpdatedAt string   `json:"updatedAt,omitempty"`
 	UpdatedBy string   `json:"updatedBy,omitempty"`
 	ClosedAt  string   `json:"closedAt,omitempty"`
@@ -95,6 +100,8 @@ type nowUnit struct {
 	// Archived counts the epic's tasks moved to .tusker/archive; archived done
 	// work stays in Done and Total so progress does not drop.
 	Archived int `json:"archived"`
+	// Landed is the unit's work that landed in the last day (closed, merged).
+	Landed []nowLanded `json:"landed"`
 }
 
 type nowUnitDetail struct {
@@ -113,6 +120,12 @@ type nowView struct {
 	DormantDays int       `json:"dormantDays"`
 	// DormantTasks counts dormant open tasks across every unit.
 	DormantTasks int `json:"dormantTasks"`
+	// InFlight is every task being worked on, newest evidence first; Landed is
+	// what landed in the last day; NeedsYou is everything waiting on a person.
+	InFlight    []nowTask   `json:"inFlight"`
+	Landed      []nowLanded `json:"landed"`
+	NeedsYou    []nowNeed   `json:"needsYou"`
+	ActiveHours int         `json:"activeHours"`
 }
 
 type nowInput struct {
@@ -128,16 +141,25 @@ type nowInput struct {
 	Vault     string
 	Archived  []Note
 	Lifecycle lifecycleConfig
+	// Activity is the repo's git and working-tree evidence; ServeNeeds the
+	// Inbox items (nil without a snapshot); Escalations the escalation notes.
+	Activity    repoActivity
+	ServeNeeds  []serveNeedItem
+	Escalations []Note
 }
 
 func nowInputFromSnapshot(snap serveSnapshot, now time.Time) nowInput {
-	in := nowInput{Tasks: snap.tasks, Epics: snap.epics, Waves: snap.waves, Gates: snap.gates, Runs: snap.runs, Now: now}
+	in := nowInput{Tasks: snap.tasks, Epics: snap.epics, Waves: snap.waves, Gates: snap.gates, Runs: snap.runs, Now: now,
+		ServeNeeds: append([]serveNeedItem{}, snap.needs...), Escalations: snap.escalations}
 	return in.withVault(snap.project.VaultRoot)
 }
 
-// withVault adds the lifecycle config and the archive of vault.
+// withVault adds the lifecycle config, the archive and the git activity of vault.
 func (in nowInput) withVault(vault string) nowInput {
 	in.Vault, in.Lifecycle = vault, loadLifecycleConfig(vault)
+	if vault != "" {
+		in.Activity = loadRepoActivity(vault, activityReadSince(in.Now, in.lifecycle()))
+	}
 	if vault != "" {
 		if archived, err := listArchivedNotes(vault); err == nil {
 			for _, note := range archived {
@@ -164,6 +186,8 @@ func nowInputFromNotes(notes []Note, now time.Time) nowInput {
 			in.Waves = append(in.Waves, note)
 		case "gate":
 			in.Gates = append(in.Gates, note)
+		case "escalation":
+			in.Escalations = append(in.Escalations, note)
 		}
 	}
 	return in.withVault(vaultRootOfNotes(notes))
@@ -183,7 +207,10 @@ func nowProgressLines(detail nowUnitDetail, now time.Time) string {
 		}
 	}
 	fmt.Fprintf(&b, "Progress: %s %s\n", nowBar(detail.Done, detail.Total, 20), strings.Join(parts, ", "))
-	fmt.Fprintf(&b, "Running:  %s\n", nowRunningLine(detail.nowUnit, now))
+	fmt.Fprintf(&b, "In flight: %s\n", nowRunningLine(detail.nowUnit, now))
+	if len(detail.Landed) > 0 {
+		fmt.Fprintf(&b, "Landed today: %s\n", nowLandedList(detail.Landed, now, 4))
+	}
 	if detail.Next != nil {
 		fmt.Fprintf(&b, "Next:     %s %s\n", detail.Next.ID, detail.Next.Title)
 	} else {
@@ -272,7 +299,7 @@ func nowDependencies(task Note, idx v7Index) (all, unmet []string) {
 }
 
 // nowClassify builds the per-task rows for every task once.
-func nowClassify(in nowInput) map[string]*nowTask {
+func nowClassify(in nowInput, ev activityEvidence) map[string]*nowTask {
 	idx := v7Index{Tasks: map[string]Note{}, archive: newV7ArchiveLookup(in.Vault)}
 	for _, task := range in.Tasks {
 		idx.Tasks[stringField(task.Data, "id")] = task
@@ -295,7 +322,8 @@ func nowClassify(in nowInput) map[string]*nowTask {
 			continue
 		}
 		status := nowRawStatus(task)
-		row := &nowTask{ID: id, Title: stringField(task.Data, "title"), Priority: stringField(task.Data, "priority"), Wave: waveOf[id], UpdatedAt: stringField(task.Data, "updated_at"), UpdatedBy: stringField(task.Data, "updated_by"), Layer: -1}
+		row := &nowTask{ID: id, Title: stringField(task.Data, "title"), Priority: stringField(task.Data, "priority"), Wave: waveOf[id], UpdatedAt: stringField(task.Data, "updated_at"), UpdatedBy: stringField(task.Data, "updated_by"), Layer: -1,
+			Epic: strings.ToUpper(firstNonEmpty(wikiTarget(task.Data["epic"]), v7EpicFromTaskID(id)))}
 		all, unmet := nowDependencies(task, idx)
 		row.DependsOn = all
 		for _, gate := range in.Gates {
@@ -312,6 +340,14 @@ func nowClassify(in nowInput) map[string]*nowTask {
 		default:
 			if actor, since, source, stale, ok := nowRunning(task, runs, in.Now); ok {
 				row.Actor, row.Since, row.Source, row.Stale = actor, since, source, stale
+			}
+			if evidence := ev.byTask[strings.ToUpper(id)]; (row.Source == "" || row.Stale) && len(evidence) > 0 {
+				best := evidence[0]
+				row.Source, row.Detail, row.Actor, row.Stale = best.Source, best.Detail, best.Actor, false
+				row.Since = best.At.UTC().Format(time.RFC3339)
+			}
+			if row.Source != "" && !row.Stale {
+				row.Reason = nowEvidenceText(row.Source, row.Detail, row.Actor, row.Since, in.Now)
 			}
 			switch {
 			case row.Source != "" && !row.Stale:
@@ -434,7 +470,7 @@ func nowOrder(members []*nowTask) []nowTask {
 }
 
 func nowSummarize(in nowInput, kind, id, title, status string, members []*nowTask) nowUnit {
-	unit := nowUnit{ID: id, Kind: kind, Title: title, Status: status, RunningTasks: []nowTask{}, Needs: nowNeeds{Gates: []nowRef{}, Review: []string{}, Input: []string{}}}
+	unit := nowUnit{ID: id, Kind: kind, Title: title, Status: status, RunningTasks: []nowTask{}, Landed: []nowLanded{}, Needs: nowNeeds{Gates: []nowRef{}, Review: []string{}, Input: []string{}}}
 	terminal := nowUnitTerminal(kind, status)
 	var latest time.Time
 	var lastDone, next, touched *nowTask
@@ -522,7 +558,7 @@ func nowSummarize(in nowInput, kind, id, title, status string, members []*nowTas
 			}
 		}
 	}
-	sort.Slice(unit.RunningTasks, func(i, j int) bool { return unit.RunningTasks[i].Since < unit.RunningTasks[j].Since })
+	sort.Slice(unit.RunningTasks, func(i, j int) bool { return unit.RunningTasks[i].Since > unit.RunningTasks[j].Since })
 	recent := !latest.IsZero() && in.Now.Sub(latest) <= nowReadyWindow
 	unit.Active = unit.Running > 0 || unit.DoneRecently > 0 || (!terminal && unit.Ready > 0 && recent)
 	unit.LastTouched = unit.LastActivity
@@ -589,14 +625,30 @@ func nowUnitDefs(in nowInput) []struct{ kind, id, title, status string } {
 	return defs
 }
 
-// buildNowView splits every epic and wave into active and inactive.
+// buildNowView splits every epic and wave into active and inactive, and lists
+// what is in flight, what landed today and what needs a person.
 func buildNowView(in nowInput, project string) nowView {
-	byID := nowClassify(in)
-	view := nowView{Project: project, At: in.Now.UTC().Format(time.RFC3339), Units: []nowUnit{}, Inactive: []nowUnit{}, Dormant: []nowUnit{}, DormantDays: in.lifecycle().DormantDays}
+	ev := collectActivityEvidence(in.Tasks, in.Activity, in.Now, in.lifecycle())
+	byID := nowClassify(in, ev)
+	view := nowView{Project: project, At: in.Now.UTC().Format(time.RFC3339), Units: []nowUnit{}, Inactive: []nowUnit{}, Dormant: []nowUnit{}, DormantDays: in.lifecycle().DormantDays,
+		InFlight: []nowTask{}, Landed: []nowLanded{}, NeedsYou: buildNowNeeds(in), ActiveHours: int(in.lifecycle().activeWindow() / time.Hour)}
 	for _, row := range byID {
 		if row.Dormant {
 			view.DormantTasks++
 		}
+		if row.State == "running" {
+			view.InFlight = append(view.InFlight, *row)
+		}
+	}
+	sort.Slice(view.InFlight, func(i, j int) bool {
+		if view.InFlight[i].Since != view.InFlight[j].Since {
+			return view.InFlight[i].Since > view.InFlight[j].Since
+		}
+		return view.InFlight[i].ID < view.InFlight[j].ID
+	})
+	for _, row := range ev.landed {
+		row.Reason = nowLandedText(row, in.Now)
+		view.Landed = append(view.Landed, row)
 	}
 	for _, def := range nowUnitDefs(in) {
 		members := nowMembers(in, def.kind, def.id, byID)
@@ -604,6 +656,10 @@ func buildNowView(in nowInput, project string) nowView {
 			continue
 		}
 		unit := nowSummarize(in, def.kind, def.id, def.title, def.status, members)
+		unit.Landed = nowUnitLanded(view.Landed, members)
+		if len(unit.Landed) > 0 && !nowUnitTerminal(unit.Kind, unit.Status) {
+			unit.Active = true
+		}
 		switch {
 		case unit.Active:
 			view.Units = append(view.Units, unit)
@@ -631,15 +687,36 @@ func buildNowView(in nowInput, project string) nowView {
 	return view
 }
 
+// nowUnitLanded is the landed rows that belong to the unit's members.
+func nowUnitLanded(landed []nowLanded, members []*nowTask) []nowLanded {
+	out := []nowLanded{}
+	in := map[string]bool{}
+	for _, row := range members {
+		in[strings.ToUpper(row.ID)] = true
+	}
+	for _, row := range landed {
+		if in[strings.ToUpper(row.ID)] {
+			out = append(out, row)
+		}
+	}
+	return out
+}
+
 // buildNowUnit is one epic or wave with its tasks in dependency order.
 func buildNowUnit(in nowInput, id string) (nowUnitDetail, bool) {
-	byID := nowClassify(in)
+	ev := collectActivityEvidence(in.Tasks, in.Activity, in.Now, in.lifecycle())
+	byID := nowClassify(in, ev)
 	for _, def := range nowUnitDefs(in) {
 		if !strings.EqualFold(def.id, id) {
 			continue
 		}
 		members := nowMembers(in, def.kind, def.id, byID)
 		unit := nowSummarize(in, def.kind, def.id, def.title, def.status, members)
+		unit.Landed = []nowLanded{}
+		for _, row := range nowUnitLanded(ev.landed, members) {
+			row.Reason = nowLandedText(row, in.Now)
+			unit.Landed = append(unit.Landed, row)
+		}
 		return nowUnitDetail{nowUnit: unit, Tasks: nowOrder(members)}, true
 	}
 	return nowUnitDetail{}, false
@@ -715,6 +792,37 @@ func nowRefIDs(refs []nowRef, limit int) string {
 	return nowListIDs(ids, limit)
 }
 
+// nowInFlightReason is the task's evidence line at render time.
+func nowInFlightReason(task nowTask, now time.Time) string {
+	return nowEvidenceText(task.Source, task.Detail, task.Actor, task.Since, now)
+}
+
+// nowInFlightList is "DPR-T-0014 (commit 24m ago on dpr-0014c), …", at most
+// limit tasks.
+func nowInFlightList(tasks []nowTask, now time.Time, limit int) string {
+	var parts []string
+	for i, task := range tasks {
+		if i == limit {
+			parts = append(parts, fmt.Sprintf("+%d more", len(tasks)-limit))
+			break
+		}
+		parts = append(parts, fmt.Sprintf("%s (%s)", task.ID, nowInFlightReason(task, now)))
+	}
+	return strings.Join(parts, ", ")
+}
+
+func nowLandedList(rows []nowLanded, now time.Time, limit int) string {
+	var parts []string
+	for i, row := range rows {
+		if i == limit {
+			parts = append(parts, fmt.Sprintf("+%d more", len(rows)-limit))
+			break
+		}
+		parts = append(parts, fmt.Sprintf("%s (%s)", row.ID, nowLandedText(row, now)))
+	}
+	return strings.Join(parts, ", ")
+}
+
 func nowRunningLine(unit nowUnit, now time.Time) string {
 	if len(unit.RunningTasks) == 0 {
 		if len(unit.StaleClaims) > 0 {
@@ -722,13 +830,13 @@ func nowRunningLine(unit nowUnit, now time.Time) string {
 			return fmt.Sprintf("none (stale claim: %s by %s, %s)", stale.ID, nowActor(stale.Actor), nowAgo(stale.Since, now))
 		}
 		if unit.Touched != nil {
-			return fmt.Sprintf("none claimed (last touched %s by %s, %s)", unit.Touched.ID, nowActor(unit.Touched.UpdatedBy), nowAgo(unit.Touched.UpdatedAt, now))
+			return fmt.Sprintf("none (last touched %s by %s, %s)", unit.Touched.ID, nowActor(unit.Touched.UpdatedBy), nowAgo(unit.Touched.UpdatedAt, now))
 		}
 		return "none"
 	}
 	var parts []string
 	for _, task := range unit.RunningTasks {
-		parts = append(parts, fmt.Sprintf("%s %s (%s, since %s)", task.ID, nowShort(task.Title, 40), nowActor(task.Actor), nowAgo(task.Since, now)))
+		parts = append(parts, fmt.Sprintf("%s %s (%s)", task.ID, nowShort(task.Title, 40), nowInFlightReason(task, now)))
 	}
 	return strings.Join(parts, "; ")
 }
@@ -759,11 +867,8 @@ func renderNowTextMode(view nowView, now time.Time, all, dormant bool) string {
 		return b.String()
 	}
 	var b strings.Builder
-	running := 0
-	for _, unit := range view.Units {
-		running += unit.Running
-	}
-	fmt.Fprintf(&b, "Now · %s · %d active, %d inactive · %d running\n", view.Project, len(view.Units), len(view.Inactive), running)
+	fmt.Fprintf(&b, "Now · %s · %d in flight · %d landed today · %d need you · %d active units, %d inactive\n",
+		view.Project, len(view.InFlight), len(view.Landed), len(view.NeedsYou), len(view.Units), len(view.Inactive))
 	const maxCards = 12
 	shown := view.Units
 	if !all && len(shown) > maxCards {
@@ -778,7 +883,12 @@ func renderNowTextMode(view nowView, now time.Time, all, dormant bool) string {
 			review += fmt.Sprintf(" ·%d dormant", unit.Dormant)
 		}
 		fmt.Fprintf(&b, "%-7s %s %d/%d%s  %s\n", unit.ID, nowBar(unit.Done, unit.Total, 10), unit.Done, unit.Total, review, nowShort(unit.Title, 50))
-		line := "  running: " + nowRunningLine(unit, now)
+		line := "  in flight: none"
+		if len(unit.RunningTasks) > 0 {
+			line = "  in flight: " + nowInFlightList(unit.RunningTasks, now, 4)
+		} else if running := nowRunningLine(unit, now); running != "none" {
+			line += strings.TrimPrefix(running, "none")
+		}
 		if unit.LastDone != nil {
 			line += " | last: " + unit.LastDone.ID + " " + nowAgo(unit.LastDone.ClosedAt, now)
 		}
@@ -788,12 +898,26 @@ func renderNowTextMode(view nowView, now time.Time, all, dormant bool) string {
 			line += " | next: none"
 		}
 		fmt.Fprintln(&b, line)
+		if len(unit.Landed) > 0 {
+			fmt.Fprintf(&b, "  landed today: %s\n", nowLandedList(unit.Landed, now, 4))
+		}
 		if needs := nowNeedsLine(unit.Needs); needs != "nothing" {
 			fmt.Fprintf(&b, "  needs you: %s\n", needs)
 		}
 	}
 	if hidden := len(view.Units) - len(shown); hidden > 0 {
 		fmt.Fprintf(&b, "(+%d more active; --all)\n", hidden)
+	}
+	if len(view.NeedsYou) > 0 {
+		const maxNeeds = 6
+		fmt.Fprintf(&b, "Needs you (%d):\n", len(view.NeedsYou))
+		for i, need := range view.NeedsYou {
+			if i == maxNeeds && !all {
+				fmt.Fprintf(&b, "  +%d more (tusker now --all)\n", len(view.NeedsYou)-maxNeeds)
+				break
+			}
+			fmt.Fprintf(&b, "  %-10s %-11s %s\n", need.Kind, firstNonEmpty(need.TaskID, need.GateID), nowShort(need.Need, 96))
+		}
 	}
 	if all {
 		for _, unit := range view.Inactive {
@@ -824,7 +948,10 @@ func renderNowUnitTextMode(detail nowUnitDetail, now time.Time, all, dormant boo
 		review = fmt.Sprintf(", %d in review", detail.Review)
 	}
 	fmt.Fprintf(&b, "%s %s · %d/%d done%s · %s\n", detail.ID, detail.Title, detail.Done, detail.Total, review, detail.Kind)
-	fmt.Fprintf(&b, "running: %s\n", nowRunningLine(detail.nowUnit, now))
+	fmt.Fprintf(&b, "in flight: %s\n", nowRunningLine(detail.nowUnit, now))
+	if len(detail.Landed) > 0 {
+		fmt.Fprintf(&b, "landed today: %s\n", nowLandedList(detail.Landed, now, 6))
+	}
 	if detail.Next != nil {
 		fmt.Fprintf(&b, "next:    %s %s\n", detail.Next.ID, detail.Next.Title)
 	}
@@ -848,7 +975,7 @@ func renderNowUnitTextMode(detail nowUnitDetail, now time.Time, all, dormant boo
 		line := fmt.Sprintf("%-9s %-11s %s", task.State, task.ID, nowShort(task.Title, 62))
 		switch {
 		case task.State == "running":
-			line += fmt.Sprintf("  [%s, since %s]", nowActor(task.Actor), nowAgo(task.Since, now))
+			line += "  [" + nowInFlightReason(task, now) + "]"
 		case len(task.WaitsOn) > 0:
 			line += "  waits on " + strings.Join(task.WaitsOn, ", ")
 		case len(task.Gates) > 0:

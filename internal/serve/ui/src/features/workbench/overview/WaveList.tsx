@@ -17,14 +17,23 @@ const byLanded = (a: WaveListItem, b: WaveListItem) => (b.landedAt ?? "").locale
 const dispatchWait = (error?: string | null) =>
   error && /^(dispatch waiting: |automation plan do_not_dispatch: waiting: )/.test(error) ? error.slice(error.lastIndexOf("waiting: ")) : undefined;
 
-/** One glanceable execution line: what runs, what is queued, and why the queue waits. */
-export function executionStatusLine(runs: RunSummary[]): string {
+/**
+ * One glanceable execution line: what is in flight, what the daemon runs or queues, and why the queue waits.
+ * `inFlight` counts tasks with evidence of work (commits, worktrees, edits, claims) beyond daemon runs;
+ * "Nothing running or queued" appears only when there is no evidence of any work.
+ */
+export function executionStatusLine(runs: RunSummary[], inFlight = 0): string {
   const live = runs.filter((run) => !run.terminal);
   const running = live.filter((run) => ["working", "quiet", "waiting_on_you"].includes(run.operatorState?.state ?? "")).length;
   const queued = live.filter((run) => run.operatorState?.state === "queued");
-  if (!running && !queued.length) return "Nothing running or queued";
+  if (!running && !queued.length && !inFlight) return "Nothing running or queued";
   const wait = queued.map((run) => dispatchWait(run.error)).find(Boolean);
-  return [running ? `${running} running` : "", queued.length ? `${queued.length} queued` : "", wait ?? ""].filter(Boolean).join(" · ");
+  return [
+    inFlight ? `${inFlight} in flight` : "",
+    running ? `${running} running` : "",
+    queued.length ? `${queued.length} queued` : "",
+    wait ?? "",
+  ].filter(Boolean).join(" · ");
 }
 
 export function WaveList({ waves, query, onOpenWave, loading, error }: {

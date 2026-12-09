@@ -31,8 +31,16 @@ queries.
 
 Wave views show the authored expected outcome separately from the derived completion result. Task detail labels evidence as available, missing, kept, or expired; only available safe targets expose an Open action. Evidence presence never creates or satisfies a human gate.
 
-- Today: `/` and `/p/<project>/`
-- Work: `/p/<project>/waves` (grouped Waves) and `/p/<project>/tasks` (Board)
+- Inbox: `/p/<project>/`: everything waiting on you, one plain line per item
+  saying what to do (gates, agent questions, permissions, rework, failed runs,
+  tasks in review, open escalations), then what is in flight and what landed
+  today. The sidebar badge counts the same list.
+- Work: `/p/<project>/now` (Now, the default), `/p/<project>/waves` (grouped
+  Waves) and `/p/<project>/tasks` (Board). Now lists the tasks in flight with
+  the evidence for each, what needs you, what landed in the last day, then the
+  active epics and waves; `/p/<project>/now/<epic|wave>` is one unit in
+  dependency order. `tusker now` prints the same view.
+- Cross-project Today: `/today`
 - Wave flow/results: `/p/<project>/waves/<wave>`
 - Full task detail: `/p/<project>/tasks/<task>`
 - Operations: `/p/<project>/diagnostics`
@@ -49,6 +57,23 @@ Wave views show the authored expected outcome separately from the derived comple
 
 The TypeScript source is the web source authority. `internal/serve/ui/dist/` is
 a generated embed. Rebuild it after a web source change.
+
+### In flight
+
+A task that is not closed and not in review is in flight when any of these hold,
+strongest first: a live run lease, status `in_progress`, or a `tusker start`
+claim younger than a day; a commit within `lifecycle.active_hours` (default 12)
+on a local branch whose subject names the task or on a branch named for it
+(`dpr-0014c` maps to `DPR-T-0014`); a linked worktree on such a branch with
+commits not on the default branch, touched within the window; or the task file
+uncommitted and edited within the window, or its `updated_at` within the window
+by someone other than a maintenance actor (tidy, archive, digest, daemon).
+Agents need not report anything. "Landed today" is tasks closed in the last 24
+hours plus default-branch merges (subject, branch name, or a merged commit
+leading with the ID) and default-branch commits leading with a task ID. The
+repository is read with at most five read-only git calls (`--no-optional-locks`,
+no call per task), cached ten seconds per repo. Source: `cmd/tusker/inflight.go`,
+`cmd/tusker/now_needs.go`.
 
 The Work surface uses live project, wave, task and run reads. Start readiness,
 durable tags and stage-specific transport identity remain unavailable until the

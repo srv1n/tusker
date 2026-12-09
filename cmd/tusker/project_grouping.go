@@ -102,6 +102,12 @@ func inspectRegisteredCheckout(project RegisteredProject, label string, activeRu
 		return inspection
 	}
 	inspection.Available = true
+	// The project list is polled; read a checkout's branch from its HEAD file
+	// instead of spawning git for every checkout on every poll.
+	if branch, ok := checkoutBranchFromHEAD(project.RepoRoot); ok {
+		inspection.Git, inspection.Branch = true, branch
+		return inspection
+	}
 	if _, err := gitFactOutput(project.RepoRoot, "rev-parse", "--is-inside-work-tree"); err != nil {
 		return inspection
 	}
@@ -168,4 +174,39 @@ func formatRegisteredCheckout(inspection registeredCheckoutInspection) string {
 		branch = "Non-Git"
 	}
 	return fmt.Sprintf("%s (%s) %s", inspection.ID, firstNonEmpty(branch, "unknown"), inspection.Activity)
+}
+
+// checkoutBranchFromHEAD reads the branch a checkout's root is on from its
+// .git directory or worktree link, without running git. ok is false for a
+// detached HEAD, a nested directory or anything unusual; callers then ask git.
+func checkoutBranchFromHEAD(root string) (string, bool) {
+	dotGit := filepath.Join(root, ".git")
+	info, err := os.Stat(dotGit)
+	if err != nil {
+		return "", false
+	}
+	gitDir := dotGit
+	if !info.IsDir() {
+		raw, err := os.ReadFile(dotGit)
+		if err != nil {
+			return "", false
+		}
+		link, found := strings.CutPrefix(strings.TrimSpace(string(raw)), "gitdir:")
+		if !found {
+			return "", false
+		}
+		gitDir = strings.TrimSpace(link)
+		if !filepath.IsAbs(gitDir) {
+			gitDir = filepath.Join(root, gitDir)
+		}
+	}
+	head, err := os.ReadFile(filepath.Join(gitDir, "HEAD"))
+	if err != nil {
+		return "", false
+	}
+	ref, found := strings.CutPrefix(strings.TrimSpace(string(head)), "ref: refs/heads/")
+	if !found || ref == "" {
+		return "", false
+	}
+	return ref, true
 }
