@@ -401,7 +401,7 @@ func nextV7WaveID(vaultPath string) string {
 
 func nextV7WaveIDFromIndex(idx v7Index) string {
 	maxSeq := 0
-	ids := idx.archive.IDs() // archived waves keep their IDs
+	ids := idx.archive.ReservedIDs() // archived and purged waves keep their IDs
 	for id := range idx.Waves {
 		ids = append(ids, id)
 	}

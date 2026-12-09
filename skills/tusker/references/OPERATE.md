@@ -38,9 +38,13 @@ commits naming the ID):
 - Unsure: leave it and list it in your report.
 
 `tusker archive` moves work closed 30+ days ago to
-`.tusker/archive/<YYYY-MM>/`; IDs are never reused. `stop`, `park` and
-`archive` print every file they changed, waves and gates included; `--commit`
-commits exactly those.
+`.tusker/archive/<YYYY-MM>/`; IDs are never reused. To delete cancelled tasks
+for good, run `tusker purge --dry-run`, then `tusker purge --by <you> --commit`
+(`--older-than <days>`): it cascades through waves, gates, escalations and
+dependency links, never touches an open gate on a live task, and fails
+without committing if validation breaks. Never delete task files by hand.
+`stop`, `park`, `archive` and `purge` print every file they changed, waves
+and gates included; `--commit` commits exactly those.
 
 Never hand-edit status, Result cells, `owner` or `closed_*` fields to clear a
 refusal, and never edit the runtime database. For a suspected Tusker defect,

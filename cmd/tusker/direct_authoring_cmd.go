@@ -1155,7 +1155,11 @@ func directAuthoringPathsOverlap(left, right []string) bool {
 func directAuthoringTaskIDs(vaultPath string, idx v7Index, tasks []directWaveAuthoringTask) map[string]string {
 	used := map[string]bool{}
 	maxSeq := map[string]int{}
+	ids := idx.archive.ReservedIDs() // archived and purged tasks keep their IDs
 	for id := range idx.Tasks {
+		ids = append(ids, id)
+	}
+	for _, id := range ids {
 		used[id] = true
 		if match := v7TaskIDPattern.FindStringSubmatch(id); match != nil {
 			maxSeq[match[1]] = maxInt(maxSeq[match[1]], atoiSafe(match[2]))
@@ -1184,7 +1188,11 @@ func directAuthoringTaskIDs(vaultPath string, idx v7Index, tasks []directWaveAut
 func directAuthoringGateIDs(idx v7Index, actions []directWaveHumanAction, taskMapping map[string]string) map[string]string {
 	used := map[string]bool{}
 	maxSeq := map[string]int{}
+	ids := idx.archive.ReservedIDs() // purged gates keep their IDs
 	for id := range idx.Gates {
+		ids = append(ids, id)
+	}
+	for _, id := range ids {
 		used[id] = true
 		if match := v7GateIDPattern.FindStringSubmatch(id); match != nil {
 			maxSeq[match[1]] = maxInt(maxSeq[match[1]], atoiSafe(match[2]))

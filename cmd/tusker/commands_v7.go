@@ -3169,10 +3169,8 @@ func nextV7Sequence(vaultPath, epic, kind string) int {
 	for id := range source {
 		ids = append(ids, id)
 	}
-	if kind == "task" {
-		// Archived tasks keep their IDs: a new task never reuses one.
-		ids = append(ids, idx.archive.IDs()...)
-	}
+	// Archived and purged records keep their IDs: a new record never reuses one.
+	ids = append(ids, idx.archive.ReservedIDs()...)
 	for _, id := range ids {
 		match := pattern.FindStringSubmatch(id)
 		if match != nil && match[1] == epic {
@@ -3186,7 +3184,7 @@ func nextSafeV7TaskID(vaultPath, epic string) string {
 	seq := nextV7Sequence(vaultPath, epic, "task")
 	for {
 		id := fmt.Sprintf("%s-T-%s", epic, padNumber(seq))
-		if len(v7TaskIDCollisionPaths(vaultPath, id)) == 0 && !newV7ArchiveLookup(vaultPath).Has(id) {
+		if len(v7TaskIDCollisionPaths(vaultPath, id)) == 0 && !newV7ArchiveLookup(vaultPath).Reserved(id) {
 			return id
 		}
 		seq++

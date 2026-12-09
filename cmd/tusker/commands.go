@@ -193,7 +193,6 @@ var removedCommands = map[string]string{
 	"print":            "tusker show <ID> --styled",
 	"open":             "tusker show <ID> --styled",
 	"capabilities":     "tusker version --json",
-	"purge":            "tusker reset --no-init",
 	"refresh":          "tusker daemon run --once",
 }
 

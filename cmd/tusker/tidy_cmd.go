@@ -36,6 +36,7 @@ type tidyCounts struct {
 	Active        int    `json:"active"`
 	Dormant       int    `json:"dormant"`
 	Closed        int    `json:"closed"`
+	Cancelled     int    `json:"cancelled"`
 	Parked        int    `json:"parked"`
 	ParkedNoWhy   int    `json:"parked_without_reason"`
 	StillWanted   int    `json:"still_wanted"`
@@ -65,6 +66,9 @@ func collectTidyCounts(vault string, now time.Time) (tidyCounts, error) {
 	}
 	for _, task := range idx.Tasks {
 		counts.Tasks++
+		if strings.EqualFold(stringField(task.Data, "status"), "cancelled") {
+			counts.Cancelled++
+		}
 		switch taskLifecycle(task.Data, now, cfg) {
 		case lifecycleActive:
 			counts.Active++
@@ -93,6 +97,13 @@ func collectTidyCounts(vault string, now time.Time) (tidyCounts, error) {
 	counts.ArchiveTasks, counts.ArchiveWaves = plan.counts()
 	counts.ArchiveHeld = len(plan.Held)
 	counts.Archived = len(idx.archive.IDs())
+	if archived, err := listArchivedNotes(vault); err == nil {
+		for _, note := range archived {
+			if effectiveV7Kind(note.Data) == "task" && strings.EqualFold(stringField(note.Data, "status"), "cancelled") {
+				counts.Cancelled++
+			}
+		}
+	}
 	if docsCfg, err := docgraph.LoadConfig(repo); err == nil && dirExists(filepath.Join(repo, "docs", "system")) && fileExists(filepath.Join(vault, "docs.yaml")) {
 		counts.DocsMigrated = true
 		if report, err := docgraph.Lint(repo, docsCfg, nil); err == nil {
@@ -130,12 +141,13 @@ func renderTidyBrief(c tidyCounts, now time.Time) string {
 	w("# Tidy this repo's Tusker state")
 	w("")
 	w("Repo: %s · %s · written by `tusker tidy` (rerun it for fresh numbers).", c.Repo, now.Format("2006-01-02"))
-	w("Do the steps in order, in this checkout, on the default branch. Nothing is ever deleted: closed work is archived, open work is cancelled with evidence or parked with a reason. Never push.")
+	w("Do the steps in order, in this checkout, on the default branch. Closed work is archived; open work is cancelled with evidence or parked with a reason, and cancelled work is then purged (deleted). Never push.")
 	w("")
 	w("## Now")
 	w("- Tasks: %d live = %d active, %d dormant (open, untouched %d+ days), %d closed. %d parked (idea), %d of them without a reason.", c.Tasks, c.Active, c.Dormant, cfg.DormantDays, c.Closed, c.Parked, c.ParkedNoWhy)
 	w("- Waves: %d live, %d dormant.", c.Waves, c.DormantWaves)
 	w("- Archivable now: %d tasks and %d waves closed %d+ days ago (%d held back by an open wave, gate or escalation). Already archived: %d.", c.ArchiveTasks, c.ArchiveWaves, cfg.ArchiveDays, c.ArchiveHeld, c.Archived)
+	w("- Cancelled and not yet purged: %d tasks.", c.Cancelled)
 	w("- Still wanted?: %d open tasks untouched %d+ days need a decision.", c.StillWanted, cfg.StillWantedDays)
 	if c.DocsMigrated {
 		w("- Docs: docs/system has %d docs, %d lint errors (`tusker check --only docs`).", c.DocsCount, c.DocsErrors)
@@ -168,10 +180,18 @@ func renderTidyBrief(c tidyCounts, now time.Time) string {
 		w("- Cancelling detaches open dependents by default and prints them; check each printed dependent still makes sense, and park or cancel it in the same pass. `--dependents discard` cancels the whole downstream chain; use it only when that chain is obsolete too.")
 		w("- Never touch a task someone owns (`Owner:` in `tusker show`), one in review, or one touched in the last %d days. Never edit a task's body or acceptance to make it fit.", cfg.DormantDays)
 		w("- Parked tasks already carrying a reason stay parked unless they are now delivered or obsolete.")
-		w("- stop, park and archive print every file they changed (gates and waves move as side effects); pass `--commit` to commit exactly those files, or commit them yourself with explicit paths.")
+		w("- stop, park, archive and purge print every file they changed (gates and waves move as side effects); pass `--commit` to commit exactly those files, or commit them yourself with explicit paths.")
 	}
 	w("")
-	w("## 3. Docs")
+	w("## 3. Purge cancelled work")
+	if c.Cancelled == 0 {
+		w("No cancelled task is left. Skip to step 4.")
+	} else {
+		w("%d cancelled tasks (live and archived) are still on disk. After cancelling, delete them: `tusker purge --dry-run` prints the counts, then `tusker purge --by agent:<you> --commit`.", c.Cancelled)
+		w("It deletes cancelled tasks for good with the waves, gates, escalations and links that only existed for them, validates the vault, and commits exactly the changed and deleted paths. IDs are never reused (.tusker/archive/purged.tsv); git keeps the history. It deletes every cancelled task, so add `--older-than <days>` to keep recent cancellations someone else may still want. It refuses done and open tasks.")
+	}
+	w("")
+	w("## 4. Docs")
 	skill := "the tusker-docs-consolidate skill"
 	if c.SkillPath != "" {
 		skill += " (" + c.SkillPath + ", with references/PLAYBOOK.md beside it)"
@@ -187,10 +207,10 @@ func renderTidyBrief(c tidyCounts, now time.Time) string {
 		w("Docs are migrated and lint clean. Nothing to do.")
 	}
 	w("")
-	w("## 4. Scratch")
+	w("## 5. Scratch")
 	w("`tusker gc` previews; `tusker gc --yes` reclaims scratch (and archives anything step 1 missed). Scratch is gitignored: nothing to commit.")
 	w("")
-	w("## 5. Commit")
+	w("## 6. Commit")
 	w("- Stage explicit paths only: `git add -- <path>...` or the `--commit` flags above. Never `git add -A`, `git add .`, a directory, `git stash`, or `--no-verify`.")
 	w("- Uncommitted .tusker files from other sessions are normal; leave them alone unless your command changed them.")
 	w("- Commit on the local default branch with a plain message. No AI attribution lines. Never push.")

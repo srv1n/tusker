@@ -56,5 +56,5 @@ status by hand.
 finish; `--failed` sends it to rework. `tusker stop <IDs> --cancel --reason
 <evidence>` cancels work delivered elsewhere or replaced (dependents detach);
 `tusker park <IDs> --reason <why>` shelves wanted work (`unpark` resumes).
-Shelving, archiving and `tusker tidy`: `OPERATE.md`. `tusker review <TASK-ID> --verdict
+Shelving, archiving, `tusker purge` (deletes cancelled tasks) and `tusker tidy`: `OPERATE.md`. `tusker review <TASK-ID> --verdict
 changes_requested --summary <text>` sends finished work back with a reason.

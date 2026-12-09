@@ -530,55 +530,22 @@ func optionalIntValue(value any) any {
 	return nil
 }
 
-func validateCmd(args Args) (int, error) {
-	vaultPath, err := resolveVaultPath(args, false)
-	if err != nil {
-		return 0, err
-	}
-	if args.Bool("branch-policy-only") {
-		errs, warns := validateV7BranchPolicy(vaultPath, args)
-		if args.Bool("json") {
-			emitJSON(map[string]any{
-				"ok":       len(errs) == 0,
-				"counts":   map[string]any{"errors": len(errs), "warnings": len(warns)},
-				"errors":   errs,
-				"warnings": warns,
-			})
-			if len(errs) > 0 {
-				return 1, nil
-			}
-			return 0, nil
-		}
-		if len(warns) > 0 {
-			fmt.Println("Warnings:")
-			for _, warning := range warns {
-				fmt.Printf("- %s\n", formatIssue(warning))
-			}
-		}
-		if len(errs) > 0 {
-			fmt.Println("Errors:")
-			for _, current := range errs {
-				fmt.Printf("- %s\n", formatIssue(current))
-			}
-			return 1, nil
-		}
-		if !args.Bool("quiet") {
-			fmt.Println("Branch policy validation passed.")
-		}
-		return 0, nil
-	}
+// collectValidationIssues runs the vault validation `tusker validate` and
+// `tusker check` report: errors and warnings after the advisory demotion, the
+// note count and the event count.
+func collectValidationIssues(vaultPath string, args Args) (errs, warns []Issue, noteCount, eventCount int, err error) {
 	notes, err := listAllNotes(vaultPath)
 	if err != nil {
-		return 0, err
+		return nil, nil, 0, 0, err
 	}
 	idx := v7IndexFromNotes(notes)
 	docGraphIssues, err := docgraph.ValidateRepository(v7RepoRoot(vaultPath))
 	if err != nil {
-		return 0, err
+		return nil, nil, 0, 0, err
 	}
 	docsMapIssues, err := docgraph.CheckDocsMapFresh(v7RepoRoot(vaultPath))
 	if err != nil {
-		return 0, err
+		return nil, nil, 0, 0, err
 	}
 	docGraphIssues = append(docGraphIssues, docsMapIssues...)
 	epicAcronyms := map[string]struct{}{}
@@ -599,17 +566,16 @@ func validateCmd(args Args) (int, error) {
 			recordIDs[recordID] = struct{}{}
 		}
 	}
-	var errs, warns []Issue
 	for _, current := range docGraphIssues {
 		errs = append(errs, issue(current.Code, current.Message, current.Path, "", nil))
 	}
 	if docOpeningIssues, err := validateCanonicalDocOpenings(v7RepoRoot(vaultPath)); err != nil {
-		return 0, err
+		return nil, nil, 0, 0, err
 	} else {
 		warns = append(warns, docOpeningIssues...)
 	}
 	if specUpdateIssues, err := validateLockedSpecUpdates(v7RepoRoot(vaultPath), vaultPath, notes); err != nil {
-		return 0, err
+		return nil, nil, 0, 0, err
 	} else {
 		classifyLockedSpecUpdateIssues(specUpdateIssues, &errs, &warns)
 	}
@@ -702,10 +668,54 @@ func validateCmd(args Args) (int, error) {
 	if !args.Bool("strict") {
 		errs, warns = demoteAdvisoryIssues(errs, warns)
 	}
+	return errs, warns, len(notes), eventCount, nil
+}
+
+func validateCmd(args Args) (int, error) {
+	vaultPath, err := resolveVaultPath(args, false)
+	if err != nil {
+		return 0, err
+	}
+	if args.Bool("branch-policy-only") {
+		errs, warns := validateV7BranchPolicy(vaultPath, args)
+		if args.Bool("json") {
+			emitJSON(map[string]any{
+				"ok":       len(errs) == 0,
+				"counts":   map[string]any{"errors": len(errs), "warnings": len(warns)},
+				"errors":   errs,
+				"warnings": warns,
+			})
+			if len(errs) > 0 {
+				return 1, nil
+			}
+			return 0, nil
+		}
+		if len(warns) > 0 {
+			fmt.Println("Warnings:")
+			for _, warning := range warns {
+				fmt.Printf("- %s\n", formatIssue(warning))
+			}
+		}
+		if len(errs) > 0 {
+			fmt.Println("Errors:")
+			for _, current := range errs {
+				fmt.Printf("- %s\n", formatIssue(current))
+			}
+			return 1, nil
+		}
+		if !args.Bool("quiet") {
+			fmt.Println("Branch policy validation passed.")
+		}
+		return 0, nil
+	}
+	errs, warns, noteCount, eventCount, err := collectValidationIssues(vaultPath, args)
+	if err != nil {
+		return 0, err
+	}
 	if args.Bool("json") {
 		emitJSON(map[string]any{
 			"ok":       len(errs) == 0,
-			"counts":   map[string]any{"notes": len(notes), "events": eventCount, "errors": len(errs), "warnings": len(warns)},
+			"counts":   map[string]any{"notes": noteCount, "events": eventCount, "errors": len(errs), "warnings": len(warns)},
 			"errors":   errs,
 			"warnings": warns,
 		})
@@ -719,7 +729,7 @@ func validateCmd(args Args) (int, error) {
 		return 1, nil
 	}
 	if !args.Bool("quiet") && activeCheckCollector == nil {
-		fmt.Printf("Validation passed for %d notes and %d events.\n", len(notes), eventCount)
+		fmt.Printf("Validation passed for %d notes and %d events.\n", noteCount, eventCount)
 	}
 	return 0, nil
 }

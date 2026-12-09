@@ -921,7 +921,11 @@ func normalizeEscalationReason(value string) string {
 
 func nextV7EscalationID(idx v7Index) string {
 	maxSeq := 0
+	ids := idx.archive.ReservedIDs() // purged escalations keep their IDs
 	for id := range idx.Escalations {
+		ids = append(ids, id)
+	}
+	for _, id := range ids {
 		if match := v7EscalationIDPattern.FindStringSubmatch(id); match != nil {
 			maxSeq = maxInt(maxSeq, atoiSafe(match[1]))
 		}

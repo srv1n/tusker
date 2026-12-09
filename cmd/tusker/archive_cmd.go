@@ -13,14 +13,15 @@ import (
 
 // `tusker archive` moves tasks closed lifecycle.archive_days ago, and landed
 // waves whose members all qualify, to .tusker/archive/<YYYY-MM>/ under their
-// own file names. Nothing is deleted.
+// own file names. Nothing is deleted (`tusker purge` is the one command that
+// deletes, and only cancelled work; see purge_cmd.go).
 //
 // Every vault scan (listAllNotes and friends) skips archive/, so lists, now,
 // waves, epics, serve and validation never see archived records. They stay
 // reachable through v7ArchiveLookup, which the index carries:
 //   - `tusker show <ID>` falls back to it and says "archived";
 //   - a dependency on an archived task resolves to its recorded (closed) state;
-//   - ID allocation counts archived IDs, so an ID is never reused.
+//   - ID allocation counts archived and purged IDs, so an ID is never reused.
 //
 // A task is held back while an open gate or escalation names it, or while its
 // wave is still live: a wave and its members move together.
@@ -35,6 +36,8 @@ type v7ArchiveLookup struct {
 	paths map[string]string
 	mu    sync.Mutex
 	notes map[string]Note
+	// purged is every ID `tusker purge` deleted, from archive/purged.tsv.
+	purged map[string]bool
 }
 
 func newV7ArchiveLookup(vault string) *v7ArchiveLookup {
@@ -52,6 +55,10 @@ func (a *v7ArchiveLookup) load() {
 	a.once.Do(func() {
 		a.paths = map[string]string{}
 		a.notes = map[string]Note{}
+		a.purged = map[string]bool{}
+		for _, id := range readPurgedIDs(a.vault) {
+			a.purged[id] = true
+		}
 		months, err := os.ReadDir(archiveRoot(a.vault))
 		if err != nil {
 			return
@@ -89,6 +96,31 @@ func (a *v7ArchiveLookup) IDs() []string {
 	}
 	sort.Strings(ids)
 	return ids
+}
+
+// ReservedIDs is every ID that must never be allocated again: archived
+// records and purged ones (their tombstones live in archive/purged.tsv).
+func (a *v7ArchiveLookup) ReservedIDs() []string {
+	if a == nil {
+		return nil
+	}
+	ids := a.IDs()
+	for id := range a.purged {
+		if !a.Has(id) {
+			ids = append(ids, id)
+		}
+	}
+	sort.Strings(ids)
+	return ids
+}
+
+// Reserved reports whether id is archived or purged.
+func (a *v7ArchiveLookup) Reserved(id string) bool {
+	if a == nil {
+		return false
+	}
+	a.load()
+	return a.Has(id) || a.purged[strings.ToUpper(strings.TrimSpace(id))]
 }
 
 func (a *v7ArchiveLookup) Has(id string) bool {
